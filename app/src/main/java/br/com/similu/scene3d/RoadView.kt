@@ -239,7 +239,26 @@ private class RoadRenderer : GLSurfaceView.Renderer {
             drawBox(headCenterX,headY-0.058f,z,0.52f,0.018f,0.145f,0.78f,0.88f,0.91f)
         }
         // Desenha os mesmos pontos físicos entregues ao cálculo fotométrico.
-        val renderedLuminaires = metrics?.luminaires.orEmpty()
+        val renderedLuminaires = metrics?.luminaires ?: run {
+            val generated = mutableListOf<br.com.similu.photometry.Luminaire>()
+            val armReach = armLength + outreach
+            val outerLeft = -roadWidth / 2f - sidewalkWidth - curbOffset
+            val outerRight = roadWidth / 2f + sidewalkWidth + curbOffset
+            for (i in 0..3) {
+                val y = (i - 1.5f) * spacing
+                val sides = when (arrangement) { 0 -> listOf(-1); 1 -> listOf(if (i % 2 == 0) -1 else 1); else -> listOf(-1, 1) }
+                if (polePlacement != 1) for (side in sides) {
+                    val px = if (side < 0) outerLeft else outerRight
+                    val toward = if (side < 0) 1.0 else -1.0
+                    generated += br.com.similu.photometry.Luminaire(px.toDouble() + toward * armReach, y.toDouble(), mountingHeight.toDouble(), toward)
+                }
+                if (polePlacement != 0 && medianWidth >= 0.8f) {
+                    val dirs = when (arrangement) { 0 -> listOf(1.0); 1 -> listOf(if (i % 2 == 0) 1.0 else -1.0); else -> listOf(-1.0, 1.0) }
+                    for (toward in dirs) generated += br.com.similu.photometry.Luminaire(toward * armReach.toDouble(), y.toDouble(), mountingHeight.toDouble(), toward)
+                }
+            }
+            generated
+        }
         val supports = renderedLuminaires.map { lum ->
             Triple(lum.x - lum.toward * (armLength + outreach), lum.y, lum.height)
         }.distinctBy { Triple((it.first*10000).roundToInt(),(it.second*10000).roundToInt(),(it.third*10000).roundToInt()) }
