@@ -250,51 +250,93 @@ class MainActivity : ComponentActivity() {
         OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = 10.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = MaterialTheme.typography.bodyMedium.copy(color = AQUA), shape = RoundedCornerShape(9.dp))
     }
 
-    @Composable private fun PolarPhotometryChart(ies: Photometry, rotation: Float) {
-        Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+    @Composable private fun PolarPhotometryChart(ies: Photometry) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFFD5DCE5))) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("CURVA FOTOMÉTRICA POLAR", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("C0–C180 • vermelho     C90–C270 • azul", color = MUTED, fontSize = 10.sp)
-                Text("Rotação aplicada: ${rotation.toInt()}° • Intensidade em cd/klm", color = TXT, fontSize = 11.sp)
-                Text("Fluxo por luminária: %.0f lm%s".format(java.util.Locale.US, ies.effectiveFluxLumens(), if (ies.lumensPerLamp < 0.0) " (integrado das candelas)" else ""), color = MUTED, fontSize = 10.sp)
-                Canvas(Modifier.fillMaxWidth().height(280.dp)) {
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    val radius = min(size.width, size.height) * 0.39f
+                Text("CURVA FOTOMÉTRICA POLAR", color = Color(0xFF263238), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Intensidade luminosa normalizada • cd/klm", color = Color(0xFF526170), fontSize = 10.sp)
+                Text("Fluxo por luminária: %.0f lm%s".format(java.util.Locale.US, ies.effectiveFluxLumens(), if (ies.lumensPerLamp < 0.0) " (integrado das candelas)" else ""), color = Color(0xFF526170), fontSize = 10.sp)
+                Canvas(Modifier.fillMaxWidth().height(330.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val cx = w / 2f
+                    val cy = 24.dp.toPx()
+                    val radius = min(w / 2f - 38.dp.toPx(), h - 58.dp.toPx()).coerceAtLeast(1f)
                     val fluxLm = ies.effectiveFluxLumens().coerceAtLeast(1.0)
-                    val maxCdKlm = (0..180 step 5).maxOf { g -> maxOf(ies.intensity(rotation.toDouble(), g.toDouble()), ies.intensity((90.0 + rotation) % 360.0, g.toDouble())) * 1000.0 / fluxLm }.coerceAtLeast(1.0)
-                    for (ring in 1..4) {
-                        val r = radius * ring / 4f
-                        drawCircle(Color(0xFF40516C), r, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                    val planes = listOf(0.0, 180.0, 90.0, 270.0)
+                    var peak = 0.0
+                    for (c in planes) for (g in 0..180) {
+                        peak = maxOf(peak, ies.intensity(c, g.toDouble()) * 1000.0 / fluxLm)
                     }
-                    drawLine(Color(0xFF66758F), androidx.compose.ui.geometry.Offset(cx-radius,cy), androidx.compose.ui.geometry.Offset(cx+radius,cy), 1.dp.toPx())
-                    drawLine(Color(0xFF66758F), androidx.compose.ui.geometry.Offset(cx,cy-radius), androidx.compose.ui.geometry.Offset(cx,cy+radius), 1.dp.toPx())
-                    fun polar(c: Double, gamma: Double): androidx.compose.ui.geometry.Offset {
-                        val value = ies.intensity((c + rotation.toDouble()) % 360.0, gamma)
-                        val cdKlm = value * 1000.0 / fluxLm
-                        val r = (cdKlm / maxCdKlm).coerceIn(0.0, 1.0) * radius
-                        val a = Math.toRadians(gamma)
-                        return androidx.compose.ui.geometry.Offset(cx + (r * kotlin.math.sin(a)).toFloat(), cy + (r * kotlin.math.cos(a)).toFloat())
+                    val scale = maxOf(1400.0, kotlin.math.ceil(peak / 200.0) * 200.0)
+                    val ringColor = Color(0xFFB8C1CC)
+                    val axisColor = Color(0xFF66717D)
+                    val native = drawContext.canvas.nativeCanvas
+                    val save = native.save()
+                    native.clipRect(0f, 0f, w, h)
+                    for (value in 200..scale.toInt() step 200) {
+                        val r = radius * (value / scale).toFloat()
+                        drawCircle(ringColor, r, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(0.8.dp.toPx()))
                     }
-                    fun curve(c: Double, color: Color) {
+                    for (angle in 0..180 step 15) {
+                        val a = Math.toRadians(angle.toDouble())
+                        val x = cx + radius * kotlin.math.sin(a).toFloat()
+                        val y = cy + radius * kotlin.math.cos(a).toFloat()
+                        drawLine(axisColor.copy(alpha = 0.65f), androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(x, y), 0.75.dp.toPx())
+                    }
+                    drawCircle(Color(0xFF374151), 2.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
+                    fun plot(c: Double, left: Boolean, color: Color) {
                         val path = Path()
-                        for (g in 0..180) {
-                            val pt = polar(c, g.toDouble())
-                            if (g == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+                        for (gamma in 0..180) {
+                            val cdKlm = ies.intensity(c, gamma.toDouble()) * 1000.0 / fluxLm
+                            val r = (cdKlm / scale).coerceIn(0.0, 1.0) * radius
+                            val a = Math.toRadians(gamma.toDouble())
+                            val sign = if (left) -1f else 1f
+                            val x = cx + sign * (r * kotlin.math.sin(a)).toFloat()
+                            val y = cy + (r * kotlin.math.cos(a)).toFloat()
+                            if (gamma == 0) path.moveTo(x, y) else path.lineTo(x, y)
                         }
-                        drawPath(path, color, style = Stroke(2.5.dp.toPx()))
+                        drawPath(path, color, style = Stroke(2.2.dp.toPx()))
                     }
-                    curve(0.0, Color(0xFFFF5252))
-                    curve(90.0, Color(0xFF448AFF))
-                    val paint = android.graphics.Paint().apply { this.color = android.graphics.Color.LTGRAY; textSize = 10.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true }
-                    drawContext.canvas.nativeCanvas.drawText("0°", cx, cy + radius + 16.dp.toPx(), paint)
-                    drawContext.canvas.nativeCanvas.drawText("90°", cx + radius + 14.dp.toPx(), cy + 4.dp.toPx(), paint)
-                    drawContext.canvas.nativeCanvas.drawText("180°", cx, cy - radius - 7.dp.toPx(), paint)
-                    drawContext.canvas.nativeCanvas.drawText("270°", cx - radius - 17.dp.toPx(), cy + 4.dp.toPx(), paint)
-                    drawContext.canvas.nativeCanvas.drawText("%.0f cd/klm".format(java.util.Locale.US, maxCdKlm), cx + 35.dp.toPx(), cy - radius * 0.92f, paint)
-                    for (ring in 1..3) drawContext.canvas.nativeCanvas.drawText("%.0f".format(java.util.Locale.US, maxCdKlm * ring / 4.0), cx + 28.dp.toPx(), cy - radius * ring / 4f, paint)
+                    plot(0.0, false, Color(0xFFD32F2F))
+                    plot(180.0, true, Color(0xFFD32F2F))
+                    plot(90.0, false, Color(0xFF1565C0))
+                    plot(270.0, true, Color(0xFF1565C0))
+                    val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(48, 57, 66)
+                        textSize = 9.dp.toPx()
+                        textAlign = android.graphics.Paint.Align.CENTER
+                    }
+                    val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(48, 57, 66)
+                        textSize = 9.dp.toPx()
+                        textAlign = android.graphics.Paint.Align.LEFT
+                    }
+                    for (angle in 15..105 step 15) {
+                        val a = Math.toRadians(angle.toDouble())
+                        val lx = cx + (radius + 13.dp.toPx()) * kotlin.math.sin(a).toFloat()
+                        val ly = cy + (radius + 13.dp.toPx()) * kotlin.math.cos(a).toFloat()
+                        native.drawText("$angle°", lx, ly + 3.dp.toPx(), labelPaint)
+                        native.drawText("$angle°", 2f * cx - lx, ly + 3.dp.toPx(), labelPaint)
+                    }
+                    for (value in 200..scale.toInt() step 200) {
+                        val r = radius * (value / scale).toFloat()
+                        native.drawText(value.toString(), cx + 4.dp.toPx(), cy - r + 10.dp.toPx(), ringPaint)
+                    }
+                    native.restoreToCount(save)
                 }
-                Text("Círculos concêntricos: 25%, 50%, 75% e 100% da intensidade máxima exibida.", color = MUTED, fontSize = 9.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.width(22.dp).height(3.dp).background(Color(0xFFD32F2F)))
+                        Text("C0–C180", color = Color(0xFF263238), fontSize = 10.sp)
+                    }
+                    Spacer(Modifier.width(22.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.width(22.dp).height(3.dp).background(Color(0xFF1565C0)))
+                        Text("C90–C270", color = Color(0xFF263238), fontSize = 10.sp)
+                    }
+                }
+                Text("Escala radial: 200 cd/klm por círculo.", color = Color(0xFF526170), fontSize = 9.sp)
             }
         }
     }
