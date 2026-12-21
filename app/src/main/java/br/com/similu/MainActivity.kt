@@ -13,6 +13,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -43,6 +44,7 @@ import br.com.similu.photometry.PolePlacement
 import br.com.similu.scene3d.RoadView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val BG = Color(0xFF0A1020)
@@ -77,11 +79,24 @@ class MainActivity : ComponentActivity() {
             if (uri != null) lifecycleScope.launch {
                 try {
                     val raw = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("Não foi possível ler o arquivo.") }
-                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null; metrics = null
+                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null
                 } catch (e: Exception) { errorMessage = e.message ?: "Falha ao interpretar IES." }
             }
         }
         val config = RoadConfig(roadWidth = road.toDouble(), spacing = spacing.toDouble(), mountingHeight = height.toDouble(), poleHeight = pole.toDouble(), armLength = arm.toDouble(), outreach = outreach.toDouble(), armRise = 0.4, sidewalkWidth = sidewalk.toDouble(), curbOffset = offset.toDouble(), medianWidth = median.toDouble(), arrangement = arrangement, trafficDirections = trafficDirections, lanesPerDirection = lanesPerDirection, polePlacement = polePlacement)
+        LaunchedEffect(ies, config, mf, flux, tilt, azimuth, refinedGrid) {
+            val source = ies
+            if (source == null) { metrics = null } else {
+                delay(300)
+                busy = true
+                try {
+                    val calculated = withContext(Dispatchers.Default) { LightingEngine.calculate(source, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), refinedGrid) }
+                    metrics = calculated
+                    errorMessage = null
+                } catch (e: Exception) { errorMessage = e.message ?: "Falha no cálculo automático." }
+                finally { busy = false }
+            }
+        }
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
             if (showMatrix && metrics != null) {
                 MatrixDetailScreen(metrics!!, refinedGrid, { refinedGrid = it; metrics = null; showMatrix = false }, { showMatrix = false })
@@ -125,7 +140,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxWidth().weight(0.48f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = TXT, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("Configure a via e execute a análise", color = MUTED, fontSize = 12.sp) }
-                        Button(onClick = { val f = ies; if (f == null) errorMessage = "Importe uma curva IES antes de simular." else { busy = true; lifecycleScope.launch { try { metrics = withContext(Dispatchers.Default) { LightingEngine.calculate(f, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), refinedGrid) } } catch (e: Exception) { errorMessage = e.message ?: "Falha no cálculo." } finally { busy = false } } } }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = PURPLE), shape = RoundedCornerShape(11.dp)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(if (busy) "Calculando" else "Simular") }
+                        AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else "Cálculo automático") })
                     }
                     metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { MetricPanel(m); OutlinedButton(onClick = { showMatrix = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = AQUA), border = BorderStroke(1.dp, AQUA), shape = RoundedCornerShape(11.dp)) { Text("Ver matriz detalhada e resultados") } } }
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
