@@ -125,18 +125,25 @@ private class RoadRenderer : GLSurfaceView.Renderer {
 
         val poleY=(mountingHeight/9f).coerceIn(0.45f,1.8f)
         val armX=(armLength/2f).coerceIn(0.15f,0.7f)
-        val poles=ArrayList<Float>()
-        fun addPole(x:Float,z:Float) {
-            poles.addAll(listOf(x,0.02f,z,x,poleY,z))
-            poles.addAll(listOf(x,poleY,z,x+armX,poleY,z))
-            poles.addAll(listOf(x+armX,poleY,z,x+armX,poleY-0.07f,z))
+        // Poste de concreto: fuste cilíndrico levemente afunilado, com textura visual em cinza.
+        fun addPole(x:Float,z:Float, direction:Float) {
+            drawCylinder(floatArrayOf(x,0.02f,z), floatArrayOf(x,poleY,z), 0.075f, 0.105f, 0.66f,0.68f,0.65f)
+            // Braço metálico tubular laranja, projetado em direção à pista.
+            val armStart=floatArrayOf(x,poleY*0.91f,z)
+            val armEnd=floatArrayOf(x+direction*armX,poleY*0.91f,z)
+            drawCylinder(armStart,armEnd,0.035f,0.035f,1.0f,0.38f,0.06f)
+            // Curva curta de descida e corpo da luminária no extremo do braço.
+            val headX=armEnd[0]+direction*0.10f
+            drawCylinder(armEnd,floatArrayOf(headX,poleY*0.91f-0.035f,z),0.025f,0.025f,1.0f,0.38f,0.06f)
+            drawBox(headX+direction*0.12f,poleY*0.91f-0.045f,z,0.34f,0.075f,0.17f,0.20f,0.23f,0.27f)
+            // Difusor inferior claro para destacar visualmente a luminária.
+            drawBox(headX+direction*0.12f,poleY*0.91f-0.087f,z,0.27f,0.012f,0.12f,0.72f,0.88f,0.92f)
         }
         when(arrangement) {
-            0 -> { addPole(-halfW-0.22f,-halfL*0.78f); addPole(-halfW-0.22f,halfL*0.78f) }
-            1 -> { addPole(-halfW-0.22f,-halfL*0.78f); addPole(halfW+0.22f,halfL*0.78f) }
-            else -> { addPole(-halfW-0.22f,-halfL*0.78f); addPole(halfW+0.22f,-halfL*0.78f); addPole(-halfW-0.22f,halfL*0.78f); addPole(halfW+0.22f,halfL*0.78f) }
+            0 -> { addPole(-halfW-0.22f,-halfL*0.78f,1f); addPole(-halfW-0.22f,halfL*0.78f,1f) }
+            1 -> { addPole(-halfW-0.22f,-halfL*0.78f,1f); addPole(halfW+0.22f,halfL*0.78f,-1f) }
+            else -> { addPole(-halfW-0.22f,-halfL*0.78f,1f); addPole(halfW+0.22f,-halfL*0.78f,-1f); addPole(-halfW-0.22f,halfL*0.78f,1f); addPole(halfW+0.22f,halfL*0.78f,-1f) }
         }
-        draw(poles.toFloatArray(),GLES20.GL_LINES,0.76f,0.82f,0.91f)
         if (heatMode) drawHeatmap(halfW, halfL)
     }
 
@@ -189,6 +196,46 @@ private class RoadRenderer : GLSurfaceView.Renderer {
             }
             draw(lines.toFloatArray(),GLES20.GL_LINES,1f,1f,1f)
         }
+    }
+
+
+    /** Malha cilíndrica triangulada entre dois pontos, usada no fuste e no braço. */
+    private fun drawCylinder(a:FloatArray,b:FloatArray,r0:Float,r1:Float,cr:Float,cg:Float,cb:Float) {
+        val dx=b[0]-a[0]; val dy=b[1]-a[1]; val dz=b[2]-a[2]
+        val len=sqrt(dx*dx+dy*dy+dz*dz).coerceAtLeast(0.0001f)
+        val ux=dx/len; val uy=dy/len; val uz=dz/len
+        var vx=uy; var vy=-ux; var vz=0f
+        var vl=sqrt(vx*vx+vy*vy+vz*vz)
+        if(vl<0.001f){vx=1f;vy=0f;vz=0f;vl=1f}
+        vx/=vl;vy/=vl;vz/=vl
+        val wx=uy*vz-uz*vy; val wy=uz*vx-ux*vz; val wz=ux*vy-uy*vx
+        val verts=ArrayList<Float>()
+        val steps=12
+        for(i in 0 until steps) {
+            val t0=2.0*PI*i/steps; val t1=2.0*PI*(i+1)/steps
+            fun point(p:FloatArray,r:Float,t:Double):FloatArray {
+                val c=cos(t).toFloat(); val s=sin(t).toFloat()
+                return floatArrayOf(p[0]+r*(vx*c+wx*s),p[1]+r*(vy*c+wy*s),p[2]+r*(vz*c+wz*s))
+            }
+            val p0=point(a,r0,t0); val p1=point(a,r0,t1); val q0=point(b,r1,t0); val q1=point(b,r1,t1)
+            verts.addAll(p0.toList());verts.addAll(p1.toList());verts.addAll(q1.toList())
+            verts.addAll(p0.toList());verts.addAll(q1.toList());verts.addAll(q0.toList())
+        }
+        draw(verts.toFloatArray(),GLES20.GL_TRIANGLES,cr,cg,cb)
+    }
+
+    /** Paralelepípedo simples para a carcaça e o difusor da luminária. */
+    private fun drawBox(cx:Float,cy:Float,cz:Float,l:Float,h:Float,w:Float,r:Float,g:Float,b:Float) {
+        val x0=cx-l/2; val x1=cx+l/2; val y0=cy-h/2; val y1=cy+h/2; val z0=cz-w/2; val z1=cz+w/2
+        val v=floatArrayOf(
+            x0,y0,z0, x1,y0,z0, x1,y1,z0, x0,y0,z0, x1,y1,z0, x0,y1,z0,
+            x0,y0,z1, x1,y1,z1, x1,y0,z1, x0,y0,z1, x0,y1,z1, x1,y1,z1,
+            x0,y0,z0, x0,y1,z0, x0,y1,z1, x0,y0,z0, x0,y1,z1, x0,y0,z1,
+            x1,y0,z0, x1,y0,z1, x1,y1,z1, x1,y0,z0, x1,y1,z1, x1,y1,z0,
+            x0,y1,z0, x1,y1,z0, x1,y1,z1, x0,y1,z0, x1,y1,z1, x0,y1,z1,
+            x0,y0,z0, x1,y0,z1, x1,y0,z0, x0,y0,z0, x0,y0,z1, x1,y0,z1
+        )
+        draw(v,GLES20.GL_TRIANGLES,r,g,b)
     }
 
     private fun draw(vertices:FloatArray, mode:Int, r:Float,g:Float,b:Float) {
