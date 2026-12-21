@@ -102,8 +102,9 @@ class MainActivity : ComponentActivity() {
                     Text(if (gpsRunning) "Medindo: %.1f m".format(gpsMeters) else if (gpsFinished) "Distância medida: %.1f m".format(gpsMeters) else "Distância percorrida: %.1f m".format(gpsMeters), style=MaterialTheme.typography.titleSmall, color=MaterialTheme.colorScheme.secondary)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp), modifier=Modifier.fillMaxWidth()) {
                         Button(onClick={
-                            if (gpsTracker.isMeasuring) {
+                            if (gpsRunning) {
                                 gpsTracker.stop()
+                                gpsRunning = false
                                 gpsFinished = true
                             } else {
                                 val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
                                 if (fine || coarse) {
                                     gpsError = null
                                     gpsFinished = false
+                                    gpsRunning = true
                                     gpsTracker.start()
                                 } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                             }
