@@ -63,7 +63,7 @@ object IesParser {
         require(lamps > 0 && nv in 2..721 && nh in 1..361 && photometricType in 1..3) { "Dimensões ou tipo fotométrico fora do intervalo suportado." }
         val vertical = DoubleArray(nv) { next("ângulo vertical") }
         val horizontal = DoubleArray(nh) { next("ângulo horizontal") }
-        require(vertical.zipWithNext().all { it.first <= it.second } && horizontal.zipWithNext().all { it.first <= it.second }) { "Sequência de ângulos não ordenada." }
+        require(vertical.asList().zipWithNext().all { (a, b) -> a <= b } && horizontal.asList().zipWithNext().all { (a, b) -> a <= b }) { "Sequência de ângulos não ordenada." }
         val cd = Array(nh) { DoubleArray(nv) { next("candela") } }
         return Photometry(clean.substringBefore('\n').take(100), lamps, lumens, multiplier, vertical, horizontal, cd, tilt)
     }
