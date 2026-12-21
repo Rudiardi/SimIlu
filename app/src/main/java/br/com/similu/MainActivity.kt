@@ -222,7 +222,7 @@ class MainActivity : ComponentActivity() {
                 Column { Text("Matriz de iluminância", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.Bold); Text("Distribuição detalhada • lux", color = MUTED, fontSize = 11.sp) }
             }
             MetricPanel(m)
-            if (ies != null) PolarPhotometryChart(ies, rotation)
+            if (ies != null) PolarPhotometryChart(ies)
             Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("MALHA DETALHADA • POR SENTIDO DE CIRCULAÇÃO", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
