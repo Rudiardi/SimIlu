@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
                     Surface(color = CARD2, shape = RoundedCornerShape(50)) { Text("v0.1.4", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
                 Box(Modifier.fillMaxWidth().weight(0.52f).padding(12.dp)) {
-                    AndroidView(factory = { RoadView(it) }, modifier = Modifier.fillMaxSize(), update = { it.setMetrics(metrics); it.setGeometry(road, spacing, height, arm, arrangement.ordinal); it.setDisplayMode(topView, heat) })
+                    AndroidView(factory = { RoadView(it) }, modifier = Modifier.fillMaxSize(), update = { it.setMetrics(metrics); it.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal); it.setDisplayMode(topView, heat) })
                     Column(Modifier.align(Alignment.TopStart).padding(12.dp)) { Text("PRÉ-VISUALIZAÇÃO 3D", color = TXT, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text("Geometria atualizada ao mover os controles", color = MUTED, fontSize = 10.sp) }
                     Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ModeChip(if (topView) "3D" else "2D", topView) { topView = !topView }; ModeChip(if (heat) "Lux" else "Cena", heat) { heat = !heat }
