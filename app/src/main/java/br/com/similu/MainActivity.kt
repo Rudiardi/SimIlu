@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
             if (uri != null) {
                 lifecycleScope.launch {
                     try {
-                        val data = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Não foi possível ler o arquivo.") }
+                        val data = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("Não foi possível ler o arquivo.") }
                         ies = IesParser.parse(data); fileName = uri.lastPathSegment ?: "arquivo.ies"; error = null
                     } catch (e: Exception) { error = e.message ?: "Falha ao interpretar o IES." }
                 }
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick={top=!top}) { Text(if(top) "Perspectiva" else "Vista superior") }
                     OutlinedButton(onClick={heat=!heat}) { Text(if(heat) "Textura" else "Heatmap") }
-                    Button(onClick={ { launcher.launch(arrayOf("*/*")) } }) { Text("Abrir IES") }
+                    Button(onClick={ launcher.launch(arrayOf("*/*")) }) { Text("Abrir IES") }
                 }
                 if(panel) Column(Modifier.weight(0.62f).verticalScroll(rememberScrollState()).padding(horizontal=16.dp, vertical=8.dp)) {
                     Text(fileName,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary)
