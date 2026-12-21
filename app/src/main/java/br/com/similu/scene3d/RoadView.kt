@@ -163,12 +163,12 @@ private class RoadRenderer : GLSurfaceView.Renderer {
                 floatArrayOf(px(x),0.03f,pz(y)), floatArrayOf(px(x+1),0.03f,pz(y)),
                 floatArrayOf(px(x+1),0.03f,pz(y+1)), floatArrayOf(px(x),0.03f,pz(y+1))
             )
-            val vals=listOf(m.valueAt(x,y),m.valueAt(x+1,y),m.valueAt(x+1,y+1),m.valueAt(x,y+1))
-            val order=listOf(0,1,2,0,2,3)
-            for(i in order) {
-                val c=color(vals[i]); val p=coords[i]
-                draw(floatArrayOf(p[0],p[1],p[2]),GLES20.GL_POINTS,c[0],c[1],c[2])
-            }
+            val avg=(m.valueAt(x,y)+m.valueAt(x+1,y)+m.valueAt(x+1,y+1)+m.valueAt(x,y+1))/4.0
+            val c=color(avg)
+            draw(floatArrayOf(
+                coords[0][0],coords[0][1],coords[0][2], coords[1][0],coords[1][1],coords[1][2],
+                coords[2][0],coords[2][1],coords[2][2], coords[3][0],coords[3][1],coords[3][2]
+            ),GLES20.GL_TRIANGLE_FAN,c[0],c[1],c[2])
         }
         // Contornos de isolux: interpolação linear nas arestas de cada célula (marching squares simplificado).
         val levels=listOf(lo+(hi-lo)*0.25,lo+(hi-lo)*0.5,lo+(hi-lo)*0.75)
