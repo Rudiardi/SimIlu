@@ -239,6 +239,7 @@ class MainActivity : ComponentActivity() {
                 Text("CURVA FOTOMÉTRICA POLAR", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Text("C0–C180 • vermelho     C90–C270 • azul", color = MUTED, fontSize = 10.sp)
                 Text("Rotação aplicada: ${rotation.toInt()}° • Intensidade em cd/klm", color = TXT, fontSize = 11.sp)
+                Text("Fluxo por luminária: %.0f lm%s".format(java.util.Locale.US, ies.effectiveFluxLumens(), if (ies.lumensPerLamp < 0.0) " (integrado das candelas)" else ""), color = MUTED, fontSize = 10.sp)
                 Canvas(Modifier.fillMaxWidth().height(280.dp)) {
                     val cx = size.width / 2f
                     val cy = size.height / 2f
