@@ -244,7 +244,8 @@ class MainActivity : ComponentActivity() {
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     val radius = min(size.width, size.height) * 0.39f
-                    val maxCd = (0..180 step 5).maxOf { g -> maxOf(ies.intensity(rotation.toDouble(), g.toDouble()), ies.intensity((90.0 + rotation) % 360.0, g.toDouble())) }.coerceAtLeast(1.0)
+                    val fluxLm = ies.effectiveFluxLumens().coerceAtLeast(1.0)
+                    val maxCdKlm = (0..180 step 5).maxOf { g -> maxOf(ies.intensity(rotation.toDouble(), g.toDouble()), ies.intensity((90.0 + rotation) % 360.0, g.toDouble())) * 1000.0 / fluxLm }.coerceAtLeast(1.0)
                     for (ring in 1..4) {
                         val r = radius * ring / 4f
                         drawCircle(Color(0xFF40516C), r, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(1.dp.toPx()))
@@ -253,7 +254,8 @@ class MainActivity : ComponentActivity() {
                     drawLine(Color(0xFF66758F), androidx.compose.ui.geometry.Offset(cx,cy-radius), androidx.compose.ui.geometry.Offset(cx,cy+radius), 1.dp.toPx())
                     fun polar(c: Double, gamma: Double): androidx.compose.ui.geometry.Offset {
                         val value = ies.intensity((c + rotation.toDouble()) % 360.0, gamma)
-                        val r = (value / maxCd).coerceIn(0.0, 1.0) * radius
+                        val cdKlm = value * 1000.0 / fluxLm
+                        val r = (cdKlm / maxCdKlm).coerceIn(0.0, 1.0) * radius
                         val a = Math.toRadians(gamma)
                         return androidx.compose.ui.geometry.Offset(cx + (r * kotlin.math.sin(a)).toFloat(), cy + (r * kotlin.math.cos(a)).toFloat())
                     }
@@ -272,7 +274,8 @@ class MainActivity : ComponentActivity() {
                     drawContext.canvas.nativeCanvas.drawText("90°", cx + radius + 14.dp.toPx(), cy + 4.dp.toPx(), paint)
                     drawContext.canvas.nativeCanvas.drawText("180°", cx, cy - radius - 7.dp.toPx(), paint)
                     drawContext.canvas.nativeCanvas.drawText("270°", cx - radius - 17.dp.toPx(), cy + 4.dp.toPx(), paint)
-                    drawContext.canvas.nativeCanvas.drawText("100%", cx + 24.dp.toPx(), cy - radius * 0.92f, paint)
+                    drawContext.canvas.nativeCanvas.drawText("%.0f cd/klm".format(java.util.Locale.US, maxCdKlm), cx + 35.dp.toPx(), cy - radius * 0.92f, paint)
+                    for (ring in 1..3) drawContext.canvas.nativeCanvas.drawText("%.0f".format(java.util.Locale.US, maxCdKlm * ring / 4.0), cx + 28.dp.toPx(), cy - radius * ring / 4f, paint)
                 }
                 Text("Círculos concêntricos: 25%, 50%, 75% e 100% da intensidade máxima exibida.", color = MUTED, fontSize = 9.sp)
             }
