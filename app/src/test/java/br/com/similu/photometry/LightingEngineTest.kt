@@ -41,4 +41,22 @@ class LightingEngineTest {
             assertEquals(setOf(-1),result[60.0])
         }
     }
+    @Test fun fourVisibleStationsAreCenteredAroundTheMiddleSpan() {
+        val cfg = config(2, Arrangement.OPPOSITE)
+        val visible = LightingEngine.luminaireLayout(cfg, -2, 1).map { it.copy(y = it.y + cfg.spacing / 2.0) }
+        assertEquals(setOf(-45.0, -15.0, 15.0, 45.0), visible.map { it.y }.toSet())
+        assertEquals(8, visible.size)
+    }
+
+    @Test fun integratedFluxForUniformCandelaDistributionIsFourPiI() {
+        val ies = br.com.similu.ies.Photometry(
+            label = "test", lamps = 1, lumensPerLamp = -1.0, candelaMultiplier = 1.0,
+            verticalAngles = doubleArrayOf(0.0, 90.0, 180.0),
+            horizontalAngles = doubleArrayOf(0.0, 90.0),
+            candela = arrayOf(doubleArrayOf(100.0, 100.0, 100.0), doubleArrayOf(100.0, 100.0, 100.0)),
+            tilt = "NONE"
+        )
+        assertEquals(4.0 * Math.PI * 100.0, ies.effectiveFluxLumens(), 0.001)
+    }
+
 }
