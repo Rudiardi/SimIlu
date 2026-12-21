@@ -133,7 +133,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         GLES20.glUseProgram(program)
         val projection=FloatArray(16)
         val halfW=roadWidth/2f
-        val halfL=spacing/2f
+        val halfL=spacing*2f
         val totalW=roadWidth+2f*sidewalkWidth+medianWidth
         val sceneRadius=max(halfL,totalW/2f).coerceAtLeast(4f)
         val cameraDistance=(sceneRadius*2.8f*(distance/7.5f)).coerceIn(sceneRadius*0.9f,sceneRadius*8f)
@@ -239,9 +239,9 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         }
         if (polePlacement != 1) {
             when(arrangement) {
-                0 -> { addPole(-1f,-halfLength); addPole(-1f,halfLength) }
-                1 -> { addPole(-1f,-halfLength); addPole(1f,halfLength) }
-                else -> { addPole(-1f,-halfLength); addPole(1f,-halfLength); addPole(-1f,halfLength); addPole(1f,halfLength) }
+                0 -> { for (k in -2..2) addPole(-1f, k * spacing) }
+                1 -> { for (k in -2..2) addPole(if (k % 2 == 0) -1f else 1f, k * spacing) }
+                else -> { for (k in -2..2) { addPole(-1f, k * spacing); addPole(1f, k * spacing) } }
             }
         }
         if (polePlacement != 0 && medianWidth >= 0.8f) {
@@ -256,125 +256,121 @@ private class RoadRenderer : GLSurfaceView.Renderer {
                 }
             }
             when(arrangement) {
-                0 -> { addCentralPole(-halfLength); addCentralPole(halfLength) }
-                1 -> { addCentralPole(-halfLength); addCentralPole(halfLength) }
-                else -> { addCentralPole(-halfLength); addCentralPole(halfLength) }
+                0 -> { for (k in -2..2) addCentralPole(k * spacing) }
+                1 -> { for (k in -2..2) addCentralPole(k * spacing) }
+                else -> { for (k in -2..2) addCentralPole(k * spacing) }
             }
         }
     }
 
     /**
-     * Falso colorido por textura 2D. A matriz fotométrica é convertida em pixels
-     * RGBA e a GPU interpola as amostras com GL_LINEAR, sem diagonais ou células
-     * geométricas visíveis. Cada sentido recebe sua própria textura.
+     * Falso colorido baseado exclusivamente na malha visual (visualGrid/visualX/visualY).
+     * Uma única textura representa toda a largura e os quatro vãos em coordenadas reais.
      */
     private fun drawHeatmap(hw: Float, hl: Float) {
-        val m=metrics ?: return
-        if(m.nx<2 || m.ny<2 || m.grid.size<m.nx*m.ny) return
-        val directions=if(m.directionLabels.distinct().size>1) 2 else 1
-        val rowsPerDirection=m.ny/directions
-        if(rowsPerDirection<2) return
-        val signature=31*m.hashCode()+directions
-        if(heatTextureIds[0]==0 || heatSignature!=signature) {
-            if(heatTextureIds[0]==0) GLES20.glGenTextures(2,heatTextureIds,0)
-            val lo=m.minimum
-            val hi=m.maximum.coerceAtLeast(lo+0.001)
-            fun channel(v:Double):Int {
-                val t=((v-lo)/(hi-lo)).toFloat().coerceIn(0f,1f)
-                val c=when {
-                    t<0.25f -> floatArrayOf(0.05f,0.15f+3.2f*t,1f)
-                    t<0.5f -> floatArrayOf(0.05f+3.2f*(t-0.25f),0.95f,1f-3.8f*(t-0.25f))
-                    t<0.75f -> floatArrayOf(0.85f+0.6f*(t-0.5f),0.95f,0.05f)
-                    else -> floatArrayOf(1f,0.95f-3.4f*(t-0.75f),0.05f)
-                }
-                return c[0].coerceIn(0f,1f).let { (it*255f).roundToInt() }
+        val m = metrics ?: return
+        val nx = m.visualNx
+        val ny = m.visualNy
+        if (nx < 2 || ny < 2 || m.visualGrid.size < nx * ny ||
+            m.visualX.size < nx || m.visualY.size < ny) return
+
+        val signature = 31 * m.visualGrid.hashCode() + 17 * m.visualX.hashCode() + m.visualY.hashCode()
+        if (heatTextureIds[0] == 0 || heatSignature != signature) {
+            if (heatTextureIds[0] == 0) GLES20.glGenTextures(1, heatTextureIds, 0)
+            val outW = min(2048, max(512, nx * 4))
+            val outH = min(2048, max(512, ny * 4))
+            val pixels = ByteBuffer.allocateDirect(outW * outH * 4)
+
+            // Interpolação bilinear dos valores em lux antes da conversão de cor.
+            fun sample(px: Double, py: Double): Double {
+                val x = px.coerceIn(0.0, (nx - 1).toDouble())
+                val y = py.coerceIn(0.0, (ny - 1).toDouble())
+                val x0 = floor(x).toInt()
+                val y0 = floor(y).toInt()
+                val x1 = (x0 + 1).coerceAtMost(nx - 1)
+                val y1 = (y0 + 1).coerceAtMost(ny - 1)
+                val fx = x - x0
+                val fy = y - y0
+                val a = m.visualAt(x0, y0) * (1.0 - fx) + m.visualAt(x1, y0) * fx
+                val b = m.visualAt(x0, y1) * (1.0 - fx) + m.visualAt(x1, y1) * fx
+                return a * (1.0 - fy) + b * fy
             }
-            for(direction in 0 until directions) {
-                // Upsampling bilinear 4x: evita blocos mesmo em aparelhos que
-                // tenham filtragem de textura pouco refinada.
-                val outW=(m.nx-1)*4+1
-                val outH=(rowsPerDirection-1)*4+1
-                val pixels=ByteBuffer.allocateDirect(outW*outH*4)
-                fun sample(ix:Double,iy:Double):Double {
-                    val x=ix.coerceIn(0.0,(m.nx-1).toDouble())
-                    val y=iy.coerceIn(0.0,(rowsPerDirection-1).toDouble())
-                    val x0=floor(x).toInt(); val y0=floor(y).toInt()
-                    val x1=(x0+1).coerceAtMost(m.nx-1)
-                    val y1=(y0+1).coerceAtMost(rowsPerDirection-1)
-                    val fx=x-x0; val fy=y-y0
-                    val a=m.valueAt(x0,direction*rowsPerDirection+y0)*(1-fx)+m.valueAt(x1,direction*rowsPerDirection+y0)*fx
-                    val b=m.valueAt(x0,direction*rowsPerDirection+y1)*(1-fx)+m.valueAt(x1,direction*rowsPerDirection+y1)*fx
-                    return a*(1-fy)+b*fy
-                }
-                for(y in 0 until outH) for(x in 0 until outW) {
-                    val value=sample(x/4.0,y/4.0)
-                    val t=((value-lo)/(hi-lo)).toFloat().coerceIn(0f,1f)
-                    val rgb=when {
-                        t<0.25f -> floatArrayOf(0.05f,0.15f+3.2f*t,1f)
-                        t<0.5f -> floatArrayOf(0.05f+3.2f*(t-0.25f),0.95f,1f-3.8f*(t-0.25f))
-                        t<0.75f -> floatArrayOf(0.85f+0.6f*(t-0.5f),0.95f,0.05f)
-                        else -> floatArrayOf(1f,0.95f-3.4f*(t-0.75f),0.05f)
-                    }
-                    pixels.put((rgb[0].coerceIn(0f,1f)*255f).roundToInt().toByte())
-                    pixels.put((rgb[1].coerceIn(0f,1f)*255f).roundToInt().toByte())
-                    pixels.put((rgb[2].coerceIn(0f,1f)*255f).roundToInt().toByte())
+
+            // Escala fixa em lux: 0 preto, 1,25 roxo, 2,5 azul, 3,75 ciano,
+            // 5 verde, 6,25 amarelo, 7,5 laranja, 8,75 vermelho, >=10 branco.
+            val stops = arrayOf(
+                doubleArrayOf(0.0, 0.00, 0.00, 0.00),
+                doubleArrayOf(1.25, 0.48, 0.00, 0.72),
+                doubleArrayOf(2.5, 0.00, 0.10, 1.00),
+                doubleArrayOf(3.75, 0.00, 0.85, 1.00),
+                doubleArrayOf(5.0, 0.00, 0.78, 0.12),
+                doubleArrayOf(6.25, 1.00, 0.95, 0.00),
+                doubleArrayOf(7.5, 1.00, 0.42, 0.00),
+                doubleArrayOf(8.75, 0.90, 0.00, 0.00),
+                doubleArrayOf(10.0, 1.00, 1.00, 1.00)
+            )
+            fun color(lux: Double): DoubleArray {
+                if (lux <= 0.0) return doubleArrayOf(0.0, 0.0, 0.0)
+                if (lux >= 10.0) return doubleArrayOf(1.0, 1.0, 1.0)
+                val idx = (0 until stops.lastIndex).first { lux <= stops[it + 1][0] }
+                val a = stops[idx]
+                val b = stops[idx + 1]
+                val t = ((lux - a[0]) / (b[0] - a[0])).coerceIn(0.0, 1.0)
+                return DoubleArray(3) { c -> a[c + 1] * (1.0 - t) + b[c + 1] * t }
+            }
+
+            for (py in 0 until outH) {
+                val sy = py.toDouble() * (ny - 1) / (outH - 1).coerceAtLeast(1)
+                for (px in 0 until outW) {
+                    val sx = px.toDouble() * (nx - 1) / (outW - 1).coerceAtLeast(1)
+                    val rgb = color(sample(sx, sy))
+                    pixels.put((rgb[0] * 255.0).roundToInt().toByte())
+                    pixels.put((rgb[1] * 255.0).roundToInt().toByte())
+                    pixels.put((rgb[2] * 255.0).roundToInt().toByte())
                     pixels.put(0xFF.toByte())
                 }
-                pixels.position(0)
-                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,heatTextureIds[direction])
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_NEAREST)
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_NEAREST)
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE)
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE)
-                GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT,1)
-                GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,outW,outH,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,pixels)
             }
-            heatSignature=signature
+            pixels.position(0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, heatTextureIds[0])
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, outW, outH, 0,
+                GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+            heatSignature = signature
         }
-        val directionsCount=directions
-        val median=if(directionsCount==2) medianWidth else 0f
-        val halfRoad=roadWidth/2f
-        val z0=-spacing/2f
-        val z1=spacing/2f
-        val yFloor=0f
-        // Cada região ocupa exatamente seu intervalo; não há coplanaridade sobreposta.
-        if (sidewalkWidth > 0.01f) {
-            drawTexturedQuad(-halfRoad-sidewalkWidth,yFloor,-halfRoad,z0,z1,heatTextureIds[0])
-        }
-        if (median > 0.01f) {
-            drawTexturedQuad(-halfRoad,yFloor,-median/2f,z0,z1,heatTextureIds[0])
-            drawTexturedQuad(-median/2f,yFloor,median/2f,z0,z1,heatTextureIds[0])
-            drawTexturedQuad(median/2f,yFloor,halfRoad,z0,z1,heatTextureIds[1])
-        } else {
-            drawTexturedQuad(-halfRoad,yFloor,halfRoad,z0,z1,heatTextureIds[0])
-        }
-        if (sidewalkWidth > 0.01f) {
-            drawTexturedQuad(halfRoad,yFloor,halfRoad+sidewalkWidth,z0,z1,heatTextureIds[directionsCount-1])
-        }
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,0)
-        GLES20.glUniform1f(texturedLocation,0f)
+
+        val x0 = m.visualX.first().toFloat()
+        val x1 = m.visualX.last().toFloat()
+        val z0 = m.visualY.first().toFloat()
+        val z1 = m.visualY.last().toFloat()
+        drawTexturedQuad(x0, 0f, x1, z0, z1, heatTextureIds[0])
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        GLES20.glUniform1f(texturedLocation, 0f)
     }
 
-    /** Quad de pavimento com coordenadas UV; a textura é interpolada pela GPU. */
-    private fun drawTexturedQuad(x0:Float,y:Float,x1:Float,z0:Float,z1:Float,texture:Int) {
-        val data=floatArrayOf(
-            x0,y,z0, 0f,0f,  x1,y,z0, 1f,0f,  x1,y,z1, 1f,1f,
-            x0,y,z0, 0f,0f,  x1,y,z1, 1f,1f,  x0,y,z1, 0f,1f
+    /** Uma superfície única, com UV cobrindo a extensão real da malha visual. */
+    private fun drawTexturedQuad(x0: Float, y: Float, x1: Float, z0: Float, z1: Float, texture: Int) {
+        val data = floatArrayOf(
+            x0,y,z0, 0f,0f, x1,y,z0, 1f,0f, x1,y,z1, 1f,1f,
+            x0,y,z0, 0f,0f, x1,y,z1, 1f,1f, x0,y,z1, 0f,1f
         )
-        val buffer=ByteBuffer.allocateDirect(data.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         buffer.put(data).position(0)
-        val stride=5*4
+        val stride = 5 * 4
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture)
-        GLES20.glUniform1i(textureLocation,0)
-        GLES20.glUniform1f(texturedLocation,1f)
-        GLES20.glUniform4f(colorLocation,1f,1f,1f,1f)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+        GLES20.glUniform1i(textureLocation, 0)
+        GLES20.glUniform1f(texturedLocation, 1f)
+        GLES20.glUniform4f(colorLocation, 1f,1f,1f,1f)
         GLES20.glEnableVertexAttribArray(position)
         GLES20.glEnableVertexAttribArray(texCoordLocation)
-        GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,stride,buffer)
+        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, stride, buffer)
         buffer.position(3)
-        GLES20.glVertexAttribPointer(texCoordLocation,2,GLES20.GL_FLOAT,false,stride,buffer)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,6)
+        GLES20.glVertexAttribPointer(texCoordLocation, 2, GLES20.GL_FLOAT, false, stride, buffer)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6)
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(texCoordLocation)
     }
