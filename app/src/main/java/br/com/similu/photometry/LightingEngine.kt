@@ -83,4 +83,5 @@ object LightingEngine {
         val max = values.maxOrNull() ?: 0.0
         return Metrics(avg, min, max, if (avg > 0.0) min / avg else 0.0,
             values, nx, ny, xs, ys, directionLabels)
-    }}
+    }
+}
