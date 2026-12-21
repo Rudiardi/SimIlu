@@ -199,7 +199,6 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,0,buffer)
         GLES20.glUniform4f(colorLocation,r,g,b,1f)
         GLES20.glLineWidth(2.2f)
-        GLES20.glPointSize(7f)
         GLES20.glDrawArrays(mode,0,vertices.size/3)
         GLES20.glDisableVertexAttribArray(position)
     }
