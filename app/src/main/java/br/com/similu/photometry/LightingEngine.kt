@@ -36,33 +36,32 @@ object LightingEngine {
         val span = cfg.spacing.coerceAtLeast(0.1)
         val dirs = cfg.trafficDirections.coerceIn(1, 2)
         val median = if (dirs == 2) cfg.medianWidth.coerceAtLeast(0.0) else 0.0
-        val segment = (width - median).coerceAtLeast(0.1) / dirs
+        val outerLeft = -width / 2.0 - cfg.sidewalkWidth.coerceAtLeast(0.0) - cfg.curbOffset
+        val outerRight = width / 2.0 + cfg.sidewalkWidth.coerceAtLeast(0.0) + cfg.curbOffset
+        val arm = cfg.armLength + cfg.outreach
         val result = mutableListOf<Luminaire>()
-        for (d in 0 until dirs) {
-            val start = -width / 2.0 + d * (segment + median)
-            val outerEdge = if (d == 0) start else start + segment
-            val innerEdge = if (d == 0) start + segment else start
-            val outerSign = if (d == 0) 1.0 else -1.0
-            val innerSign = -outerSign
-            val sides = mutableListOf<Pair<Double, Double>>() // poste x, direção x da pista
+        for (k in firstIndex..lastIndex) {
+            val sides = when (cfg.arrangement) {
+                Arrangement.UNILATERAL -> listOf(-1)
+                Arrangement.OPPOSITE -> listOf(-1, 1)
+                Arrangement.ALTERNATING -> listOf(if (k % 2 == 0) -1 else 1)
+            }
             if (cfg.polePlacement != PolePlacement.CENTRAL) {
-                val poleX = outerEdge - outerSign * (cfg.curbOffset + cfg.sidewalkWidth)
-                sides += poleX to outerSign
+                for (side in sides) {
+                    val poleX = if (side < 0) outerLeft else outerRight
+                    val toward = if (side < 0) 1.0 else -1.0
+                    result += Luminaire(poleX + toward * arm, k * span,
+                        cfg.mountingHeight.coerceAtLeast(0.1), toward)
+                }
             }
             if (cfg.polePlacement != PolePlacement.LATERAL && median >= 0.8) {
-                val poleX = innerEdge - innerSign * (cfg.curbOffset + median / 2.0)
-                sides += poleX to innerSign
-            }
-            for (k in firstIndex..lastIndex) {
-                val selected = when (cfg.arrangement) {
-                    Arrangement.UNILATERAL -> listOf(sides.firstOrNull())
-                    Arrangement.OPPOSITE -> sides
-                    Arrangement.ALTERNATING -> if (sides.size >= 2) listOf(sides[if (k % 2 == 0) 0 else 1]) else sides
-                }.filterNotNull()
-                for ((poleX, toward) in selected) {
-                    val lumX = poleX + toward * (cfg.armLength + cfg.outreach)
-                    result += Luminaire(lumX, k * span, cfg.mountingHeight.coerceAtLeast(0.1), toward)
+                val centralDirections = when (cfg.arrangement) {
+                    Arrangement.UNILATERAL -> listOf(1.0)
+                    Arrangement.OPPOSITE -> listOf(-1.0, 1.0)
+                    Arrangement.ALTERNATING -> listOf(if (k % 2 == 0) 1.0 else -1.0)
                 }
+                for (toward in centralDirections) result += Luminaire(
+                    toward * arm, k * span, cfg.mountingHeight.coerceAtLeast(0.1), toward)
             }
         }
         return result.distinctBy { Triple((it.x * 10000).roundToInt(), (it.y * 10000).roundToInt(), it.toward) }
