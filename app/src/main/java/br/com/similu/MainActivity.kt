@@ -182,23 +182,34 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun MatrixTable(m: Metrics) {
-        Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(Modifier.width(48.dp).height(27.dp), color = CARD2, shape = RoundedCornerShape(4.dp)) { Box(contentAlignment = Alignment.Center) { Text("Y / X", color = AQUA, fontSize = 8.sp, fontWeight = FontWeight.Bold) } }
+                for (ix in 0 until m.nx) {
+                    val x = m.xCoordinates.getOrNull(ix) ?: ix.toDouble()
+                    Surface(Modifier.width(if (m.nx > 10) 42.dp else 54.dp).height(27.dp), color = CARD2, shape = RoundedCornerShape(4.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Text("%.2f".format(java.util.Locale.US, x), color = TXT, fontSize = 8.sp) }
+                    }
+                }
+            }
             for (iy in 0 until m.ny) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val y = m.yCoordinates.getOrNull(iy) ?: iy.toDouble()
+                    Surface(Modifier.width(48.dp).height(31.dp), color = CARD2, shape = RoundedCornerShape(4.dp)) { Box(contentAlignment = Alignment.Center) { Text("%.2f".format(java.util.Locale.US, y), color = AQUA, fontSize = 8.sp, fontWeight = FontWeight.Bold) } }
                     for (ix in 0 until m.nx) {
                         val v = m.valueAt(ix, iy)
                         val lo = m.minimum.coerceAtLeast(0.0)
                         val hi = m.maximum.coerceAtLeast(lo + 0.001)
                         val t = ((v - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f)
                         val cell = androidx.compose.ui.graphics.lerp(Color(0xFF253B8F), Color(0xFFFFC247), t)
-                        Surface(Modifier.width(if (m.nx > 10) 31.dp else 54.dp).height(31.dp), color = cell, shape = RoundedCornerShape(4.dp)) {
+                        Surface(Modifier.width(if (m.nx > 10) 42.dp else 54.dp).height(31.dp), color = cell, shape = RoundedCornerShape(4.dp)) {
                             Box(contentAlignment = Alignment.Center) { Text(String.format(java.util.Locale.US, "%.1f", v), color = Color.White, fontSize = if (m.nx > 10) 8.sp else 10.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
             }
         }
-        Text("Linhas: posições longitudinais • Colunas: posições transversais • cores relativas ao mínimo/máximo.", color = MUTED, fontSize = 9.sp)
+        Text("Coordenadas em metros: X transversal e Y longitudinal. Valores de iluminância em lux.", color = MUTED, fontSize = 9.sp)
     }
 
     @Composable private fun MetricPanel(m: Metrics) {
