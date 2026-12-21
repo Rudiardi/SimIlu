@@ -31,7 +31,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: SimIlu-0.1.3-debug
+          name: SimIlu-0.1.4-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
       - name: Publish APK to GitHub Release
