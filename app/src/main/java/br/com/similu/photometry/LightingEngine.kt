@@ -24,9 +24,10 @@ data class Metrics(
 
 object LightingEngine {
     /**
-     * Malha normativa de pista: 3 pontos transversais e 10 pontos longitudinais
-     * para S <= 30 m. Para S > 30 m, N é escolhido para que D = S/N <= 3 m.
-     * A opção refinada é apenas para visualização e não substitui a malha normativa.
+     * Matriz detalhada: 17 pontos transversais e 10 longitudinais por sentido
+     * para S <= 30 m. Para S > 30 m, N aumenta para manter D = S/N <= 3 m.
+     * A matriz detalhada é uma malha de análise do aplicativo, não uma declaração
+     * automática de conformidade normativa.
      */
     fun calculate(
         ies: Photometry, cfg: RoadConfig, mf: Double, fluxScale: Double,
