@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
         var pole by remember { mutableFloatStateOf(9f) }; var outreach by remember { mutableFloatStateOf(1f) }
         var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }; var median by remember { mutableFloatStateOf(0f) }
         var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }; var trafficDirections by remember { mutableIntStateOf(1) }; var lanesPerDirection by remember { mutableIntStateOf(2) }; var polePlacement by remember { mutableStateOf(PolePlacement.LATERAL) }
-        var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }
+        var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }; var fastRotationPending by remember { mutableStateOf(false) }
         var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
         val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
@@ -90,15 +90,28 @@ class MainActivity : ComponentActivity() {
         val config = RoadConfig(roadWidth = road.toDouble(), spacing = spacing.toDouble(), mountingHeight = height.toDouble(), poleHeight = pole.toDouble(), armLength = arm.toDouble(), outreach = outreach.toDouble(), armRise = 0.4, sidewalkWidth = sidewalk.toDouble(), curbOffset = offset.toDouble(), medianWidth = median.toDouble(), arrangement = arrangement, trafficDirections = trafficDirections, lanesPerDirection = lanesPerDirection, polePlacement = polePlacement)
         LaunchedEffect(ies, config, mf, flux, tilt, azimuth, refinedGrid) {
             val source = ies
-            if (source == null) { metrics = null } else {
-                delay(300)
+            val fastRotation = fastRotationPending
+            // O botão de giro usa 300 ms; as demais alterações usam 2 s.
+            fastRotationPending = false
+            if (source == null) {
+                metrics = null
+                busy = false
+            } else {
+                delay(if (fastRotation) 300L else 2000L)
                 busy = true
                 try {
-                    val calculated = withContext(Dispatchers.Default) { LightingEngine.calculate(source, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), refinedGrid) }
+                    val calculated = withContext(Dispatchers.Default) {
+                        LightingEngine.calculate(source, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), refinedGrid)
+                    }
                     metrics = calculated
                     errorMessage = null
-                } catch (e: Exception) { errorMessage = e.message ?: "Falha no cálculo automático." }
-                finally { busy = false }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    errorMessage = e.message ?: "Falha no cálculo automático."
+                } finally {
+                    busy = false
+                }
             }
         }
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
@@ -146,7 +159,7 @@ class MainActivity : ComponentActivity() {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it } }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 NumericField("Rotação (°)", azimuth, Modifier.fillMaxWidth(), 0f..359f) { azimuth = it }
-                                OutlinedButton(onClick = { azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, modifier = Modifier.fillMaxWidth()) { Text("Girar luminária 90° • ${azimuth.toInt()}°") }
+                                OutlinedButton(onClick = { fastRotationPending = true; azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, modifier = Modifier.fillMaxWidth()) { Text("Girar luminária 90° • ${azimuth.toInt()}°") }
                             } }
                         }
                     }
