@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                     SliderRow("Canteiro central (m)",median,0f..10f){median=it}
                     Text("Disposição dos postes")
                     SingleChoiceSegmentedButtonRow {
-                        listOf(Arrangement.UNILATERAL,LightingArrangement.ALTERNATING,LightingArrangement.OPPOSITE).forEachIndexed { i,a ->
+                        listOf(LightingArrangement.UNILATERAL,LightingArrangement.ALTERNATING,LightingArrangement.OPPOSITE).forEachIndexed { i,a ->
                             SegmentedButton(selected=arrangement==a,onClick={arrangement=a},shape=SegmentedButtonDefaults.itemShape(i,3)) { Text(listOf("Unilateral","Alternado","Oposto")[i]) }
                         }
                     }
