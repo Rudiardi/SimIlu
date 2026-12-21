@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         var height by remember { mutableFloatStateOf(9f) }; var arm by remember { mutableFloatStateOf(2f) }
         var pole by remember { mutableFloatStateOf(9f) }; var outreach by remember { mutableFloatStateOf(1f) }
         var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }; var median by remember { mutableFloatStateOf(0f) }
-        var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }
+        var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }; var trafficDirections by remember { mutableIntStateOf(1) }
         var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }
         var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                 } catch (e: Exception) { errorMessage = e.message ?: "Falha ao interpretar IES." }
             }
         }
-        val config = RoadConfig(road.toDouble(), spacing.toDouble(), height.toDouble(), pole.toDouble(), arm.toDouble(), outreach.toDouble(), 0.4, sidewalk.toDouble(), offset.toDouble(), median.toDouble(), arrangement)
+        val config = RoadConfig(road.toDouble(), spacing.toDouble(), height.toDouble(), pole.toDouble(), arm.toDouble(), outreach.toDouble(), 0.4, sidewalk.toDouble(), offset.toDouble(), median.toDouble(), arrangement, trafficDirections)
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
             if (showMatrix && metrics != null) {
                 MatrixDetailScreen(metrics!!, refinedGrid, { refinedGrid = it; metrics = null; showMatrix = false }, { showMatrix = false })
@@ -125,6 +125,11 @@ class MainActivity : ComponentActivity() {
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(LightingArrangement.UNILATERAL to "Unilateral", LightingArrangement.ALTERNATING to "Alternada", LightingArrangement.OPPOSITE to "Oposta").forEach { (v, label) -> FilterChip(selected = arrangement == v, onClick = { arrangement = v }, label = { Text(label) }) }
                             }
+                            Text("Sentidos de circulação", color = MUTED, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1 }, label = { Text("Mão única") })
+                                FilterChip(selected = trafficDirections == 2, onClick = { trafficDirections = 2 }, label = { Text("Mão dupla") })
+                            }
                         }
                     }
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
@@ -157,7 +162,7 @@ class MainActivity : ComponentActivity() {
             Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("MALHA DE CÁLCULO • ABNT NBR 5101:2024", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text(if (refined) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else "Pista: 3 pontos transversais × " + m.ny + " pontos longitudinais.", color = MUTED, fontSize = 11.sp)
+                    Text(if (refined) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else m.nx.toString() + " pontos transversais × " + m.ny + " pontos longitudinais (" + (if (m.directionLabels.distinct().size > 1) "10 por sentido" else "um sentido") + ").", color = MUTED, fontSize = 11.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) { Text("Malha refinada", Modifier.weight(1f), color = TXT, fontSize = 12.sp); Switch(checked = refined, onCheckedChange = onRefined) }
                     Text("Matriz de iluminância (lux)", color = TXT, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     MatrixTable(m)
@@ -195,7 +200,7 @@ class MainActivity : ComponentActivity() {
             for (iy in 0 until m.ny) {
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                     val y = m.yCoordinates.getOrNull(iy) ?: iy.toDouble()
-                    Surface(Modifier.width(48.dp).height(31.dp), color = CARD2, shape = RoundedCornerShape(4.dp)) { Box(contentAlignment = Alignment.Center) { Text("%.2f".format(java.util.Locale.US, y), color = AQUA, fontSize = 8.sp, fontWeight = FontWeight.Bold) } }
+                    Surface(Modifier.width(64.dp).height(31.dp), color = CARD2, shape = RoundedCornerShape(4.dp)) { Box(contentAlignment = Alignment.Center) { val direction = m.directionLabels.getOrNull(iy) ?: ""; Text((if (direction.isNotBlank()) direction + " " else "") + "%.2f".format(java.util.Locale.US, y), color = AQUA, fontSize = 7.sp, fontWeight = FontWeight.Bold) } }
                     for (ix in 0 until m.nx) {
                         val v = m.valueAt(ix, iy)
                         val lo = m.minimum.coerceAtLeast(0.0)
