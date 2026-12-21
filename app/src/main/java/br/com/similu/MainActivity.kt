@@ -47,11 +47,13 @@ class MainActivity : ComponentActivity() {
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }
         var gpsError by remember { mutableStateOf<String?>(null) }
         var gpsFinished by remember { mutableStateOf(false) }
+        var gpsRunning by remember { mutableStateOf(false) }
         val gpsTracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
         val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
             if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
                 gpsError = null
                 gpsFinished = false
+                gpsRunning = true
                 gpsTracker.start()
             } else gpsError = "Permita o acesso à localização para medir o vão entre postes."
         }
@@ -97,7 +99,7 @@ class MainActivity : ComponentActivity() {
                     SliderRow("Vão entre postes (m)",spacing,2f..200f){spacing=it}
                     Text("Medição do vão por caminhada", style=MaterialTheme.typography.titleMedium)
                     Text("Inicie junto ao primeiro poste, caminhe até o segundo e finalize a medição. O percurso GPS será aplicado ao vão entre postes.", style=MaterialTheme.typography.bodySmall, color=Color.LightGray)
-                    Text(if (gpsTracker.isMeasuring) "Medindo: %.1f m".format(gpsMeters) else if (gpsFinished) "Distância medida: %.1f m".format(gpsMeters) else "Distância percorrida: %.1f m".format(gpsMeters), style=MaterialTheme.typography.titleSmall, color=MaterialTheme.colorScheme.secondary)
+                    Text(if (gpsRunning) "Medindo: %.1f m".format(gpsMeters) else if (gpsFinished) "Distância medida: %.1f m".format(gpsMeters) else "Distância percorrida: %.1f m".format(gpsMeters), style=MaterialTheme.typography.titleSmall, color=MaterialTheme.colorScheme.secondary)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp), modifier=Modifier.fillMaxWidth()) {
                         Button(onClick={
                             if (gpsTracker.isMeasuring) {
@@ -113,7 +115,7 @@ class MainActivity : ComponentActivity() {
                                 } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                             }
                         }, modifier=Modifier.weight(1f)) {
-                            Text(if (gpsTracker.isMeasuring) "Finalizar medição" else "Iniciar caminhada")
+                            Text(if (gpsRunning) "Finalizar medição" else "Iniciar caminhada")
                         }
                         OutlinedButton(onClick={
                             if (gpsFinished && gpsMeters >= 2.0) {
