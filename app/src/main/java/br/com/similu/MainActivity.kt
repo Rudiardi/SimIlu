@@ -6,19 +6,31 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.lifecycle.lifecycleScope
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import br.com.similu.gps.GpsDistanceTracker
 import br.com.similu.ies.IesParser
@@ -27,127 +39,127 @@ import br.com.similu.photometry.*
 import br.com.similu.photometry.Arrangement as LightingArrangement
 import br.com.similu.scene3d.RoadView
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val BG = Color(0xFF0A1020)
+private val CARD = Color(0xFF121D31)
+private val CARD2 = Color(0xFF1C2B45)
+private val PURPLE = Color(0xFF8978FF)
+private val AQUA = Color(0xFF42D9D0)
+private val MUTED = Color(0xFF9AA9C2)
+private val TXT = Color(0xFFF3F6FF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { SimIluApp() } }
+
     @Composable private fun SimIluApp() {
         var ies by remember { mutableStateOf<Photometry?>(null) }
-        var fileName by remember { mutableStateOf("Nenhum arquivo IES") }
-        var error by remember { mutableStateOf<String?>(null) }
+        var fileName by remember { mutableStateOf("Nenhuma curva IES selecionada") }
+        var errorMessage by remember { mutableStateOf<String?>(null) }
         var mf by remember { mutableFloatStateOf(0.8f) }; var flux by remember { mutableFloatStateOf(1f) }
         var tilt by remember { mutableFloatStateOf(0f) }; var azimuth by remember { mutableFloatStateOf(0f) }
         var road by remember { mutableFloatStateOf(7f) }; var spacing by remember { mutableFloatStateOf(30f) }
-        var height by remember { mutableFloatStateOf(9f) }; var pole by remember { mutableFloatStateOf(9f) }
-        var arm by remember { mutableFloatStateOf(1.5f) }; var outreach by remember { mutableFloatStateOf(1f) }
-        var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }
-        var median by remember { mutableFloatStateOf(0f) }; var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }
-        var top by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var panel by remember { mutableStateOf(true) }
-        var metrics by remember { mutableStateOf<Metrics?>(null) }
-        var gpsMeters by remember { mutableDoubleStateOf(0.0) }
-        var gpsError by remember { mutableStateOf<String?>(null) }
-        var gpsFinished by remember { mutableStateOf(false) }
-        var gpsRunning by remember { mutableStateOf(false) }
-        val gpsTracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
-        val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-            if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
-                gpsError = null
-                gpsFinished = false
-                gpsRunning = true
-                gpsTracker.start()
-            } else gpsError = "Permita o acesso à localização para medir o vão entre postes."
-        }
-        DisposableEffect(Unit) { onDispose { gpsTracker.stop() } }
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            if (uri != null) {
-                lifecycleScope.launch {
-                    try {
-                        val data = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("Não foi possível ler o arquivo.") }
-                        ies = IesParser.parse(data); fileName = uri.lastPathSegment ?: "arquivo.ies"; error = null
-                    } catch (e: Exception) { error = e.message ?: "Falha ao interpretar o IES." }
-                }
+        var height by remember { mutableFloatStateOf(9f) }; var arm by remember { mutableFloatStateOf(2f) }
+        var pole by remember { mutableFloatStateOf(9f) }; var outreach by remember { mutableFloatStateOf(1f) }
+        var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }; var median by remember { mutableFloatStateOf(0f) }
+        var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }
+        var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }
+        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }
+        var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
+        val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
+        val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsError = "Permita o acesso à localização." }
+        DisposableEffect(Unit) { onDispose { tracker.stop() } }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) lifecycleScope.launch {
+                try {
+                    val raw = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("Não foi possível ler o arquivo.") }
+                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null; metrics = null
+                } catch (e: Exception) { errorMessage = e.message ?: "Falha ao interpretar IES." }
             }
         }
-        LaunchedEffect(ies,mf,flux,tilt,azimuth,road,spacing,height,arrangement,offset,outreach) {
-            val f=ies ?: return@LaunchedEffect
-            metrics = withContext(Dispatchers.Default) { LightingEngine.calculate(f, RoadConfig(road.toDouble(),spacing.toDouble(),height.toDouble(),pole.toDouble(),arm.toDouble(),outreach.toDouble(),0.4,sidewalk.toDouble(),offset.toDouble(),median.toDouble(),arrangement),mf.toDouble(),flux.toDouble(),tilt.toDouble(),azimuth.toDouble()) }
-        }
-        MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFF8C7CFF),secondary=Color(0xFF58D6C6),surface=Color(0xFF171A25),background=Color(0xFF0C0F17))) {
-            Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text("SimIlu 0.1.3",style=MaterialTheme.typography.titleLarge)
-                    TextButton(onClick={panel=!panel}) { Text(if(panel) "Ocultar ajustes" else "Ajustes") }
+        val config = RoadConfig(road.toDouble(), spacing.toDouble(), height.toDouble(), pole.toDouble(), arm.toDouble(), outreach.toDouble(), 0.4, sidewalk.toDouble(), offset.toDouble(), median.toDouble(), arrangement)
+        MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
+            Column(Modifier.fillMaxSize().background(BG)) {
+                Row(Modifier.fillMaxWidth().background(CARD).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column { Text("SIMILU", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp); Text("SIMULAÇÃO VIÁRIA", color = MUTED, fontSize = 10.sp, letterSpacing = 1.5.sp) }
+                    Surface(color = CARD2, shape = RoundedCornerShape(50)) { Text("v0.1.4", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
-                AndroidView(factory={RoadView(it)},modifier=Modifier.fillMaxWidth().weight(if(panel) 0.38f else 1f),update={it.setMetrics(metrics)})
-                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick={top=!top}) { Text(if(top) "Perspectiva" else "Vista superior") }
-                    OutlinedButton(onClick={heat=!heat}) { Text(if(heat) "Textura" else "Heatmap") }
-                    Button(onClick={ launcher.launch(arrayOf("*/*")) }) { Text("Abrir IES") }
+                Box(Modifier.fillMaxWidth().weight(0.52f).padding(12.dp)) {
+                    AndroidView(factory = { RoadView(it) }, modifier = Modifier.fillMaxSize(), update = { it.setMetrics(metrics); it.setGeometry(road, spacing, height, arm, arrangement.ordinal); it.setDisplayMode(topView, heat) })
+                    Column(Modifier.align(Alignment.TopStart).padding(12.dp)) { Text("PRÉ-VISUALIZAÇÃO 3D", color = TXT, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text("Geometria atualizada ao mover os controles", color = MUTED, fontSize = 10.sp) }
+                    Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ModeChip(if (topView) "3D" else "2D", topView) { topView = !topView }; ModeChip(if (heat) "Lux" else "Cena", heat) { heat = !heat }
+                    }
+                    Surface(Modifier.align(Alignment.BottomStart).padding(10.dp), color = Color(0xCC0A1020), shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
+                        Text(road.toUi() + " m pista • " + spacing.toUi() + " m vão • " + height.toUi() + " m altura", Modifier.padding(9.dp), color = AQUA, fontSize = 10.sp)
+                    }
                 }
-                if(panel) Column(Modifier.weight(0.62f).verticalScroll(rememberScrollState()).padding(horizontal=16.dp, vertical=8.dp)) {
-                    Text(fileName,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary)
-                    error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
-                    metrics?.let { m -> Text("Em %.2f lx   Emin %.2f lx   Emax %.2f lx   U₀ %.3f".format(m.average,m.minimum,m.maximum,m.uniformity),style=MaterialTheme.typography.titleSmall) }
-                    Text("Fotometria",style=MaterialTheme.typography.titleMedium)
-                    SliderRow("Manutenção (MF)",mf,0.5f..1f){mf=it}
-                    SliderRow("Escala de fluxo",flux,0.1f..2f){flux=it}
-                    SliderRow("Inclinação (°)",tilt,-30f..30f){tilt=it}
-                    SliderRow("Azimute (°)",azimuth,0f..360f){azimuth=it}
-                    HorizontalDivider()
-                    Text("Geometria da via",style=MaterialTheme.typography.titleMedium)
-                    SliderRow("Largura da pista (m)",road,4f..16f){road=it}
-                    SliderRow("Vão entre postes (m)",spacing,2f..200f){spacing=it}
-                    Text("Medição do vão por caminhada", style=MaterialTheme.typography.titleMedium)
-                    Text("Inicie junto ao primeiro poste, caminhe até o segundo e finalize a medição. O percurso GPS será aplicado ao vão entre postes.", style=MaterialTheme.typography.bodySmall, color=Color.LightGray)
-                    Text(if (gpsRunning) "Medindo: %.1f m".format(gpsMeters) else if (gpsFinished) "Distância medida: %.1f m".format(gpsMeters) else "Distância percorrida: %.1f m".format(gpsMeters), style=MaterialTheme.typography.titleSmall, color=MaterialTheme.colorScheme.secondary)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp), modifier=Modifier.fillMaxWidth()) {
-                        Button(onClick={
-                            if (gpsRunning) {
-                                gpsTracker.stop()
-                                gpsRunning = false
-                                gpsFinished = true
-                            } else {
-                                val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                                val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                                if (fine || coarse) {
-                                    gpsError = null
-                                    gpsFinished = false
-                                    gpsRunning = true
-                                    gpsTracker.start()
-                                } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                Column(Modifier.fillMaxWidth().weight(0.48f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = TXT, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("Configure a via e execute a análise", color = MUTED, fontSize = 12.sp) }
+                        Button(onClick = { val f = ies; if (f == null) errorMessage = "Importe uma curva IES antes de simular." else { busy = true; lifecycleScope.launch { try { metrics = withContext(Dispatchers.Default) { LightingEngine.calculate(f, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble()) } } catch (e: Exception) { errorMessage = e.message ?: "Falha no cálculo." } finally { busy = false } } } }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = PURPLE), shape = RoundedCornerShape(11.dp)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(if (busy) "Calculando" else "Simular") }
+                    }
+                    metrics?.let { MetricPanel(it) }
+                    Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CloudUpload, null, tint = AQUA); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = TXT, fontWeight = FontWeight.Bold) }
+                            Text(fileName, color = MUTED, fontSize = 11.sp)
+                            OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar arquivo .IES") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it } }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it }; NumericField("Rotação (°)", azimuth, Modifier.weight(1f), 0f..360f) { azimuth = it } }
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Tune, null, tint = PURPLE); Spacer(Modifier.width(8.dp)); Text("Geometria da via", color = TXT, fontWeight = FontWeight.Bold) }
+                            Text("Arraste o controle ou digite diretamente o valor.", color = MUTED, fontSize = 11.sp)
+                            GeometryControl("Largura da pista", road, 4f..20f, "m") { road = it }
+                            GeometryControl("Vão entre postes", spacing, 2f..200f, "m") { spacing = it }
+                            GeometryControl("Altura de montagem", height, 4f..20f, "m") { height = it }
+                            GeometryControl("Comprimento do braço", arm, 0.3f..5f, "m") { arm = it }
+                            Text("Disposição dos postes", color = MUTED, fontSize = 11.sp)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(LightingArrangement.UNILATERAL to "Unilateral", LightingArrangement.ALTERNATING to "Alternada", LightingArrangement.OPPOSITE to "Oposta").forEach { (v, label) -> FilterChip(selected = arrangement == v, onClick = { arrangement = v }, label = { Text(label) }) }
                             }
-                        }, modifier=Modifier.weight(1f)) {
-                            Text(if (gpsRunning) "Finalizar medição" else "Iniciar caminhada")
-                        }
-                        OutlinedButton(onClick={
-                            if (gpsFinished && gpsMeters >= 2.0) {
-                                spacing = gpsMeters.toFloat().coerceIn(2f,200f)
-                                gpsError = null
-                            } else gpsError = "Finalize uma medição válida de pelo menos 2 metros."
-                        }, enabled=gpsFinished && gpsMeters >= 2.0, modifier=Modifier.weight(1f)) { Text("Usar distância") }
-                    }
-                    gpsError?.let { Text(it, color=MaterialTheme.colorScheme.error, style=MaterialTheme.typography.bodySmall) }
-                    SliderRow("Altura de montagem (m)",height,4f..15f){height=it}
-                    SliderRow("Altura do poste (m)",pole,4f..15f){pole=it}
-                    SliderRow("Comprimento do braço (m)",arm,0.3f..3f){arm=it}
-                    SliderRow("Avanço sobre a pista (m)",outreach,0f..3f){outreach=it}
-                    SliderRow("Largura da calçada (m)",sidewalk,0f..5f){sidewalk=it}
-                    SliderRow("Recuo do meio-fio (m)",offset,0f..2f){offset=it}
-                    SliderRow("Canteiro central (m)",median,0f..10f){median=it}
-                    Text("Disposição dos postes")
-                    SingleChoiceSegmentedButtonRow {
-                        listOf(LightingArrangement.UNILATERAL,LightingArrangement.ALTERNATING,LightingArrangement.OPPOSITE).forEachIndexed { i,a ->
-                            SegmentedButton(selected=arrangement==a,onClick={arrangement=a},shape=SegmentedButtonDefaults.itemShape(i,3)) { Text(listOf("Unilateral","Alternado","Oposto")[i]) }
                         }
                     }
-                    Text("Malha: 25 × 31 pontos. Ajuste em LightingEngine.calculate().",style=MaterialTheme.typography.bodySmall,color=Color.LightGray)
+                    Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Parâmetros complementares", color = TXT, fontWeight = FontWeight.Bold); Text("Somente digitação • valores padrão editáveis", color = MUTED, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Altura do poste (m)", pole, Modifier.weight(1f), 1f..30f) { pole = it }; NumericField("Avanço (m)", outreach, Modifier.weight(1f), 0f..6f) { outreach = it } }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Calçada (m)", sidewalk, Modifier.weight(1f), 0f..10f) { sidewalk = it }; NumericField("Recuo (m)", offset, Modifier.weight(1f), 0f..5f) { offset = it } }
+                            NumericField("Canteiro central (m)", median, Modifier.fillMaxWidth(), 0f..20f) { median = it }
+                            OutlinedButton(onClick = { val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED; if (gpsRunning) { tracker.stop(); gpsRunning = false; gpsDone = true } else if (fine || coarse) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) { Text(if (gpsRunning) "Finalizar caminhada • " + "%.1f".format(gpsMeters) + " m" else "Medir vão entre postes por GPS") }
+                            if (gpsDone && gpsMeters >= 2.0) TextButton(onClick = { spacing = gpsMeters.toFloat().coerceIn(2f, 200f); gpsDone = false }) { Text("Aplicar distância medida ao vão") }
+                            gpsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+                        }
+                    }
+                    errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
+                    Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MUTED, fontSize = 10.sp)
                 }
             }
         }
     }
-    @Composable private fun SliderRow(label:String,value:Float,range:ClosedFloatingPointRange<Float>,change:(Float)->Unit) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text(label,style=MaterialTheme.typography.bodyMedium); Text("%.2f".format(value),style=MaterialTheme.typography.labelLarge) }
-        Slider(value=value,onValueChange=change,valueRange=range)
+
+    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) PURPLE else Color(0xCC0A1020), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = TXT, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
+
+    @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, change: (Float) -> Unit) {
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = TXT, fontSize = 12.sp); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = MaterialTheme.typography.labelLarge.copy(color = AQUA), suffix = { Text(unit, color = MUTED, fontSize = 10.sp) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(8.dp)) }
+            Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = change, valueRange = range)
+        }
     }
+
+    @Composable private fun NumericField(label: String, value: Float, modifier: Modifier, range: ClosedFloatingPointRange<Float>, change: (Float) -> Unit) {
+        OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = 10.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = MaterialTheme.typography.bodyMedium.copy(color = AQUA), shape = RoundedCornerShape(9.dp))
+    }
+
+    @Composable private fun MetricPanel(m: Metrics) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172A3B)), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF2E6570))) {
+            Column(Modifier.padding(12.dp)) { Text("RESULTADO DA SIMULAÇÃO", color = AQUA, fontSize = 10.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(7.dp)); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Metric("Em", m.average, true); Metric("Emin", m.minimum, true); Metric("Emax", m.maximum, true); Metric("U₀", m.uniformity, false) } }
+        }
+    }
+    @Composable private fun Metric(label: String, value: Double, lux: Boolean) { Column { Text(label, color = MUTED, fontSize = 10.sp); Text(if (lux) "%.1f".format(value) else "%.3f".format(value), color = TXT, fontSize = 17.sp, fontWeight = FontWeight.Bold); if (lux) Text("lux", color = MUTED, fontSize = 9.sp) } }
+    private fun Float.toUi() = String.format(java.util.Locale.US, "%.1f", this)
 }
