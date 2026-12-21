@@ -242,6 +242,51 @@ class MainActivity : ComponentActivity() {
         OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = 10.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = MaterialTheme.typography.bodyMedium.copy(color = AQUA), shape = RoundedCornerShape(9.dp))
     }
 
+    @Composable private fun PolarPhotometryChart(ies: Photometry, rotation: Float) {
+        Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("CURVA FOTOMÉTRICA POLAR", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("C0–C180 • vermelho     C90–C270 • azul", color = MUTED, fontSize = 10.sp)
+                Text("Rotação aplicada: ${rotation.toInt()}° • Intensidade em cd/klm", color = TXT, fontSize = 11.sp)
+                Canvas(Modifier.fillMaxWidth().height(280.dp)) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val radius = min(size.width, size.height) * 0.39f
+                    val maxCd = (0..180 step 5).maxOf { g -> maxOf(ies.intensity(rotation.toDouble(), g.toDouble()), ies.intensity((90.0 + rotation) % 360.0, g.toDouble())) }.coerceAtLeast(1.0)
+                    for (ring in 1..4) {
+                        val r = radius * ring / 4f
+                        drawCircle(Color(0xFF40516C), r, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                    }
+                    drawLine(Color(0xFF66758F), androidx.compose.ui.geometry.Offset(cx-radius,cy), androidx.compose.ui.geometry.Offset(cx+radius,cy), 1.dp.toPx())
+                    drawLine(Color(0xFF66758F), androidx.compose.ui.geometry.Offset(cx,cy-radius), androidx.compose.ui.geometry.Offset(cx,cy+radius), 1.dp.toPx())
+                    fun polar(c: Double, gamma: Double): androidx.compose.ui.geometry.Offset {
+                        val value = ies.intensity((c + rotation.toDouble()) % 360.0, gamma)
+                        val r = (value / maxCd).coerceIn(0.0, 1.0) * radius
+                        val a = Math.toRadians(gamma)
+                        return androidx.compose.ui.geometry.Offset(cx + (r * kotlin.math.sin(a)).toFloat(), cy + (r * kotlin.math.cos(a)).toFloat())
+                    }
+                    fun curve(c: Double, color: Color) {
+                        val path = Path()
+                        for (g in 0..180) {
+                            val pt = polar(c, g.toDouble())
+                            if (g == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+                        }
+                        drawPath(path, color, style = Stroke(2.5.dp.toPx()))
+                    }
+                    curve(0.0, Color(0xFFFF5252))
+                    curve(90.0, Color(0xFF448AFF))
+                    val paint = android.graphics.Paint().apply { this.color = android.graphics.Color.LTGRAY; textSize = 10.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true }
+                    drawContext.canvas.nativeCanvas.drawText("0°", cx, cy + radius + 16.dp.toPx(), paint)
+                    drawContext.canvas.nativeCanvas.drawText("90°", cx + radius + 14.dp.toPx(), cy + 4.dp.toPx(), paint)
+                    drawContext.canvas.nativeCanvas.drawText("180°", cx, cy - radius - 7.dp.toPx(), paint)
+                    drawContext.canvas.nativeCanvas.drawText("270°", cx - radius - 17.dp.toPx(), cy + 4.dp.toPx(), paint)
+                    drawContext.canvas.nativeCanvas.drawText("100%", cx + 24.dp.toPx(), cy - radius * 0.92f, paint)
+                }
+                Text("Círculos concêntricos: 25%, 50%, 75% e 100% da intensidade máxima exibida.", color = MUTED, fontSize = 9.sp)
+            }
+        }
+    }
+
     @Composable private fun MatrixTable(m: Metrics) {
         Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
