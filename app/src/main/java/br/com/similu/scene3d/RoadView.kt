@@ -239,7 +239,8 @@ private class RoadRenderer : GLSurfaceView.Renderer {
             drawBox(headCenterX,headY-0.058f,z,0.52f,0.018f,0.145f,0.78f,0.88f,0.91f)
         }
         // Desenha os mesmos pontos físicos entregues ao cálculo fotométrico.
-        val renderedLuminaires = metrics?.luminaires ?: run {
+        // A geometria visual sempre usa os controles atuais, sem aguardar o cálculo fotométrico.
+        val renderedLuminaires = run {
             val generated = mutableListOf<br.com.similu.photometry.Luminaire>()
             val armReach = armLength + outreach
             val outerLeft = -roadWidth / 2f - sidewalkWidth - curbOffset
