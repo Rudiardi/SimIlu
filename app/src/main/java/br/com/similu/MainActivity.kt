@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
             MetricPanel(m)
             Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("MALHA DE CÁLCULO • ABNT NBR 5101:2024", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("MALHA DETALHADA • POR SENTIDO DE CIRCULAÇÃO", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     Text(if (refined) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else m.nx.toString() + " pontos transversais × " + m.ny + " pontos longitudinais (" + (if (m.directionLabels.distinct().size > 1) "10 por sentido" else "um sentido") + ").", color = MUTED, fontSize = 11.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) { Text("Malha refinada", Modifier.weight(1f), color = TXT, fontSize = 12.sp); Switch(checked = refined, onCheckedChange = onRefined) }
                     Text("Matriz de iluminância (lux)", color = TXT, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -214,7 +214,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        Text("Coordenadas em metros: X transversal e Y longitudinal. Valores de iluminância em lux.", color = MUTED, fontSize = 9.sp)
+        Text("X: coordenada transversal local de cada pista • Y: posição longitudinal do trecho. Valores em lux.", color = MUTED, fontSize = 9.sp)
     }
 
     @Composable private fun MetricPanel(m: Metrics) {
