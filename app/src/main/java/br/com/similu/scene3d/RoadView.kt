@@ -20,6 +20,7 @@ class RoadView(context: Context) : GLSurfaceView(context) {
     private var dragging = false
     init {
         setEGLContextClientVersion(2)
+        setEGLConfigChooser(8, 8, 8, 8, 24, 0)
         setRenderer(renderer3d)
         renderMode = RENDERMODE_CONTINUOUSLY
         preserveEGLContextOnPause = true
@@ -136,7 +137,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val totalW=roadWidth+2f*sidewalkWidth+medianWidth
         val sceneRadius=max(halfL,totalW/2f).coerceAtLeast(4f)
         val cameraDistance=(sceneRadius*2.8f*(distance/7.5f)).coerceIn(sceneRadius*0.9f,sceneRadius*8f)
-        perspective(projection, if(topView) 52f else 43f, aspect, 0.1f, max(250f, spacing*5f))
+        perspective(projection, if(topView) 52f else 43f, aspect, 1.0f, max(250f, spacing*5f))
         val view=FloatArray(16)
         val targetY=0.2f
         val az=Math.toRadians(yaw.toDouble())
@@ -156,56 +157,64 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val sidewalkOuter=halfRoad+sidewalkWidth
         val totalHalfWidth=sidewalkOuter+medianWidth/2f
 
-        // Leito carroçável: quando há canteiro, representa duas pistas separadas.
-        if (medianWidth > 0.01f) {
-            draw(floatArrayOf(-halfRoad,0f,-halfLength, -medianWidth/2f,0f,-halfLength, -medianWidth/2f,0f,halfLength, -halfRoad,0f,halfLength), GLES20.GL_TRIANGLE_FAN, 0.10f,0.14f,0.20f)
-            draw(floatArrayOf(medianWidth/2f,0f,-halfLength, halfRoad,0f,-halfLength, halfRoad,0f,halfLength, medianWidth/2f,0f,halfLength), GLES20.GL_TRIANGLE_FAN, 0.10f,0.14f,0.20f)
+        if (heatMode) {
+            // Em Lux, o falso colorido substitui integralmente o piso.
+            // As regiões são contíguas e coplanares, sem superfícies ocultas abaixo.
+            drawHeatmap(roadWidth/2f, spacing/2f)
         } else {
-            draw(floatArrayOf(-halfRoad,0f,-halfLength, halfRoad,0f,-halfLength, halfRoad,0f,halfLength, -halfRoad,0f,halfLength), GLES20.GL_TRIANGLE_FAN, 0.10f,0.14f,0.20f)
-        }
-        // Calçadas laterais, com piso de concreto e meio-fio elevado.
-        if(sidewalkWidth>0.01f) {
-            draw(floatArrayOf(-sidewalkOuter,0.006f,-halfLength, -halfRoad-curbWidth,0.006f,-halfLength, -halfRoad-curbWidth,0.006f,halfLength, -sidewalkOuter,0.006f,halfLength),GLES20.GL_TRIANGLE_FAN,0.48f,0.51f,0.54f)
-            draw(floatArrayOf(halfRoad+curbWidth,0.006f,-halfLength, sidewalkOuter,0.006f,-halfLength, sidewalkOuter,0.006f,halfLength, halfRoad+curbWidth,0.006f,halfLength),GLES20.GL_TRIANGLE_FAN,0.48f,0.51f,0.54f)
-            drawBox(-halfRoad-curbWidth/2f,curbHeight/2f,0f,curbWidth,curbHeight,spacing,0.68f,0.70f,0.72f)
-            drawBox(halfRoad+curbWidth/2f,curbHeight/2f,0f,curbWidth,curbHeight,spacing,0.68f,0.70f,0.72f)
-            // Juntas transversais discretas nas placas de passeio.
-            val joints=ArrayList<Float>()
-            val jointStep=2f
-            var z=-halfLength+jointStep
-            while(z<halfLength) {
-                joints.addAll(listOf(-sidewalkOuter,0.014f,z,-halfRoad-curbWidth,0.014f,z))
-                joints.addAll(listOf(halfRoad+curbWidth,0.014f,z,sidewalkOuter,0.014f,z))
-                z+=jointStep
+            // Leito carroçável: quando há canteiro, representa duas pistas separadas.
+            if (medianWidth > 0.01f) {
+                draw(floatArrayOf(-halfRoad,0f,-halfLength, -medianWidth/2f,0f,-halfLength, -medianWidth/2f,0f,halfLength, -halfRoad,0f,halfLength), GLES20.GL_TRIANGLE_FAN, 0.10f,0.14f,0.20f)
+                draw(floatArrayOf(medianWidth/2f,0f,-halfLength, halfRoad,0f,-halfLength, halfRoad,0f,halfLength, medianWidth/2f,0f,halfLength), GLES20.GL_TRIANGLE_FAN, 0.10f,0.14f,0.20f)
+            } else {
+                draw(floatArrayOf(-halfRoad,0f,-halfLength, halfRoad,0f,-halfLength, halfRoad,0f,halfLength, -halfRoad,0f,halfLength), GLES20.GL_TRIANGLE_FAN, 0.10f,0.14f,0.20f)
             }
-            if (!heatMode) draw(joints.toFloatArray(),GLES20.GL_LINES,0.34f,0.37f,0.40f)
-        }
-        // Canteiro central opcional, respeitando sua largura real.
-        if(medianWidth>0.01f) {
-            draw(floatArrayOf(-medianWidth/2f,0.025f,-halfLength,medianWidth/2f,0.025f,-halfLength,medianWidth/2f,0.025f,halfLength,-medianWidth/2f,0.025f,halfLength),GLES20.GL_TRIANGLE_FAN,0.20f,0.34f,0.22f)
-        }
-        // Bordas e divisões de faixas tracejadas, respeitando cada pista.
-        val laneLines = ArrayList<Float>()
-        val laneCount = lanesPerDirection.coerceIn(1, 4)
-        val directionCount = trafficDirections.coerceIn(1, 2)
-        val medianForRoad = if (directionCount == 2) medianWidth else 0f
-        val carriagewayWidth = (roadWidth - medianForRoad).coerceAtLeast(0.5f) / directionCount
-        for (direction in 0 until directionCount) {
-            val startX = -halfRoad + direction * (carriagewayWidth + medianForRoad)
-            for (lane in 1 until laneCount) {
-                val x = startX + carriagewayWidth * lane / laneCount
-                var z = -halfLength
-                while (z < halfLength) {
-                    val endZ = min(z + 1.8f, halfLength)
-                    laneLines.addAll(listOf(x,0.022f,z,x,0.022f,endZ))
-                    z += 3.6f
+            // Calçadas laterais, com piso de concreto e meio-fio elevado.
+            if(sidewalkWidth>0.01f) {
+                draw(floatArrayOf(-sidewalkOuter,0.006f,-halfLength, -halfRoad-curbWidth,0.006f,-halfLength, -halfRoad-curbWidth,0.006f,halfLength, -sidewalkOuter,0.006f,halfLength),GLES20.GL_TRIANGLE_FAN,0.48f,0.51f,0.54f)
+                draw(floatArrayOf(halfRoad+curbWidth,0.006f,-halfLength, sidewalkOuter,0.006f,-halfLength, sidewalkOuter,0.006f,halfLength, halfRoad+curbWidth,0.006f,halfLength),GLES20.GL_TRIANGLE_FAN,0.48f,0.51f,0.54f)
+                drawBox(-halfRoad-curbWidth/2f,curbHeight/2f,0f,curbWidth,curbHeight,spacing,0.68f,0.70f,0.72f)
+                drawBox(halfRoad+curbWidth/2f,curbHeight/2f,0f,curbWidth,curbHeight,spacing,0.68f,0.70f,0.72f)
+                // Juntas transversais discretas nas placas de passeio.
+                val joints=ArrayList<Float>()
+                val jointStep=2f
+                var z=-halfLength+jointStep
+                while(z<halfLength) {
+                    joints.addAll(listOf(-sidewalkOuter,0.014f,z,-halfRoad-curbWidth,0.014f,z))
+                    joints.addAll(listOf(halfRoad+curbWidth,0.014f,z,sidewalkOuter,0.014f,z))
+                    z+=jointStep
+                }
+                if (!heatMode) draw(joints.toFloatArray(),GLES20.GL_LINES,0.34f,0.37f,0.40f)
+            }
+            // Canteiro central opcional, respeitando sua largura real.
+            if(medianWidth>0.01f) {
+                draw(floatArrayOf(-medianWidth/2f,0.025f,-halfLength,medianWidth/2f,0.025f,-halfLength,medianWidth/2f,0.025f,halfLength,-medianWidth/2f,0.025f,halfLength),GLES20.GL_TRIANGLE_FAN,0.20f,0.34f,0.22f)
+            }
+            // Bordas e divisões de faixas tracejadas, respeitando cada pista.
+            val laneLines = ArrayList<Float>()
+            val laneCount = lanesPerDirection.coerceIn(1, 4)
+            val directionCount = trafficDirections.coerceIn(1, 2)
+            val medianForRoad = if (directionCount == 2) medianWidth else 0f
+            val carriagewayWidth = (roadWidth - medianForRoad).coerceAtLeast(0.5f) / directionCount
+            for (direction in 0 until directionCount) {
+                val startX = -halfRoad + direction * (carriagewayWidth + medianForRoad)
+                for (lane in 1 until laneCount) {
+                    val x = startX + carriagewayWidth * lane / laneCount
+                    var z = -halfLength
+                    while (z < halfLength) {
+                        val endZ = min(z + 1.8f, halfLength)
+                        laneLines.addAll(listOf(x,0.022f,z,x,0.022f,endZ))
+                        z += 3.6f
+                    }
                 }
             }
-        }
-        if (!heatMode) {
-            draw(laneLines.toFloatArray(),GLES20.GL_LINES,0.76f,0.75f,0.62f)
-            draw(floatArrayOf(-halfRoad,0.018f,-halfLength,-halfRoad,0.018f,halfLength,halfRoad,0.018f,-halfLength,halfRoad,0.018f,halfLength),GLES20.GL_LINES,0.68f,0.72f,0.76f)
-            if (medianWidth > 0.01f) draw(floatArrayOf(-medianWidth/2f,0.024f,-halfLength,-medianWidth/2f,0.024f,halfLength,medianWidth/2f,0.024f,-halfLength,medianWidth/2f,0.024f,halfLength),GLES20.GL_LINES,0.82f,0.78f,0.55f)
+            if (!heatMode) {
+                draw(laneLines.toFloatArray(),GLES20.GL_LINES,0.76f,0.75f,0.62f)
+                draw(floatArrayOf(-halfRoad,0.018f,-halfLength,-halfRoad,0.018f,halfLength,halfRoad,0.018f,-halfLength,halfRoad,0.018f,halfLength),GLES20.GL_LINES,0.68f,0.72f,0.76f)
+                if (medianWidth > 0.01f) draw(floatArrayOf(-medianWidth/2f,0.024f,-halfLength,-medianWidth/2f,0.024f,halfLength,medianWidth/2f,0.024f,-halfLength,medianWidth/2f,0.024f,halfLength),GLES20.GL_LINES,0.82f,0.78f,0.55f)
+            }
+    
+    
         }
 
         val poleTop=poleHeight
@@ -252,7 +261,6 @@ private class RoadRenderer : GLSurfaceView.Renderer {
                 else -> { addCentralPole(-halfLength); addCentralPole(halfLength) }
             }
         }
-        if (heatMode) drawHeatmap(roadWidth/2f, spacing/2f)
     }
 
     /**
@@ -314,8 +322,8 @@ private class RoadRenderer : GLSurfaceView.Renderer {
                 }
                 pixels.position(0)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,heatTextureIds[direction])
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR)
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_NEAREST)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_NEAREST)
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE)
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE)
                 GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT,1)
@@ -325,20 +333,23 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         }
         val directionsCount=directions
         val median=if(directionsCount==2) medianWidth else 0f
-        val segmentWidth=(roadWidth-median).coerceAtLeast(0.1f)/directionsCount
         val halfRoad=roadWidth/2f
         val z0=-spacing/2f
         val z1=spacing/2f
-        for(direction in 0 until directionsCount) {
-            val x0=-halfRoad+direction*(segmentWidth+median)
-            val x1=x0+segmentWidth
-            drawTexturedQuad(x0,0.04f,x1,z0,z1,heatTextureIds[direction])
+        val yFloor=0f
+        // Cada região ocupa exatamente seu intervalo; não há coplanaridade sobreposta.
+        if (sidewalkWidth > 0.01f) {
+            drawTexturedQuad(-halfRoad-sidewalkWidth,yFloor,-halfRoad,z0,z1,heatTextureIds[0])
         }
-        // A mesma textura cobre os passeios externos; as bordas usam clamp-to-edge,
-        // prolongando a iluminância periférica sem criar mosaicos ou emendas.
-        if(sidewalkWidth>0.01f) {
-            drawTexturedQuad(-halfRoad-sidewalkWidth,0.04f,-halfRoad,z0,z1,heatTextureIds[0])
-            drawTexturedQuad(halfRoad,0.04f,halfRoad+sidewalkWidth,z0,z1,heatTextureIds[directionsCount-1])
+        if (median > 0.01f) {
+            drawTexturedQuad(-halfRoad,yFloor,-median/2f,z0,z1,heatTextureIds[0])
+            drawTexturedQuad(-median/2f,yFloor,median/2f,z0,z1,heatTextureIds[0])
+            drawTexturedQuad(median/2f,yFloor,halfRoad,z0,z1,heatTextureIds[1])
+        } else {
+            drawTexturedQuad(-halfRoad,yFloor,halfRoad,z0,z1,heatTextureIds[0])
+        }
+        if (sidewalkWidth > 0.01f) {
+            drawTexturedQuad(halfRoad,yFloor,halfRoad+sidewalkWidth,z0,z1,heatTextureIds[directionsCount-1])
         }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,0)
         GLES20.glUniform1f(texturedLocation,0f)
