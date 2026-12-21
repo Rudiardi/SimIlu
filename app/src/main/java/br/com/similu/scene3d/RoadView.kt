@@ -25,11 +25,16 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         preserveEGLContextOnPause = true
     }
     fun setMetrics(m: Metrics?) { renderer3d.metrics = m }
-    fun setGeometry(road: Float, spacing: Float, height: Float, arm: Float, arrangement: Int) {
+    fun setGeometry(road: Float, spacing: Float, height: Float, arm: Float, pole: Float, outreach: Float, sidewalk: Float, offset: Float, median: Float, arrangement: Int) {
         renderer3d.roadWidth = road.coerceIn(4f, 20f)
         renderer3d.spacing = spacing.coerceIn(2f, 200f)
         renderer3d.mountingHeight = height.coerceIn(4f, 20f)
         renderer3d.armLength = arm.coerceIn(0.3f, 5f)
+        renderer3d.poleHeight = pole.coerceIn(1f, 30f)
+        renderer3d.outreach = outreach.coerceIn(0f, 6f)
+        renderer3d.sidewalkWidth = sidewalk.coerceIn(0f, 10f)
+        renderer3d.curbOffset = offset.coerceIn(0f, 5f)
+        renderer3d.medianWidth = median.coerceIn(0f, 20f)
         renderer3d.arrangement = arrangement.coerceIn(0, 2)
     }
     fun setDisplayMode(top: Boolean, heat: Boolean) {
@@ -73,7 +78,12 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     @Volatile var roadWidth=7f
     @Volatile var spacing=30f
     @Volatile var mountingHeight=9f
+    @Volatile var poleHeight=9f
     @Volatile var armLength=2f
+    @Volatile var outreach=1f
+    @Volatile var sidewalkWidth=1.5f
+    @Volatile var curbOffset=0.5f
+    @Volatile var medianWidth=0f
     @Volatile var arrangement=0
     @Volatile var topView=false
     @Volatile var heatMode=false
@@ -105,54 +115,92 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
         val projection=FloatArray(16)
-        perspective(projection, if(topView) 52f else 43f, aspect, 0.1f, 80f)
+        val halfW=roadWidth/2f
+        val halfL=spacing/2f
+        val totalW=roadWidth+2f*sidewalkWidth+medianWidth
+        val sceneRadius=max(halfL,totalW/2f).coerceAtLeast(4f)
+        val cameraDistance=max(distance, sceneRadius*2.35f)
+        perspective(projection, if(topView) 52f else 43f, aspect, 0.1f, max(250f, spacing*5f))
         val view=FloatArray(16)
-        val targetY=0.1f
+        val targetY=0.2f
         val az=Math.toRadians(yaw.toDouble())
         val el=Math.toRadians(if(topView) 87.0 else pitch.toDouble())
-        val ex=(distance*cos(el)*cos(az)).toFloat()
-        val ey=(distance*sin(el)).toFloat()
-        val ez=(distance*cos(el)*sin(az)).toFloat()
+        val ex=(cameraDistance*cos(el)*cos(az)).toFloat()
+        val ey=(cameraDistance*sin(el)).toFloat()
+        val ez=(cameraDistance*cos(el)*sin(az)).toFloat()
         lookAt(view, ex,targetY+ey,ez, 0f,targetY,0f, 0f,1f,0f)
         val m=FloatArray(16); multiply(m,projection,view)
         GLES20.glUniformMatrix4fv(matrixLocation,1,false,m,0)
 
-        val halfW=(roadWidth/7f).coerceIn(0.55f,2.2f)*0.72f
-        val halfL=(spacing/30f).coerceIn(0.55f,2.5f)*1.8f
-        draw(floatArrayOf(-halfW,0f,-halfL, halfW,0f,-halfL, halfW,0f,halfL, -halfW,0f,halfL), GLES20.GL_TRIANGLE_FAN, 0.10f,0.14f,0.20f)
-        draw(floatArrayOf(-halfW,0.012f,-halfL,-halfW,0.012f,halfL, halfW,0.012f,-halfL,halfW,0.012f,halfL), GLES20.GL_LINES,0.38f,0.48f,0.58f)
-        draw(floatArrayOf(0f,0.018f,-halfL,0f,0.018f,halfL),GLES20.GL_LINES,0.82f,0.78f,0.55f)
+        // Geometria em escala real: todas as dimensões abaixo estão em metros.
+        val curbHeight=0.15f
+        val curbWidth=0.15f
+        val halfRoad=roadWidth/2f
+        val halfLength=spacing/2f
+        val sidewalkOuter=halfRoad+sidewalkWidth
+        val totalHalfWidth=sidewalkOuter+medianWidth/2f
 
-        val poleY=(mountingHeight/9f).coerceIn(0.45f,1.8f)
-        val armX=(armLength/2f).coerceIn(0.15f,0.7f)
-        // Poste de concreto: fuste cilíndrico levemente afunilado, com textura visual em cinza.
-        fun addPole(x:Float,z:Float, direction:Float) {
-            drawCylinder(floatArrayOf(x,0.02f,z), floatArrayOf(x,poleY,z), 0.075f, 0.105f, 0.66f,0.68f,0.65f)
-            // Braço metálico tubular laranja, projetado em direção à pista.
-            val armStart=floatArrayOf(x,poleY*0.91f,z)
-            val armEnd=floatArrayOf(x+direction*armX,poleY*0.91f,z)
-            drawCylinder(armStart,armEnd,0.035f,0.035f,1.0f,0.38f,0.06f)
-            // Curva curta de descida e corpo da luminária no extremo do braço.
-            val headX=armEnd[0]+direction*0.10f
-            drawCylinder(armEnd,floatArrayOf(headX,poleY*0.91f-0.035f,z),0.025f,0.025f,1.0f,0.38f,0.06f)
-            drawBox(headX+direction*0.12f,poleY*0.91f-0.045f,z,0.34f,0.075f,0.17f,0.20f,0.23f,0.27f)
-            // Difusor inferior claro para destacar visualmente a luminária.
-            drawBox(headX+direction*0.12f,poleY*0.91f-0.087f,z,0.27f,0.012f,0.12f,0.72f,0.88f,0.92f)
+        // Leito carroçável.
+        draw(floatArrayOf(-halfRoad,0f,-halfLength, halfRoad,0f,-halfLength, halfRoad,0f,halfLength, -halfRoad,0f,halfLength), GLES20.GL_TRIANGLE_FAN, 0.10f,0.14f,0.20f)
+        // Calçadas laterais, com piso de concreto e meio-fio elevado.
+        if(sidewalkWidth>0.01f) {
+            draw(floatArrayOf(-sidewalkOuter,0.006f,-halfLength, -halfRoad-curbWidth,0.006f,-halfLength, -halfRoad-curbWidth,0.006f,halfLength, -sidewalkOuter,0.006f,halfLength),GLES20.GL_TRIANGLE_FAN,0.48f,0.51f,0.54f)
+            draw(floatArrayOf(halfRoad+curbWidth,0.006f,-halfLength, sidewalkOuter,0.006f,-halfLength, sidewalkOuter,0.006f,halfLength, halfRoad+curbWidth,0.006f,halfLength),GLES20.GL_TRIANGLE_FAN,0.48f,0.51f,0.54f)
+            drawBox(-halfRoad-curbWidth/2f,curbHeight/2f,0f,curbWidth,curbHeight,spacing,0.68f,0.70f,0.72f)
+            drawBox(halfRoad+curbWidth/2f,curbHeight/2f,0f,curbWidth,curbHeight,spacing,0.68f,0.70f,0.72f)
+            // Juntas transversais discretas nas placas de passeio.
+            val joints=ArrayList<Float>()
+            val jointStep=2f
+            var z=-halfLength+jointStep
+            while(z<halfLength) {
+                joints.addAll(listOf(-sidewalkOuter,0.014f,z,-halfRoad-curbWidth,0.014f,z))
+                joints.addAll(listOf(halfRoad+curbWidth,0.014f,z,sidewalkOuter,0.014f,z))
+                z+=jointStep
+            }
+            draw(joints.toFloatArray(),GLES20.GL_LINES,0.34f,0.37f,0.40f)
+        }
+        // Canteiro central opcional, respeitando sua largura real.
+        if(medianWidth>0.01f) {
+            draw(floatArrayOf(-medianWidth/2f,0.025f,-halfLength,medianWidth/2f,0.025f,-halfLength,medianWidth/2f,0.025f,halfLength,-medianWidth/2f,0.025f,halfLength),GLES20.GL_TRIANGLE_FAN,0.20f,0.34f,0.22f)
+        }
+        // Marcação viária e eixos.
+        draw(floatArrayOf(-halfRoad,0.018f,-halfLength,-halfRoad,0.018f,halfLength,halfRoad,0.018f,-halfLength,halfRoad,0.018f,halfLength),GLES20.GL_LINES,0.68f,0.72f,0.76f)
+        draw(floatArrayOf(0f,0.02f,-halfLength,0f,0.02f,halfLength),GLES20.GL_LINES,0.82f,0.78f,0.55f)
+
+        val poleTop=poleHeight
+        val mountY=mountingHeight.coerceAtMost(poleTop).coerceAtLeast(0.5f)
+        val armReach=armLength+outreach
+        val poleRadiusBase=0.13f
+        val poleRadiusTop=0.085f
+        // Poste de concreto com conicidade proporcional à altura real.
+        fun addPole(side:Float,z:Float) {
+            val x=side*(sidewalkOuter+curbOffset)
+            val direction=if(side<0f) 1f else -1f
+            drawCylinder(floatArrayOf(x,0.02f,z),floatArrayOf(x,poleTop,z),poleRadiusBase,poleRadiusTop,0.67f,0.68f,0.66f)
+            // Braço de aço laranja com comprimento real configurado.
+            val armStart=floatArrayOf(x,mountY,z)
+            val armEnd=floatArrayOf(x+direction*armReach,mountY+0.10f,z)
+            drawCylinder(armStart,armEnd,0.045f,0.04f,1.0f,0.34f,0.035f)
+            // Luminária compacta: corpo, aro e difusor inferior em dimensões físicas aproximadas.
+            val headCenterX=armEnd[0]+direction*0.28f
+            val headY=mountY+0.075f
+            drawBox(headCenterX,headY,z,0.62f,0.105f,0.19f,0.18f,0.21f,0.24f)
+            drawBox(headCenterX,headY-0.058f,z,0.52f,0.018f,0.145f,0.78f,0.88f,0.91f)
         }
         when(arrangement) {
-            0 -> { addPole(-halfW-0.22f,-halfL*0.78f,1f); addPole(-halfW-0.22f,halfL*0.78f,1f) }
-            1 -> { addPole(-halfW-0.22f,-halfL*0.78f,1f); addPole(halfW+0.22f,halfL*0.78f,-1f) }
-            else -> { addPole(-halfW-0.22f,-halfL*0.78f,1f); addPole(halfW+0.22f,-halfL*0.78f,-1f); addPole(-halfW-0.22f,halfL*0.78f,1f); addPole(halfW+0.22f,halfL*0.78f,-1f) }
+            0 -> { addPole(-1f,-halfLength); addPole(-1f,halfLength) }
+            1 -> { addPole(-1f,-halfLength); addPole(1f,halfLength) }
+            else -> { addPole(-1f,-halfLength); addPole(1f,-halfLength); addPole(-1f,halfLength); addPole(1f,halfLength) }
         }
-        if (heatMode) drawHeatmap(halfW, halfL)
+        if (heatMode) drawHeatmap(roadWidth/2f, spacing/2f)
     }
 
     /** Mapa interpolado por células e curvas de nível extraídas da mesma matriz de lux. */
     private fun drawHeatmap(hw: Float, hl: Float) {
         val m=metrics ?: return
         if(m.nx<2 || m.ny<2 || m.grid.size<m.nx*m.ny) return
-        fun px(ix:Int)=(-hw + 2f*hw*ix/(m.nx-1)).toFloat()
-        fun pz(iy:Int)=(-hl + 2f*hl*iy/(m.ny-1)).toFloat()
+        fun px(ix:Int)=(-roadWidth/2f + (m.xCoordinates.getOrNull(ix) ?: (roadWidth.toDouble()*ix/(m.nx-1))).toFloat())
+        fun pz(iy:Int)=(-spacing/2f + (m.yCoordinates.getOrNull(iy) ?: (spacing.toDouble()*iy/(m.ny-1))).toFloat())
         val lo=m.minimum
         val hi=m.maximum.coerceAtLeast(lo+0.001)
         fun color(v:Double):FloatArray {
