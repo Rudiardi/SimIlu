@@ -93,7 +93,7 @@ object LightingEngine {
         val median = if (directions == 2) cfg.medianWidth.coerceAtLeast(0.0) else 0.0
         val segment = (width - median).coerceAtLeast(0.1) / directions
         val evaluationLuminaires = luminaireLayout(cfg, firstIndex = -5, lastIndex = 5)
-        val visibleLuminaires = luminaireLayout(cfg, firstIndex = -2, lastIndex = 2)
+        val visibleLuminaires = luminaireLayout(cfg, firstIndex = -2, lastIndex = 1).map { it.copy(y = it.y + span / 2.0) }
         // Resultados: exatamente um vão entre postes, de y=0 a y=S.
         val nx = if (refined) 19 else 17
         val nyPer = if (refined) max(31, ceil(span).toInt() + 1) else max(10, ceil(span / 3.0).toInt() + 1)
