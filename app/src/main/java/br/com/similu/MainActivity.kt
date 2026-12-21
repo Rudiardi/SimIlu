@@ -54,7 +54,7 @@ private val MUTED = Color(0xFF9AA9C2)
 private val TXT = Color(0xFFF3F6FF)
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); WindowCompat.setDecorFitsSystemWindows(window, true); window.statusBarColor = android.graphics.Color.rgb(10, 16, 32); window.navigationBarColor = android.graphics.Color.rgb(10, 16, 32); WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false; setContent { SimIluApp() } }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); WindowCompat.setDecorFitsSystemWindows(window, false); window.statusBarColor = android.graphics.Color.rgb(10, 16, 32); window.navigationBarColor = android.graphics.Color.rgb(10, 16, 32); WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false; setContent { SimIluApp() } }
 
     @Composable private fun SimIluApp() {
         var ies by remember { mutableStateOf<Photometry?>(null) }
@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
             if (showMatrix && metrics != null) {
                 MatrixDetailScreen(metrics!!, refinedGrid, { refinedGrid = it; metrics = null; showMatrix = false }, { showMatrix = false })
             } else {
-            Column(Modifier.fillMaxSize().background(BG)) {
+            Column(Modifier.fillMaxSize().background(BG).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(Modifier.fillMaxWidth().background(CARD).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column { Text("SIMILU", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp); Text("SIMULAÇÃO VIÁRIA", color = MUTED, fontSize = 10.sp, letterSpacing = 1.5.sp) }
                     Surface(color = CARD2, shape = RoundedCornerShape(50)) { Text("v0.1.4", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
@@ -143,8 +143,8 @@ class MainActivity : ComponentActivity() {
                                 FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL }, label = { Text("Central") })
                                 FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH }, label = { Text("Lateral + central") })
                             }
-                            if (polePlacement != PolePlacement.LATERAL && median < 0.8f) {
-                                Text("Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = Color(0xFFFFC66D), fontSize = 10.sp)
+                            if (polePlacement != PolePlacement.LATERAL && (median < 0.8f || trafficDirections != 2)) {
+                                Text(if (trafficDirections != 2) "O posteamento central exige via de mão dupla e canteiro central." else "Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = Color(0xFFFFC66D), fontSize = 10.sp)
                             }
                         }
                     }
@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun MatrixDetailScreen(m: Metrics, refined: Boolean, onRefined: (Boolean) -> Unit, onBack: () -> Unit) {
-        Column(Modifier.fillMaxSize().background(BG).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().background(BG).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("‹ Voltar", color = AQUA) }
                 Spacer(Modifier.width(8.dp))
