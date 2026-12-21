@@ -6,65 +6,77 @@ data class Photometry(
     val label: String, val lamps: Int, val lumensPerLamp: Double,
     val candelaMultiplier: Double, val verticalAngles: DoubleArray,
     val horizontalAngles: DoubleArray, val candela: Array<DoubleArray>,
-    val tilt: String
+    val tilt: String, val photometricType: Int = 1, val ballastFactor: Double = 1.0
 ) {
     fun intensity(c: Double, gamma: Double): Double {
-        val h = normalize(c)
-        val c0 = bracket(horizontalAngles, h)
-        val g = bracket(verticalAngles, gamma.coerceIn(verticalAngles.first(), verticalAngles.last()))
-        val c0v = interpolate(candela[c0.first], verticalAngles, gamma.coerceIn(verticalAngles.first(), verticalAngles.last()))
-        val c1v = interpolate(candela[c0.second], verticalAngles, gamma.coerceIn(verticalAngles.first(), verticalAngles.last()))
-        val hc = if (horizontalAngles.size == 1 || c0.first == c0.second) 0.0 else
-            ((h - horizontalAngles[c0.first]) / (horizontalAngles[c0.second] - horizontalAngles[c0.first])).coerceIn(0.0, 1.0)
-        return (c0v + (c1v - c0v) * hc) * candelaMultiplier
+        val h = mapHorizontal(c)
+        val g = gamma.coerceIn(verticalAngles.first(), verticalAngles.last())
+        val (i,j) = bracket(horizontalAngles,h)
+        val a = interpolate(candela[i],verticalAngles,g)
+        val b = interpolate(candela[j],verticalAngles,g)
+        val t = if(i==j) 0.0 else ((h-horizontalAngles[i])/(horizontalAngles[j]-horizontalAngles[i])).coerceIn(0.0,1.0)
+        return (a+(b-a)*t)*candelaMultiplier
     }
-    private fun normalize(a: Double): Double {
-        if (horizontalAngles.size == 1) return horizontalAngles[0]
-        val max = horizontalAngles.last()
-        var x = ((a % 360.0) + 360.0) % 360.0
-        if (max <= 90.0) x = min(x, 180.0 - x).coerceAtLeast(0.0)
-        return x.coerceIn(horizontalAngles.first(), max)
+    fun mapHorizontal(angle: Double): Double {
+        if(horizontalAngles.size==1) return horizontalAngles[0]
+        val first=horizontalAngles.first(); val last=horizontalAngles.last()
+        var a=((angle%360.0)+360.0)%360.0
+        return when {
+            first==0.0 && last==90.0 -> {
+                a %= 180.0
+                min(a,180.0-a).coerceIn(0.0,90.0)
+            }
+            first==0.0 && last==180.0 -> min(a,360.0-a)
+            first==90.0 && last==270.0 -> {
+                if(a<90.0) a+=360.0
+                if(a>270.0) 540.0-a else a
+            }
+            first==0.0 && last==360.0 -> a
+            else -> a.coerceIn(first,last)
+        }
     }
-    private fun bracket(a: DoubleArray, x: Double): Pair<Int, Int> {
-        if (a.size < 2 || x <= a.first()) return 0 to 0
-        if (x >= a.last()) return a.lastIndex to a.lastIndex
-        val i = (0 until a.lastIndex).first { x >= a[it] && x <= a[it + 1] }
-        return i to i + 1
+    private fun bracket(a:DoubleArray,x:Double):Pair<Int,Int> {
+        if(a.size<2||x<=a.first()) return 0 to 0
+        if(x>=a.last()) return a.lastIndex to a.lastIndex
+        val i=(0 until a.lastIndex).first { x>=a[it]&&x<=a[it+1] }
+        return i to i+1
     }
-    private fun interpolate(values: DoubleArray, angles: DoubleArray, angle: Double): Double {
-        val (i, j) = bracket(angles, angle)
-        if (i == j) return values[i]
-        val t = ((angle - angles[i]) / (angles[j] - angles[i])).coerceIn(0.0, 1.0)
-        return values[i] + (values[j] - values[i]) * t
+    private fun interpolate(v:DoubleArray,a:DoubleArray,x:Double):Double {
+        val(i,j)=bracket(a,x)
+        if(i==j)return v[i]
+        val t=((x-a[i])/(a[j]-a[i])).coerceIn(0.0,1.0)
+        return v[i]+(v[j]-v[i])*t
     }
 }
 
 object IesParser {
-    fun parse(text: String): Photometry {
+    fun parse(text:String):Photometry {
         require(text.isNotBlank()) { "Arquivo IES vazio." }
-        val clean = text.replace("\r", "")
-        val tiltMatch = Regex("(?im)^TILT\\s*=\\s*([^\\n]+)").find(clean)
-            ?: throw IllegalArgumentException("Cabeçalho LM-63 inválido: TILT não encontrado.")
-        val tilt = tiltMatch.groupValues[1].trim()
-        require(tilt.equals("NONE", true)) { "TILT=$tilt ainda não é suportado. Use um IES com TILT=NONE." }
-        val marker = Regex("(?i)TILT\\s*=\\s*[^\\n]+").find(clean)!!.range.last + 1
-        val tokens = clean.substring(marker).trim().split(Regex("\\s+"))
-        var p = 0
-        fun next(name: String): Double = tokens.getOrNull(p++)?.toDoubleOrNull()
-            ?: throw IllegalArgumentException("Dados IES incompletos ou inválidos ($name).")
-        val lamps = next("número de lâmpadas").toInt()
-        val lumens = next("lúmens por lâmpada")
-        val multiplier = next("multiplicador")
-        val nv = next("ângulos verticais").toInt()
-        val nh = next("ângulos horizontais").toInt()
-        val photometricType = next("tipo fotométrico").toInt()
+        val clean=text.replace("\r","")
+        val tiltMatch=Regex("(?im)^TILT\\s*=\\s*([^\\n]+)").find(clean)
+            ?:throw IllegalArgumentException("Cabeçalho LM-63 inválido: TILT não encontrado.")
+        val tilt=tiltMatch.groupValues[1].trim()
+        require(tilt.equals("NONE",true)) { "TILT=$tilt ainda não é suportado. Use IES com TILT=NONE." }
+        val marker=Regex("(?i)TILT\\s*=\\s*[^\\n]+").find(clean)!!.range.last+1
+        val tokens=clean.substring(marker).trim().split(Regex("\\s+"))
+        var p=0
+        fun next(name:String)=tokens.getOrNull(p++)?.toDoubleOrNull()
+            ?:throw IllegalArgumentException("Dados IES incompletos ou inválidos ($name).")
+        val lamps=next("lâmpadas").toInt()
+        val lumens=next("lúmens")
+        val multiplier=next("multiplicador")
+        val nv=next("ângulos verticais").toInt()
+        val nh=next("ângulos horizontais").toInt()
+        val type=next("tipo fotométrico").toInt()
         next("unidades"); next("largura"); next("comprimento"); next("altura")
-        next("ballast factor"); next("future use"); next("input watts")
-        require(lamps > 0 && nv in 2..721 && nh in 1..361 && photometricType in 1..3) { "Dimensões ou tipo fotométrico fora do intervalo suportado." }
-        val vertical = DoubleArray(nv) { next("ângulo vertical") }
-        val horizontal = DoubleArray(nh) { next("ângulo horizontal") }
-        require(vertical.asList().zipWithNext().all { (a, b) -> a <= b } && horizontal.asList().zipWithNext().all { (a, b) -> a <= b }) { "Sequência de ângulos não ordenada." }
-        val cd = Array(nh) { DoubleArray(nv) { next("candela") } }
-        return Photometry(clean.substringBefore('\n').take(100), lamps, lumens, multiplier, vertical, horizontal, cd, tilt)
+        val ballast=next("ballast factor")
+        next("future use"); next("input watts")
+        require(type==1) { "Tipo fotométrico IES não suportado: encontrado tipo $type. Importe um arquivo LM-63 tipo C (valor 1)." }
+        require(lamps>0&&nv in 2..721&&nh in 1..361) { "Dimensões IES fora do intervalo suportado." }
+        val vertical=DoubleArray(nv){next("ângulo vertical")}
+        val horizontal=DoubleArray(nh){next("ângulo horizontal")}
+        require(vertical.asList().zipWithNext().all{(a,b)->a<b}&&horizontal.asList().zipWithNext().all{(a,b)->a<b}) { "Sequência de ângulos IES inválida ou não ordenada." }
+        val cd=Array(nh){DoubleArray(nv){next("candela")}}
+        return Photometry(clean.substringBefore('\n').take(100),lamps,lumens,multiplier,vertical,horizontal,cd,tilt,type,ballast)
     }
 }
