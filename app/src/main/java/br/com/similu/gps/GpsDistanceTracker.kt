@@ -18,7 +18,8 @@ class GpsDistanceTracker(
     private val onDistanceChanged: (Double) -> Unit,
     private val onError: (String) -> Unit
 ) {
-    private val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val appContext = context.applicationContext
+    private val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var previous: Location? = null
     private var totalMeters = 0.0
     var isMeasuring: Boolean = false
@@ -52,7 +53,7 @@ class GpsDistanceTracker(
     }
 
     fun start() {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             onError("Permissão de localização não concedida.")
             return
