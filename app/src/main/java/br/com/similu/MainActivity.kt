@@ -1,5 +1,7 @@
 package br.com.similu
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,12 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import br.com.similu.gps.GpsDistanceTracker
 import br.com.similu.ies.IesParser
 import br.com.similu.ies.Photometry
 import br.com.similu.photometry.*
 import br.com.similu.scene3d.RoadView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { SimIluApp() } }
@@ -38,6 +44,18 @@ class MainActivity : ComponentActivity() {
         var median by remember { mutableFloatStateOf(0f) }; var arrangement by remember { mutableStateOf(Arrangement.UNILATERAL) }
         var top by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var panel by remember { mutableStateOf(true) }
         var metrics by remember { mutableStateOf<Metrics?>(null) }
+        var gpsMeters by remember { mutableDoubleStateOf(0.0) }
+        var gpsError by remember { mutableStateOf<String?>(null) }
+        var gpsFinished by remember { mutableStateOf(false) }
+        val gpsTracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
+        val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+                gpsError = null
+                gpsFinished = false
+                gpsTracker.start()
+            } else gpsError = "Permita o acesso à localização para medir o vão entre postes."
+        }
+        DisposableEffect(Unit) { onDispose { gpsTracker.stop() } }
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) {
                 lifecycleScope.launch {
@@ -76,7 +94,35 @@ class MainActivity : ComponentActivity() {
                     HorizontalDivider()
                     Text("Geometria da via",style=MaterialTheme.typography.titleMedium)
                     SliderRow("Largura da pista (m)",road,4f..16f){road=it}
-                    SliderRow("Vão entre postes (m)",spacing,10f..60f){spacing=it}
+                    SliderRow("Vão entre postes (m)",spacing,2f..200f){spacing=it}
+                    Text("Medição do vão por caminhada", style=MaterialTheme.typography.titleMedium)
+                    Text("Inicie junto ao primeiro poste, caminhe até o segundo e finalize a medição. O percurso GPS será aplicado ao vão entre postes.", style=MaterialTheme.typography.bodySmall, color=Color.LightGray)
+                    Text(if (gpsTracker.isMeasuring) "Medindo: %.1f m".format(gpsMeters) else if (gpsFinished) "Distância medida: %.1f m".format(gpsMeters) else "Distância percorrida: %.1f m".format(gpsMeters), style=MaterialTheme.typography.titleSmall, color=MaterialTheme.colorScheme.secondary)
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp), modifier=Modifier.fillMaxWidth()) {
+                        Button(onClick={
+                            if (gpsTracker.isMeasuring) {
+                                gpsTracker.stop()
+                                gpsFinished = true
+                            } else {
+                                val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                if (fine || coarse) {
+                                    gpsError = null
+                                    gpsFinished = false
+                                    gpsTracker.start()
+                                } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                            }
+                        }, modifier=Modifier.weight(1f)) {
+                            Text(if (gpsTracker.isMeasuring) "Finalizar medição" else "Iniciar caminhada")
+                        }
+                        OutlinedButton(onClick={
+                            if (gpsFinished && gpsMeters >= 2.0) {
+                                spacing = gpsMeters.toFloat().coerceIn(2f,200f)
+                                gpsError = null
+                            } else gpsError = "Finalize uma medição válida de pelo menos 2 metros."
+                        }, enabled=gpsFinished && gpsMeters >= 2.0, modifier=Modifier.weight(1f)) { Text("Usar distância") }
+                    }
+                    gpsError?.let { Text(it, color=MaterialTheme.colorScheme.error, style=MaterialTheme.typography.bodySmall) }
                     SliderRow("Altura de montagem (m)",height,4f..15f){height=it}
                     SliderRow("Altura do poste (m)",pole,4f..15f){pole=it}
                     SliderRow("Comprimento do braço (m)",arm,0.3f..3f){arm=it}
