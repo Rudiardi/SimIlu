@@ -45,6 +45,7 @@ import br.com.similu.scene3d.RoadView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlin.math.min
 import kotlinx.coroutines.withContext
 
 private val BG = Color(0xFF0A1020)
