@@ -12,9 +12,9 @@ data class Photometry(
         val h = normalize(c)
         val c0 = bracket(horizontalAngles, h)
         val g = bracket(verticalAngles, gamma.coerceIn(verticalAngles.first(), verticalAngles.last()))
-        val c0v = interpolate(candela[c0.first], g.first, g.second)
-        val c1v = interpolate(candela[c0.second], g.first, g.second)
-        val hc = if (horizontalAngles.size == 1) 0.0 else
+        val c0v = interpolate(candela[c0.first], verticalAngles, gamma.coerceIn(verticalAngles.first(), verticalAngles.last()))
+        val c1v = interpolate(candela[c0.second], verticalAngles, gamma.coerceIn(verticalAngles.first(), verticalAngles.last()))
+        val hc = if (horizontalAngles.size == 1 || c0.first == c0.second) 0.0 else
             ((h - horizontalAngles[c0.first]) / (horizontalAngles[c0.second] - horizontalAngles[c0.first])).coerceIn(0.0, 1.0)
         return (c0v + (c1v - c0v) * hc) * candelaMultiplier
     }
@@ -31,10 +31,11 @@ data class Photometry(
         val i = (0 until a.lastIndex).first { x >= a[it] && x <= a[it + 1] }
         return i to i + 1
     }
-    private fun interpolate(a: DoubleArray, i: Int, j: Int): Double {
-        if (i == j) return a[i]
-        val t = (0.0) // replaced by caller-independent angular interpolation below
-        return a[i] + (a[j] - a[i]) * t
+    private fun interpolate(values: DoubleArray, angles: DoubleArray, angle: Double): Double {
+        val (i, j) = bracket(angles, angle)
+        if (i == j) return values[i]
+        val t = ((angle - angles[i]) / (angles[j] - angles[i])).coerceIn(0.0, 1.0)
+        return values[i] + (values[j] - values[i]) * t
     }
 }
 
