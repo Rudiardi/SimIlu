@@ -14,87 +14,116 @@ data class RoadConfig(
 enum class Arrangement { UNILATERAL, ALTERNATING, OPPOSITE }
 enum class PolePlacement { LATERAL, CENTRAL, BOTH }
 
-/** Valores em ordem de linhas longitudinais; cada linha contém os pontos transversais. */
+data class Luminaire(val x: Double, val y: Double, val height: Double, val toward: Double)
+
 data class Metrics(
     val average: Double, val minimum: Double, val maximum: Double, val uniformity: Double,
     val grid: List<Double>, val nx: Int, val ny: Int,
     val xCoordinates: List<Double> = emptyList(), val yCoordinates: List<Double> = emptyList(),
-    val directionLabels: List<String> = emptyList()
+    val directionLabels: List<String> = emptyList(),
+    val visualGrid: List<Double> = emptyList(), val visualNx: Int = 0, val visualNy: Int = 0,
+    val visualX: List<Double> = emptyList(), val visualY: List<Double> = emptyList(),
+    val luminaires: List<Luminaire> = emptyList()
 ) {
     fun valueAt(ix: Int, iy: Int): Double = grid[iy * nx + ix]
+    fun visualAt(ix: Int, iy: Int): Double = visualGrid[iy * visualNx + ix]
 }
 
 object LightingEngine {
-    /**
-     * Matriz detalhada: 17 pontos transversais e 10 longitudinais por sentido
-     * para S <= 30 m. Para S > 30 m, N aumenta para manter D = S/N <= 3 m.
-     * A matriz detalhada é uma malha de análise do aplicativo, não uma declaração
-     * automática de conformidade normativa.
-     */
-    fun calculate(
-        ies: Photometry, cfg: RoadConfig, mf: Double, fluxScale: Double,
-        tilt: Double, azimuth: Double, refined: Boolean = false
-    ): Metrics {
+    /** Luminárias físicas, em coordenadas x transversal/y longitudinal. */
+    fun luminaireLayout(cfg: RoadConfig, firstIndex: Int = -3, lastIndex: Int = 7): List<Luminaire> {
         val width = cfg.roadWidth.coerceAtLeast(0.1)
         val span = cfg.spacing.coerceAtLeast(0.1)
-        val directions = cfg.trafficDirections.coerceIn(1, 2)
-        // Malha detalhada: 17 pontos transversais e 10 longitudinais por sentido.
-        // Para vãos maiores que 30 m, aumenta-se o número longitudinal para manter
-        // espaçamento máximo de 3 m entre pontos.
-        val nx = if (refined) 19 else 17
-        val pointsPerDirection = if (refined) max(31, ceil(span / 1.0).toInt() + 1)
-            else if (span <= 30.0) 10 else ceil(span / 3.0).toInt()
-        val ny = pointsPerDirection * directions
-        val median = if (directions == 2) cfg.medianWidth.coerceIn(0.0, width * 0.8) else 0.0
-        val segmentWidth = (width - median) / directions
-        val xs = List(nx) { segmentWidth * (it + 0.5) / nx }
-        val ysPerDirection = List(pointsPerDirection) { span * (it + 0.5) / pointsPerDirection }
-        val ys = List(directions) { ysPerDirection }.flatten()
-        val directionLabels = List(directions) { direction ->
-            List(pointsPerDirection) { if (directions == 1) "Via" else if (direction == 0) "IDA" else "VOLTA" }
-        }.flatten()
-        val values = ArrayList<Double>(nx * ny)
-        val scale = mf.coerceIn(0.0, 1.5) * fluxScale.coerceAtLeast(0.0)
-        val luminaires = ArrayList<Pair<Double, Double>>()
-        for (direction in 0 until directions) {
-            val segmentStart = -width / 2.0 + direction * (segmentWidth + median)
-            val outer = segmentStart + if (direction == 0) 0.0 else segmentWidth
-            val inner = if (direction == 0) segmentStart + segmentWidth else segmentStart
-            val useOuter = cfg.polePlacement != PolePlacement.CENTRAL
-            val useInner = cfg.polePlacement != PolePlacement.LATERAL && median > 0.0
-            val left = if (useOuter) outer + if (direction == 0) cfg.curbOffset else -cfg.curbOffset else Double.NaN
-            val right = if (useInner) inner + if (direction == 0) -cfg.curbOffset else cfg.curbOffset else Double.NaN
-            val positions = listOfNotNull(left.takeIf { it.isFinite() }, right.takeIf { it.isFinite() })
-            when (cfg.arrangement) {
-                Arrangement.UNILATERAL -> positions.forEach { px -> luminaires.add(px to 0.0); luminaires.add(px to span) }
-                Arrangement.OPPOSITE -> positions.forEach { px -> luminaires.add(px to 0.0); luminaires.add(px to span) }
-                Arrangement.ALTERNATING -> if (positions.size >= 2) { luminaires.add(positions[0] to 0.0); luminaires.add(positions[1] to span) } else positions.firstOrNull()?.let { luminaires.add(it to 0.0); luminaires.add(it to span) }
+        val dirs = cfg.trafficDirections.coerceIn(1, 2)
+        val median = if (dirs == 2) cfg.medianWidth.coerceAtLeast(0.0) else 0.0
+        val segment = (width - median).coerceAtLeast(0.1) / dirs
+        val result = mutableListOf<Luminaire>()
+        for (d in 0 until dirs) {
+            val start = -width / 2.0 + d * (segment + median)
+            val outerEdge = if (d == 0) start else start + segment
+            val innerEdge = if (d == 0) start + segment else start
+            val outerSign = if (d == 0) 1.0 else -1.0
+            val innerSign = -outerSign
+            val sides = mutableListOf<Pair<Double, Double>>() // poste x, direção x da pista
+            if (cfg.polePlacement != PolePlacement.CENTRAL) {
+                val poleX = outerEdge - outerSign * (cfg.curbOffset + cfg.sidewalkWidth)
+                sides += poleX to outerSign
+            }
+            if (cfg.polePlacement != PolePlacement.LATERAL && median >= 0.8) {
+                val poleX = innerEdge - innerSign * (cfg.curbOffset + median / 2.0)
+                sides += poleX to innerSign
+            }
+            for (k in firstIndex..lastIndex) {
+                val selected = when (cfg.arrangement) {
+                    Arrangement.UNILATERAL -> listOf(sides.firstOrNull())
+                    Arrangement.OPPOSITE -> sides
+                    Arrangement.ALTERNATING -> if (sides.size >= 2) listOf(sides[if (k % 2 == 0) 0 else 1]) else sides
+                }.filterNotNull()
+                for ((poleX, toward) in selected) {
+                    val lumX = poleX + toward * (cfg.armLength + cfg.outreach)
+                    result += Luminaire(lumX, k * span, cfg.mountingHeight.coerceAtLeast(0.1), toward)
+                }
             }
         }
-        // Cada bloco de 10 linhas representa um sentido. Em via de mão dupla,
-        // a largura é dividida em duas pistas e cada bloco é calculado na sua metade.
-        for (direction in 0 until directions) {
-            val xOffset = -width / 2.0 + direction * (segmentWidth + median)
-            for (y in ysPerDirection) for (localX in xs) {
-                val x = xOffset + localX
-                var lux = 0.0
-                for ((poleX, poleY) in luminaires) {
-                    val dx = x - poleX
-                    val dy = y - poleY
-                    val dz = -cfg.mountingHeight.coerceAtLeast(0.1)
-                    val r = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.1)
-                    val c = (atan2(dy, dx) * 180.0 / PI + azimuth + 360.0) % 360.0
-                    val gamma = (acos((-dz / r).coerceIn(-1.0, 1.0)) * 180.0 / PI + tilt).coerceIn(0.0, 180.0)
-                    val intensity = ies.intensity(c, gamma) * scale
-                    lux += intensity * (cfg.mountingHeight / r) / (r * r)
-                }
-                values += lux.coerceAtLeast(0.0)
+        return result.distinctBy { Triple((it.x * 10000).roundToInt(), (it.y * 10000).roundToInt(), it.toward) }
+    }
+
+    fun illuminanceAt(x: Double, y: Double, ies: Photometry, luminaires: List<Luminaire>,
+                      mf: Double, fluxScale: Double, tilt: Double, rotation: Double): Double {
+        val scale = mf.coerceAtLeast(0.0) * fluxScale.coerceAtLeast(0.0) * ies.ballastFactor
+        var lux = 0.0
+        for (lum in luminaires) {
+            val u = y - lum.y
+            val v = (x - lum.x) * lum.toward
+            val horizontal = (Math.toDegrees(atan2(v, u)) + rotation + 360.0) % 360.0
+            val dx = x - lum.x
+            val dy = y - lum.y
+            val r = sqrt(dx * dx + dy * dy + lum.height * lum.height).coerceAtLeast(1e-6)
+            val gamma = (Math.toDegrees(acos((lum.height / r).coerceIn(-1.0, 1.0))) + tilt).coerceIn(0.0, 180.0)
+            lux += ies.intensity(horizontal, gamma) * scale * (lum.height / r) / (r * r)
+        }
+        return lux.coerceAtLeast(0.0)
+    }
+
+    fun calculate(ies: Photometry, cfg: RoadConfig, mf: Double, fluxScale: Double,
+                  tilt: Double, azimuth: Double, refined: Boolean = false): Metrics {
+        require(ies.photometricType == 1) { "Fotometria incompatível: o SimIlu aceita somente arquivos IES tipo C (LM-63)." }
+        val span = cfg.spacing.coerceAtLeast(0.1)
+        val width = cfg.roadWidth.coerceAtLeast(0.1)
+        val directions = cfg.trafficDirections.coerceIn(1, 2)
+        val median = if (directions == 2) cfg.medianWidth.coerceAtLeast(0.0) else 0.0
+        val segment = (width - median).coerceAtLeast(0.1) / directions
+        val luminaires = luminaireLayout(cfg)
+        // Resultados: um vão central, entre y=1.5S e y=2.5S.
+        val nx = if (refined) 19 else 17
+        val nyPer = if (refined) max(31, ceil(span).toInt() + 1) else max(10, ceil(span / 3.0).toInt() + 1)
+        val xs = List(nx) { i -> -width / 2.0 + (i + 0.5) * width / nx }
+        val ys = List(nyPer * directions) { i -> 1.5 * span + (i % nyPer) * span / (nyPer - 1).coerceAtLeast(1) }
+        val labels = List(directions) { d -> List(nyPer) { if (directions == 1) "Via" else if (d == 0) "IDA" else "VOLTA" } }.flatten()
+        val values = ArrayList<Double>(nx * ys.size)
+        for (d in 0 until directions) {
+            val start = -width / 2.0 + d * (segment + median)
+            for (iy in 0 until nyPer) for (ix in 0 until nx) {
+                val x = start + (ix + 0.5) * segment / nx
+                values += illuminanceAt(x, ys[d * nyPer + iy], ies, luminaires, mf, fluxScale, tilt, azimuth)
             }
         }
         val avg = values.average()
+        // Malha independente para o mapa: 4 vãos, calçadas e canteiro, passo <= 0,5 m.
+        val totalWidth = width + 2.0 * cfg.sidewalkWidth.coerceAtLeast(0.0) + median
+        val vx = max(2, ceil(totalWidth / 0.5).toInt() + 1)
+        val vy = max(2, ceil(4.0 * span / 0.5).toInt() + 1)
+        val x0 = -width / 2.0 - cfg.sidewalkWidth.coerceAtLeast(0.0)
+        val y0 = -2.0 * span
+        val visualX = List(vx) { x0 + totalWidth * it / (vx - 1) }
+        val visualY = List(vy) { y0 + 4.0 * span * it / (vy - 1) }
+        val visual = ArrayList<Double>(vx * vy)
+        for (y in visualY) for (x in visualX) {
+            visual += illuminanceAt(x, y, ies, luminaires, mf, fluxScale, tilt, azimuth)
+        }
         val min = values.minOrNull() ?: 0.0
         val max = values.maxOrNull() ?: 0.0
         return Metrics(avg, min, max, if (avg > 0.0) min / avg else 0.0,
-            values, nx, ny, xs, ys, directionLabels)
+            values, nx, ys.size, xs, ys, labels, visual, vx, vy, visualX, visualY, luminaires)
     }
 }
