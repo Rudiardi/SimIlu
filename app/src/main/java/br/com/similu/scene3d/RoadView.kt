@@ -98,13 +98,14 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     private var position=0
     private var matrixLocation=0
     private var colorLocation=0
+    private var vertexColorLocation=0
     private var aspect=1f
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.035f,0.055f,0.09f,1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        val vs="attribute vec3 p; uniform mat4 m; void main(){gl_Position=m*vec4(p,1.0);}"
-        val fs="precision mediump float; uniform vec4 color; void main(){gl_FragColor=color;}"
+        val vs="attribute vec3 p; attribute vec4 vertexColor; uniform mat4 m; varying vec4 vColor; void main(){gl_Position=m*vec4(p,1.0);vColor=vertexColor;}"
+        val fs="precision mediump float; varying vec4 vColor; uniform vec4 color; void main(){gl_FragColor=vColor;}"
         val v=shader(GLES20.GL_VERTEX_SHADER,vs)
         val f=shader(GLES20.GL_FRAGMENT_SHADER,fs)
         program=GLES20.glCreateProgram()
@@ -112,6 +113,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         position=GLES20.glGetAttribLocation(program,"p")
         matrixLocation=GLES20.glGetUniformLocation(program,"m")
         colorLocation=GLES20.glGetUniformLocation(program,"color")
+        vertexColorLocation=GLES20.glGetAttribLocation(program,"vertexColor")
     }
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         GLES20.glViewport(0,0,w,h)
@@ -168,7 +170,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
                 joints.addAll(listOf(halfRoad+curbWidth,0.014f,z,sidewalkOuter,0.014f,z))
                 z+=jointStep
             }
-            draw(joints.toFloatArray(),GLES20.GL_LINES,0.34f,0.37f,0.40f)
+            if (!heatMode) draw(joints.toFloatArray(),GLES20.GL_LINES,0.34f,0.37f,0.40f)
         }
         // Canteiro central opcional, respeitando sua largura real.
         if(medianWidth>0.01f) {
@@ -192,9 +194,11 @@ private class RoadRenderer : GLSurfaceView.Renderer {
                 }
             }
         }
-        draw(laneLines.toFloatArray(),GLES20.GL_LINES,0.76f,0.75f,0.62f)
-        draw(floatArrayOf(-halfRoad,0.018f,-halfLength,-halfRoad,0.018f,halfLength,halfRoad,0.018f,-halfLength,halfRoad,0.018f,halfLength),GLES20.GL_LINES,0.68f,0.72f,0.76f)
-        if (medianWidth > 0.01f) draw(floatArrayOf(-medianWidth/2f,0.024f,-halfLength,-medianWidth/2f,0.024f,halfLength,medianWidth/2f,0.024f,-halfLength,medianWidth/2f,0.024f,halfLength),GLES20.GL_LINES,0.82f,0.78f,0.55f)
+        if (!heatMode) {
+            draw(laneLines.toFloatArray(),GLES20.GL_LINES,0.76f,0.75f,0.62f)
+            draw(floatArrayOf(-halfRoad,0.018f,-halfLength,-halfRoad,0.018f,halfLength,halfRoad,0.018f,-halfLength,halfRoad,0.018f,halfLength),GLES20.GL_LINES,0.68f,0.72f,0.76f)
+            if (medianWidth > 0.01f) draw(floatArrayOf(-medianWidth/2f,0.024f,-halfLength,-medianWidth/2f,0.024f,halfLength,medianWidth/2f,0.024f,-halfLength,medianWidth/2f,0.024f,halfLength),GLES20.GL_LINES,0.82f,0.78f,0.55f)
+        }
 
         val poleTop=poleHeight
         val mountY=mountingHeight.coerceAtMost(poleTop).coerceAtLeast(0.5f)
@@ -243,56 +247,84 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         if (heatMode) drawHeatmap(roadWidth/2f, spacing/2f)
     }
 
-    /** Falso colorido preenchido: células sólidas, sem contornos serrilhados. */
+    /** Falso colorido contínuo: malha de triângulos com interpolação de cores na GPU. */
     private fun drawHeatmap(hw: Float, hl: Float) {
         val m=metrics ?: return
         if(m.nx<2 || m.ny<2 || m.grid.size<m.nx*m.ny) return
-        val directions = if (m.directionLabels.distinct().size > 1) 2 else 1
-        val median = if (directions == 2) medianWidth else 0f
-        val segmentWidth = (roadWidth - median).coerceAtLeast(0.1f) / directions
-        val rowsPerDirection = m.ny / directions
+        val directions=if(m.directionLabels.distinct().size>1) 2 else 1
+        val median=if(directions==2) medianWidth else 0f
+        val segmentWidth=(roadWidth-median).coerceAtLeast(0.1f)/directions
+        val rowsPerDirection=m.ny/directions
         val lo=m.minimum
         val hi=m.maximum.coerceAtLeast(lo+0.001)
         fun color(v:Double):FloatArray {
             val t=((v-lo)/(hi-lo)).toFloat().coerceIn(0f,1f)
             return when {
-                t<0.25f -> floatArrayOf(0.05f,0.15f+2.8f*t,0.95f)
-                t<0.5f -> floatArrayOf(0.05f,0.85f,0.95f-3.2f*(t-0.25f))
-                t<0.75f -> floatArrayOf(3.2f*(t-0.5f),0.9f,0.05f)
-                else -> floatArrayOf(1f,0.9f-2.8f*(t-0.75f),0.05f)
+                t<0.25f -> floatArrayOf(0.05f,0.15f+3.2f*t,1f,1f)
+                t<0.5f -> floatArrayOf(0.05f+3.2f*(t-0.25f),0.95f,1f-3.8f*(t-0.25f),1f)
+                t<0.75f -> floatArrayOf(0.85f+0.6f*(t-0.5f),0.95f,0.05f,1f)
+                else -> floatArrayOf(1f,0.95f-3.4f*(t-0.75f),0.05f,1f)
             }
         }
-        fun xAt(direction:Int, ix:Int):Float {
-            val local=(m.xCoordinates.getOrNull(ix) ?: (segmentWidth.toDouble()*(ix+0.5)/m.nx)).toFloat()
-            val start=-roadWidth/2f+direction*(segmentWidth+median)
-            return start+local
+        fun xAt(direction:Int,ix:Int):Float {
+            val local=(m.xCoordinates.getOrNull(ix) ?: segmentWidth.toDouble()*(ix+0.5)/m.nx).toFloat()
+            return -roadWidth/2f+direction*(segmentWidth+median)+local
         }
-        fun zAt(iy:Int):Float = -spacing/2f+(m.yCoordinates.getOrNull(iy) ?: (spacing.toDouble()*(iy+0.5)/m.ny)).toFloat()
-        for (direction in 0 until directions) {
-            val firstRow=direction*rowsPerDirection
-            val lastRow=firstRow+rowsPerDirection
-            for (iy in firstRow until lastRow-1) for (ix in 0 until m.nx-1) {
-                val avg=(m.valueAt(ix,iy)+m.valueAt(ix+1,iy)+m.valueAt(ix+1,iy+1)+m.valueAt(ix,iy+1))/4.0
-                val c=color(avg)
+        fun zAt(iy:Int):Float = -spacing/2f+(m.yCoordinates.getOrNull(iy) ?: spacing.toDouble()*(iy+0.5)/m.ny).toFloat()
+        val vertices=ArrayList<Float>((m.nx-1)*(m.ny-1)*6*7)
+        fun vertex(x:Float,z:Float,c:FloatArray) {
+            vertices.add(x); vertices.add(0.035f); vertices.add(z)
+            vertices.add(c[0]); vertices.add(c[1]); vertices.add(c[2]); vertices.add(c[3])
+        }
+        fun triangle(x0:Float,z0:Float,c0:FloatArray,x1:Float,z1:Float,c1:FloatArray,x2:Float,z2:Float,c2:FloatArray) {
+            vertex(x0,z0,c0); vertex(x1,z1,c1); vertex(x2,z2,c2)
+        }
+        for(direction in 0 until directions) {
+            val first=direction*rowsPerDirection
+            val last=(first+rowsPerDirection).coerceAtMost(m.ny)
+            for(iy in first until last-1) for(ix in 0 until m.nx-1) {
                 val x0=xAt(direction,ix); val x1=xAt(direction,ix+1)
                 val z0=zAt(iy); val z1=zAt(iy+1)
-                draw(floatArrayOf(x0,0.032f,z0,x1,0.032f,z0,x1,0.032f,z1,x0,0.032f,z1),GLES20.GL_TRIANGLE_FAN,c[0],c[1],c[2])
+                val c00=color(m.valueAt(ix,iy)); val c10=color(m.valueAt(ix+1,iy))
+                val c11=color(m.valueAt(ix+1,iy+1)); val c01=color(m.valueAt(ix,iy+1))
+                triangle(x0,z0,c00,x1,z0,c10,x1,z1,c11)
+                triangle(x0,z0,c00,x1,z1,c11,x0,z1,c01)
             }
         }
-        // Prolonga a pintura até as calçadas externas usando a iluminância da borda adjacente.
-        if (sidewalkWidth > 0.01f) {
-            for (iy in 0 until m.ny-1) {
-                val direction=if (iy<rowsPerDirection) 0 else directions-1
+        // Prolonga o gradiente até os dois passeios, sem linhas/juntas por cima.
+        if(sidewalkWidth>0.01f) {
+            for(iy in 0 until m.ny-1) {
+                val direction=if(iy<rowsPerDirection) 0 else directions-1
                 val rowStart=direction*rowsPerDirection
-                if (iy<rowStart || iy>=rowStart+rowsPerDirection-1) continue
-                val leftValue=(m.valueAt(0,iy)+m.valueAt(0,iy+1))/2.0
-                val rightValue=(m.valueAt(m.nx-1,iy)+m.valueAt(m.nx-1,iy+1))/2.0
+                if(iy<rowStart || iy>=rowStart+rowsPerDirection-1) continue
                 val z0=zAt(iy); val z1=zAt(iy+1)
-                val leftColor=color(leftValue); val rightColor=color(rightValue)
-                draw(floatArrayOf(-roadWidth/2f-sidewalkWidth,0.02f,z0,-roadWidth/2f,0.02f,z0,-roadWidth/2f,0.02f,z1,-roadWidth/2f-sidewalkWidth,0.02f,z1),GLES20.GL_TRIANGLE_FAN,leftColor[0],leftColor[1],leftColor[2])
-                draw(floatArrayOf(roadWidth/2f,0.02f,z0,roadWidth/2f+sidewalkWidth,0.02f,z0,roadWidth/2f+sidewalkWidth,0.02f,z1,roadWidth/2f,0.02f,z1),GLES20.GL_TRIANGLE_FAN,rightColor[0],rightColor[1],rightColor[2])
+                val left0=color(m.valueAt(0,iy)); val left1=color(m.valueAt(0,iy+1))
+                val right0=color(m.valueAt(m.nx-1,iy)); val right1=color(m.valueAt(m.nx-1,iy+1))
+                val roadLeft=-roadWidth/2f; val roadRight=roadWidth/2f
+                val outerLeft=roadLeft-sidewalkWidth; val outerRight=roadRight+sidewalkWidth
+                triangle(outerLeft,z0,left0,roadLeft,z0,left0,roadLeft,z1,left1)
+                triangle(outerLeft,z0,left0,roadLeft,z1,left1,outerLeft,z1,left1)
+                triangle(roadRight,z0,right0,outerRight,z0,right0,outerRight,z1,right1)
+                triangle(roadRight,z0,right0,outerRight,z1,right1,roadRight,z1,right1)
             }
         }
+        if(vertices.isNotEmpty()) drawColored(vertices.toFloatArray())
+    }
+
+    /** Cada vértice contém posição XYZ e cor RGBA; a GPU interpola entre amostras. */
+    private fun drawColored(data:FloatArray) {
+        if(data.isEmpty()) return
+        val buffer=ByteBuffer.allocateDirect(data.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        buffer.put(data).position(0)
+        val stride=7*4
+        GLES20.glEnableVertexAttribArray(position)
+        GLES20.glEnableVertexAttribArray(vertexColorLocation)
+        GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,stride,buffer)
+        buffer.position(3)
+        GLES20.glVertexAttribPointer(vertexColorLocation,4,GLES20.GL_FLOAT,false,stride,buffer)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,data.size/7)
+        GLES20.glDisableVertexAttribArray(position)
+        GLES20.glDisableVertexAttribArray(vertexColorLocation)
     }
 
     /** Malha cilíndrica triangulada entre dois pontos, usada no fuste e no braço. */
@@ -339,6 +371,8 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val buffer:FloatBuffer=ByteBuffer.allocateDirect(vertices.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         buffer.put(vertices).position(0)
         GLES20.glEnableVertexAttribArray(position)
+        GLES20.glDisableVertexAttribArray(vertexColorLocation)
+        GLES20.glVertexAttrib4f(vertexColorLocation,r,g,b,1f)
         GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,0,buffer)
         GLES20.glUniform4f(colorLocation,r,g,b,1f)
         GLES20.glLineWidth(2.2f)
