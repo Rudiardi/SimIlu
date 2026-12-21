@@ -93,12 +93,12 @@ object LightingEngine {
         val directions = cfg.trafficDirections.coerceIn(1, 2)
         val median = if (directions == 2) cfg.medianWidth.coerceAtLeast(0.0) else 0.0
         val segment = (width - median).coerceAtLeast(0.1) / directions
-        val luminaires = luminaireLayout(cfg)
-        // Resultados: um vão central, entre y=1.5S e y=2.5S.
+        val luminaires = luminaireLayout(cfg, firstIndex = -5, lastIndex = 5)
+        // Resultados: exatamente um vão entre postes, de y=0 a y=S.
         val nx = if (refined) 19 else 17
         val nyPer = if (refined) max(31, ceil(span).toInt() + 1) else max(10, ceil(span / 3.0).toInt() + 1)
         val xs = List(nx) { i -> -width / 2.0 + (i + 0.5) * width / nx }
-        val ys = List(nyPer * directions) { i -> 1.5 * span + (i % nyPer) * span / (nyPer - 1).coerceAtLeast(1) }
+        val ys = List(nyPer * directions) { i -> (i % nyPer) * span / (nyPer - 1).coerceAtLeast(1) }
         val labels = List(directions) { d -> List(nyPer) { if (directions == 1) "Via" else if (d == 0) "IDA" else "VOLTA" } }.flatten()
         val values = ArrayList<Double>(nx * ys.size)
         for (d in 0 until directions) {
@@ -110,7 +110,7 @@ object LightingEngine {
         }
         val avg = values.average()
         // Malha independente para o mapa: 4 vãos, calçadas e canteiro, passo <= 0,5 m.
-        val totalWidth = width + 2.0 * cfg.sidewalkWidth.coerceAtLeast(0.0) + median
+        val totalWidth = width + 2.0 * cfg.sidewalkWidth.coerceAtLeast(0.0)
         val vx = max(2, ceil(totalWidth / 0.5).toInt() + 1)
         val vy = max(2, ceil(4.0 * span / 0.5).toInt() + 1)
         val x0 = -width / 2.0 - cfg.sidewalkWidth.coerceAtLeast(0.0)
