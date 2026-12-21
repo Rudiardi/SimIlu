@@ -119,7 +119,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val halfL=spacing/2f
         val totalW=roadWidth+2f*sidewalkWidth+medianWidth
         val sceneRadius=max(halfL,totalW/2f).coerceAtLeast(4f)
-        val cameraDistance=max(distance, sceneRadius*2.35f)
+        val cameraDistance=(sceneRadius*2.8f*(distance/7.5f)).coerceIn(sceneRadius*0.9f,sceneRadius*8f)
         perspective(projection, if(topView) 52f else 43f, aspect, 0.1f, max(250f, spacing*5f))
         val view=FloatArray(16)
         val targetY=0.2f
