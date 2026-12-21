@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
         }
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
             if (showMatrix && metrics != null) {
-                MatrixDetailScreen(metrics!!, refinedGrid, { refinedGrid = it; metrics = null; showMatrix = false }, { showMatrix = false })
+                MatrixDetailScreen(metrics!!, ies, azimuth, refinedGrid, { refinedGrid = it; metrics = null; showMatrix = false }, { showMatrix = false })
             } else {
             Column(Modifier.fillMaxSize().background(BG).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(Modifier.fillMaxWidth().background(CARD).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -149,7 +149,10 @@ class MainActivity : ComponentActivity() {
                             Text(fileName, color = MUTED, fontSize = 11.sp)
                             OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar arquivo .IES") }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it } }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it }; NumericField("Rotação (°)", azimuth, Modifier.weight(1f), 0f..360f) { azimuth = it } }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                NumericField("Rotação (°)", azimuth, Modifier.fillMaxWidth(), 0f..359f) { azimuth = it }
+                                OutlinedButton(onClick = { azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, modifier = Modifier.fillMaxWidth()) { Text("Girar luminária 90° • ${azimuth.toInt()}°") }
+                            } }
                         }
                     }
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
@@ -166,7 +169,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Text("Sentidos de circulação", color = MUTED, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1 }, label = { Text("Mão única") })
+                                FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1; polePlacement = PolePlacement.LATERAL }, label = { Text("Mão única") })
                                 FilterChip(selected = trafficDirections == 2, onClick = { trafficDirections = 2 }, label = { Text("Mão dupla") })
                             }
                             Text("Faixas de rolamento por sentido", color = MUTED, fontSize = 11.sp)
@@ -176,8 +179,8 @@ class MainActivity : ComponentActivity() {
                             Text("Posicionamento do posteamento", color = MUTED, fontSize = 11.sp)
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FilterChip(selected = polePlacement == PolePlacement.LATERAL, onClick = { polePlacement = PolePlacement.LATERAL }, label = { Text("Lateral") })
-                                FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL }, label = { Text("Central") })
-                                FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH }, label = { Text("Lateral + central") })
+                                FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL; trafficDirections = 2; if (median < 0.8f) median = 2f }, label = { Text("Central") })
+                                FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH; trafficDirections = 2; if (median < 0.8f) median = 2f }, label = { Text("Lateral + central") })
                             }
                             if (polePlacement != PolePlacement.LATERAL && (median < 0.8f || trafficDirections != 2)) {
                                 Text(if (trafficDirections != 2) "O posteamento central exige via de mão dupla e canteiro central." else "Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = Color(0xFFFFC66D), fontSize = 10.sp)
@@ -203,7 +206,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable private fun MatrixDetailScreen(m: Metrics, refined: Boolean, onRefined: (Boolean) -> Unit, onBack: () -> Unit) {
+    @Composable private fun MatrixDetailScreen(m: Metrics, ies: Photometry?, rotation: Float, refined: Boolean, onRefined: (Boolean) -> Unit, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().background(BG).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("‹ Voltar", color = AQUA) }
@@ -211,6 +214,7 @@ class MainActivity : ComponentActivity() {
                 Column { Text("Matriz de iluminância", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.Bold); Text("Distribuição detalhada • lux", color = MUTED, fontSize = 11.sp) }
             }
             MetricPanel(m)
+            if (ies != null) PolarPhotometryChart(ies, rotation)
             Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("MALHA DETALHADA • POR SENTIDO DE CIRCULAÇÃO", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
