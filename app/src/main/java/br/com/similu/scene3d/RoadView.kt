@@ -137,7 +137,8 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val totalW=roadWidth+2f*sidewalkWidth+medianWidth
         val sceneRadius=max(halfL,totalW/2f).coerceAtLeast(4f)
         val cameraDistance=(sceneRadius*2.8f*(distance/7.5f)).coerceIn(sceneRadius*0.9f,sceneRadius*8f)
-        perspective(projection, if(topView) 52f else 43f, aspect, 1.0f, max(250f, spacing*5f))
+        val farPlane = cameraDistance + sqrt((spacing * 2f) * (spacing * 2f) + totalW * totalW + poleHeight * poleHeight) * 2.5f + 20f
+        perspective(projection, if(topView) 52f else 43f, aspect, 1.0f, farPlane)
         val view=FloatArray(16)
         val targetY=0.2f
         val az=Math.toRadians(yaw.toDouble())
@@ -153,7 +154,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val curbHeight=0.15f
         val curbWidth=0.15f
         val halfRoad=roadWidth/2f
-        val halfLength=spacing/2f
+        val halfLength=spacing*2f
         val sidewalkOuter=halfRoad+sidewalkWidth
         val totalHalfWidth=sidewalkOuter+medianWidth/2f
 
@@ -237,29 +238,24 @@ private class RoadRenderer : GLSurfaceView.Renderer {
             drawBox(headCenterX,headY,z,0.62f,0.105f,0.19f,0.18f,0.21f,0.24f)
             drawBox(headCenterX,headY-0.058f,z,0.52f,0.018f,0.145f,0.78f,0.88f,0.91f)
         }
-        if (polePlacement != 1) {
-            when(arrangement) {
-                0 -> { for (k in -2..2) addPole(-1f, k * spacing) }
-                1 -> { for (k in -2..2) addPole(if (k % 2 == 0) -1f else 1f, k * spacing) }
-                else -> { for (k in -2..2) { addPole(-1f, k * spacing); addPole(1f, k * spacing) } }
-            }
+        // Desenha os mesmos pontos físicos entregues ao cálculo fotométrico.
+        val renderedLuminaires = metrics?.luminaires.orEmpty()
+        val supports = renderedLuminaires.map { lum ->
+            Triple(lum.x - lum.toward * (armLength + outreach), lum.y, lum.height)
+        }.distinctBy { Triple((it.first*10000).roundToInt(),(it.second*10000).roundToInt(),(it.third*10000).roundToInt()) }
+        for ((px,pz,_) in supports) {
+            drawCylinder(floatArrayOf(px.toFloat(),0.02f,pz.toFloat()),
+                floatArrayOf(px.toFloat(),poleTop,pz.toFloat()),
+                poleRadiusBase,poleRadiusTop,0.67f,0.68f,0.66f)
         }
-        if (polePlacement != 0 && medianWidth >= 0.8f) {
-            fun addCentralPole(z: Float) {
-                drawCylinder(floatArrayOf(0f,0.02f,z),floatArrayOf(0f,poleTop,z),poleRadiusBase,poleRadiusTop,0.67f,0.68f,0.66f)
-                for (direction in listOf(-1f,1f)) {
-                    val endX = direction * armReach
-                    drawCylinder(floatArrayOf(0f,mountY,z),floatArrayOf(endX,mountY+0.10f,z),0.045f,0.04f,1.0f,0.34f,0.035f)
-                    val headX = endX + direction*0.28f
-                    drawBox(headX,mountY+0.075f,z,0.62f,0.105f,0.19f,0.18f,0.21f,0.24f)
-                    drawBox(headX,mountY+0.017f,z,0.52f,0.018f,0.145f,0.78f,0.88f,0.91f)
-                }
-            }
-            when(arrangement) {
-                0 -> { for (k in -2..2) addCentralPole(k * spacing) }
-                1 -> { for (k in -2..2) addCentralPole(k * spacing) }
-                else -> { for (k in -2..2) addCentralPole(k * spacing) }
-            }
+        for (lum in renderedLuminaires) {
+            val px = lum.x - lum.toward * (armLength + outreach)
+            val armEnd = floatArrayOf(lum.x.toFloat(),mountY+0.10f,lum.y.toFloat())
+            drawCylinder(floatArrayOf(px.toFloat(),mountY,lum.y.toFloat()),armEnd,
+                0.045f,0.04f,1.0f,0.34f,0.035f)
+            val headX = lum.x.toFloat() + lum.toward.toFloat()*0.28f
+            drawBox(headX,mountY+0.075f,lum.y.toFloat(),0.62f,0.105f,0.19f,0.18f,0.21f,0.24f)
+            drawBox(headX,mountY+0.017f,lum.y.toFloat(),0.52f,0.018f,0.145f,0.78f,0.88f,0.91f)
         }
     }
 
