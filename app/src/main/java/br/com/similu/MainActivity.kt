@@ -9,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,6 +39,7 @@ import br.com.similu.ies.IesParser
 import br.com.similu.ies.Photometry
 import br.com.similu.photometry.*
 import br.com.similu.photometry.Arrangement as LightingArrangement
+import br.com.similu.photometry.PolePlacement
 import br.com.similu.scene3d.RoadView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,7 +54,7 @@ private val MUTED = Color(0xFF9AA9C2)
 private val TXT = Color(0xFFF3F6FF)
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { SimIluApp() } }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); WindowCompat.setDecorFitsSystemWindows(window, true); window.statusBarColor = android.graphics.Color.rgb(10, 16, 32); window.navigationBarColor = android.graphics.Color.rgb(10, 16, 32); WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false; setContent { SimIluApp() } }
 
     @Composable private fun SimIluApp() {
         var ies by remember { mutableStateOf<Photometry?>(null) }
@@ -63,7 +66,7 @@ class MainActivity : ComponentActivity() {
         var height by remember { mutableFloatStateOf(9f) }; var arm by remember { mutableFloatStateOf(2f) }
         var pole by remember { mutableFloatStateOf(9f) }; var outreach by remember { mutableFloatStateOf(1f) }
         var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }; var median by remember { mutableFloatStateOf(0f) }
-        var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }; var trafficDirections by remember { mutableIntStateOf(1) }
+        var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }; var trafficDirections by remember { mutableIntStateOf(1) }; var lanesPerDirection by remember { mutableIntStateOf(2) }; var polePlacement by remember { mutableStateOf(PolePlacement.LATERAL) }
         var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }
         var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
@@ -78,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 } catch (e: Exception) { errorMessage = e.message ?: "Falha ao interpretar IES." }
             }
         }
-        val config = RoadConfig(road.toDouble(), spacing.toDouble(), height.toDouble(), pole.toDouble(), arm.toDouble(), outreach.toDouble(), 0.4, sidewalk.toDouble(), offset.toDouble(), median.toDouble(), arrangement, trafficDirections)
+        val config = RoadConfig(roadWidth = road.toDouble(), spacing = spacing.toDouble(), mountingHeight = height.toDouble(), poleHeight = pole.toDouble(), armLength = arm.toDouble(), outreach = outreach.toDouble(), armRise = 0.4, sidewalkWidth = sidewalk.toDouble(), curbOffset = offset.toDouble(), medianWidth = median.toDouble(), arrangement = arrangement, trafficDirections = trafficDirections, lanesPerDirection = lanesPerDirection, polePlacement = polePlacement)
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
             if (showMatrix && metrics != null) {
                 MatrixDetailScreen(metrics!!, refinedGrid, { refinedGrid = it; metrics = null; showMatrix = false }, { showMatrix = false })
@@ -89,7 +92,7 @@ class MainActivity : ComponentActivity() {
                     Surface(color = CARD2, shape = RoundedCornerShape(50)) { Text("v0.1.4", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
                 Box(Modifier.fillMaxWidth().weight(0.52f).padding(12.dp)) {
-                    AndroidView(factory = { RoadView(it) }, modifier = Modifier.fillMaxSize(), update = { it.setMetrics(metrics); it.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal); it.setDisplayMode(topView, heat) })
+                    AndroidView(factory = { RoadView(it) }, modifier = Modifier.fillMaxSize(), update = { it.setMetrics(metrics); it.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); it.setDisplayMode(topView, heat) })
                     Column(Modifier.align(Alignment.TopStart).padding(12.dp)) { Text("PRÉ-VISUALIZAÇÃO 3D", color = TXT, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text("Geometria atualizada ao mover os controles", color = MUTED, fontSize = 10.sp) }
                     Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ModeChip(if (topView) "3D" else "2D", topView) { topView = !topView }; ModeChip(if (heat) "Lux" else "Cena", heat) { heat = !heat }
@@ -129,6 +132,19 @@ class MainActivity : ComponentActivity() {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1 }, label = { Text("Mão única") })
                                 FilterChip(selected = trafficDirections == 2, onClick = { trafficDirections = 2 }, label = { Text("Mão dupla") })
+                            }
+                            Text("Faixas de rolamento por sentido", color = MUTED, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                (1..4).forEach { n -> FilterChip(selected = lanesPerDirection == n, onClick = { lanesPerDirection = n }, label = { Text(n.toString() + if (n == 1) " faixa" else " faixas") }) }
+                            }
+                            Text("Posicionamento do posteamento", color = MUTED, fontSize = 11.sp)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(selected = polePlacement == PolePlacement.LATERAL, onClick = { polePlacement = PolePlacement.LATERAL }, label = { Text("Lateral") })
+                                FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL }, label = { Text("Central") })
+                                FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH }, label = { Text("Lateral + central") })
+                            }
+                            if (polePlacement != PolePlacement.LATERAL && median < 0.8f) {
+                                Text("Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = Color(0xFFFFC66D), fontSize = 10.sp)
                             }
                         }
                     }
