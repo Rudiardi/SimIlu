@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }; var median by remember { mutableFloatStateOf(0f) }
         var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }
         var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }
-        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }
+        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
         val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
         val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsError = "Permita o acesso à localização." }
@@ -80,6 +80,9 @@ class MainActivity : ComponentActivity() {
         }
         val config = RoadConfig(road.toDouble(), spacing.toDouble(), height.toDouble(), pole.toDouble(), arm.toDouble(), outreach.toDouble(), 0.4, sidewalk.toDouble(), offset.toDouble(), median.toDouble(), arrangement)
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
+            if (showMatrix && metrics != null) {
+                MatrixDetailScreen(metrics!!, refinedGrid, { refinedGrid = it; metrics = null }, { showMatrix = false })
+            } else {
             Column(Modifier.fillMaxSize().background(BG)) {
                 Row(Modifier.fillMaxWidth().background(CARD).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column { Text("SIMILU", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp); Text("SIMULAÇÃO VIÁRIA", color = MUTED, fontSize = 10.sp, letterSpacing = 1.5.sp) }
@@ -100,7 +103,7 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = TXT, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("Configure a via e execute a análise", color = MUTED, fontSize = 12.sp) }
                         Button(onClick = { val f = ies; if (f == null) errorMessage = "Importe uma curva IES antes de simular." else { busy = true; lifecycleScope.launch { try { metrics = withContext(Dispatchers.Default) { LightingEngine.calculate(f, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), refinedGrid) } } catch (e: Exception) { errorMessage = e.message ?: "Falha no cálculo." } finally { busy = false } } } }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = PURPLE), shape = RoundedCornerShape(11.dp)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(if (busy) "Calculando" else "Simular") }
                     }
-                    metrics?.let { m -> MetricPanel(m); Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("MALHA DE CÁLCULO • ABNT NBR 5101:2024", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp); Text(if (refinedGrid) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else "Pista: 3 pontos transversais × " + m.ny + " pontos longitudinais.", color = MUTED, fontSize = 10.sp); Row(verticalAlignment = Alignment.CenterVertically) { Text("Malha refinada", Modifier.weight(1f), color = TXT, fontSize = 12.sp); Switch(checked = refinedGrid, onCheckedChange = { refinedGrid = it; metrics = null }) }; Text("Matriz de iluminância (lux)", color = TXT, fontWeight = FontWeight.SemiBold, fontSize = 12.sp); MatrixTable(m) } } }
+                    metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { MetricPanel(m); OutlinedButton(onClick = { showMatrix = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = AQUA), border = BorderStroke(1.dp, AQUA), shape = RoundedCornerShape(11.dp)) { Text("Ver matriz detalhada e resultados") } } }
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CloudUpload, null, tint = AQUA); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = TXT, fontWeight = FontWeight.Bold) }
@@ -139,6 +142,29 @@ class MainActivity : ComponentActivity() {
                     Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MUTED, fontSize = 10.sp)
                 }
             }
+            }
+        }
+    }
+
+    @Composable private fun MatrixDetailScreen(m: Metrics, refined: Boolean, onRefined: (Boolean) -> Unit, onBack: () -> Unit) {
+        Column(Modifier.fillMaxSize().background(BG).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("‹ Voltar", color = AQUA) }
+                Spacer(Modifier.width(8.dp))
+                Column { Text("Matriz de iluminância", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.Bold); Text("Distribuição detalhada • lux", color = MUTED, fontSize = 11.sp) }
+            }
+            MetricPanel(m)
+            Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("MALHA DE CÁLCULO • ABNT NBR 5101:2024", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(if (refined) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else "Pista: 3 pontos transversais × " + m.ny + " pontos longitudinais.", color = MUTED, fontSize = 11.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text("Malha refinada", Modifier.weight(1f), color = TXT, fontSize = 12.sp); Switch(checked = refined, onCheckedChange = onRefined) }
+                    Text("Matriz de iluminância (lux)", color = TXT, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    MatrixTable(m)
+                    Text("Linhas: posições longitudinais • Colunas: posições transversais • cores relativas ao mínimo e máximo da matriz.", color = MUTED, fontSize = 10.sp)
+                }
+            }
+            Text("Em = iluminância média • Emin = menor valor • Emax = maior valor • U₀ = Emin/Em.", color = MUTED, fontSize = 11.sp)
         }
     }
 
