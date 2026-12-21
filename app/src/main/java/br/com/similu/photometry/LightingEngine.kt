@@ -92,19 +92,20 @@ object LightingEngine {
         val directions = cfg.trafficDirections.coerceIn(1, 2)
         val median = if (directions == 2) cfg.medianWidth.coerceAtLeast(0.0) else 0.0
         val segment = (width - median).coerceAtLeast(0.1) / directions
-        val luminaires = luminaireLayout(cfg, firstIndex = -5, lastIndex = 5)
+        val evaluationLuminaires = luminaireLayout(cfg, firstIndex = -5, lastIndex = 5)
+        val visibleLuminaires = luminaireLayout(cfg, firstIndex = -2, lastIndex = 2)
         // Resultados: exatamente um vão entre postes, de y=0 a y=S.
         val nx = if (refined) 19 else 17
         val nyPer = if (refined) max(31, ceil(span).toInt() + 1) else max(10, ceil(span / 3.0).toInt() + 1)
         val xs = List(nx) { i -> -width / 2.0 + (i + 0.5) * width / nx }
-        val ys = List(nyPer * directions) { i -> (i % nyPer) * span / (nyPer - 1).coerceAtLeast(1) }
+        val ys = List(nyPer * directions) { i -> -span / 2.0 + (i % nyPer) * span / (nyPer - 1).coerceAtLeast(1) }
         val labels = List(directions) { d -> List(nyPer) { if (directions == 1) "Via" else if (d == 0) "IDA" else "VOLTA" } }.flatten()
         val values = ArrayList<Double>(nx * ys.size)
         for (d in 0 until directions) {
             val start = -width / 2.0 + d * (segment + median)
             for (iy in 0 until nyPer) for (ix in 0 until nx) {
                 val x = start + (ix + 0.5) * segment / nx
-                values += illuminanceAt(x, ys[d * nyPer + iy], ies, luminaires, mf, fluxScale, tilt, azimuth)
+                values += illuminanceAt(x, ys[d * nyPer + iy], ies, evaluationLuminaires, mf, fluxScale, tilt, azimuth)
             }
         }
         val avg = values.average()
@@ -118,11 +119,11 @@ object LightingEngine {
         val visualY = List(vy) { y0 + 4.0 * span * it / (vy - 1) }
         val visual = ArrayList<Double>(vx * vy)
         for (y in visualY) for (x in visualX) {
-            visual += illuminanceAt(x, y, ies, luminaires, mf, fluxScale, tilt, azimuth)
+            visual += illuminanceAt(x, y, ies, visibleLuminaires, mf, fluxScale, tilt, azimuth)
         }
         val min = values.minOrNull() ?: 0.0
         val max = values.maxOrNull() ?: 0.0
         return Metrics(avg, min, max, if (avg > 0.0) min / avg else 0.0,
-            values, nx, ys.size, xs, ys, labels, visual, vx, vy, visualX, visualY, luminaires)
+            values, nx, ys.size, xs, ys, labels, visual, vx, vy, visualX, visualY, visibleLuminaires)
     }
 }
