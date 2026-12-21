@@ -100,6 +100,27 @@ class MainActivity : ComponentActivity() {
                     Surface(Modifier.align(Alignment.BottomStart).padding(10.dp), color = Color(0xCC0A1020), shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
                         Text(road.toUi() + " m pista • " + spacing.toUi() + " m vão • " + height.toUi() + " m altura", Modifier.padding(9.dp), color = AQUA, fontSize = 10.sp)
                     }
+                    if (heat && metrics != null) {
+                        Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), color = Color(0xE60A1020), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
+                            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("ILUMINÂNCIA • lx", color = TXT, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    val legendStops = listOf(
+                                        0xFF000000.toInt(), 0xFF7A00B8.toInt(), 0xFF001AFF.toInt(),
+                                        0xFF00D9FF.toInt(), 0xFF00C71F.toInt(), 0xFFFFF200.toInt(),
+                                        0xFFFF6B00.toInt(), 0xFFE60000.toInt(), 0xFFFFFFFF.toInt()
+                                    )
+                                    val legendLabels = listOf("0", "1,25", "2,5", "3,75", "5", "6,25", "7,5", "8,75", "≥10")
+                                    legendStops.forEachIndexed { i, c ->
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Box(Modifier.width(20.dp).height(7.dp).background(Color(c), RoundedCornerShape(2.dp)))
+                                            Text(legendLabels[i], color = TXT, fontSize = 7.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 Column(Modifier.fillMaxWidth().weight(0.48f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
