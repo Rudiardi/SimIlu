@@ -98,14 +98,18 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     private var position=0
     private var matrixLocation=0
     private var colorLocation=0
-    private var vertexColorLocation=0
+    private var texCoordLocation=0
+    private var textureLocation=0
+    private var texturedLocation=0
+    private var heatTextureIds=IntArray(2)
+    private var heatSignature=0
     private var aspect=1f
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.035f,0.055f,0.09f,1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        val vs="attribute vec3 p; attribute vec4 vertexColor; uniform mat4 m; varying vec4 vColor; void main(){gl_Position=m*vec4(p,1.0);vColor=vertexColor;}"
-        val fs="precision mediump float; varying vec4 vColor; uniform vec4 color; void main(){gl_FragColor=vColor;}"
+        val vs="attribute vec3 p; attribute vec2 uv; uniform mat4 m; varying vec2 vUv; void main(){gl_Position=m*vec4(p,1.0);vUv=uv;}"
+        val fs="precision mediump float; varying vec2 vUv; uniform vec4 color; uniform sampler2D heatTexture; uniform float textured; void main(){vec4 tex=texture2D(heatTexture,vUv);gl_FragColor=mix(color,tex,textured);}"
         val v=shader(GLES20.GL_VERTEX_SHADER,vs)
         val f=shader(GLES20.GL_FRAGMENT_SHADER,fs)
         program=GLES20.glCreateProgram()
@@ -113,7 +117,11 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         position=GLES20.glGetAttribLocation(program,"p")
         matrixLocation=GLES20.glGetUniformLocation(program,"m")
         colorLocation=GLES20.glGetUniformLocation(program,"color")
-        vertexColorLocation=GLES20.glGetAttribLocation(program,"vertexColor")
+        texCoordLocation=GLES20.glGetAttribLocation(program,"uv")
+        textureLocation=GLES20.glGetUniformLocation(program,"heatTexture")
+        texturedLocation=GLES20.glGetUniformLocation(program,"textured")
+        heatTextureIds=IntArray(2)
+        heatSignature=0
     }
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         GLES20.glViewport(0,0,w,h)
@@ -247,84 +255,117 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         if (heatMode) drawHeatmap(roadWidth/2f, spacing/2f)
     }
 
-    /** Falso colorido contínuo: malha de triângulos com interpolação de cores na GPU. */
+    /**
+     * Falso colorido por textura 2D. A matriz fotométrica é convertida em pixels
+     * RGBA e a GPU interpola as amostras com GL_LINEAR, sem diagonais ou células
+     * geométricas visíveis. Cada sentido recebe sua própria textura.
+     */
     private fun drawHeatmap(hw: Float, hl: Float) {
         val m=metrics ?: return
         if(m.nx<2 || m.ny<2 || m.grid.size<m.nx*m.ny) return
         val directions=if(m.directionLabels.distinct().size>1) 2 else 1
-        val median=if(directions==2) medianWidth else 0f
-        val segmentWidth=(roadWidth-median).coerceAtLeast(0.1f)/directions
         val rowsPerDirection=m.ny/directions
-        val lo=m.minimum
-        val hi=m.maximum.coerceAtLeast(lo+0.001)
-        fun color(v:Double):FloatArray {
-            val t=((v-lo)/(hi-lo)).toFloat().coerceIn(0f,1f)
-            return when {
-                t<0.25f -> floatArrayOf(0.05f,0.15f+3.2f*t,1f,1f)
-                t<0.5f -> floatArrayOf(0.05f+3.2f*(t-0.25f),0.95f,1f-3.8f*(t-0.25f),1f)
-                t<0.75f -> floatArrayOf(0.85f+0.6f*(t-0.5f),0.95f,0.05f,1f)
-                else -> floatArrayOf(1f,0.95f-3.4f*(t-0.75f),0.05f,1f)
+        if(rowsPerDirection<2) return
+        val signature=31*m.hashCode()+directions
+        if(heatTextureIds[0]==0 || heatSignature!=signature) {
+            if(heatTextureIds[0]==0) GLES20.glGenTextures(2,heatTextureIds,0)
+            val lo=m.minimum
+            val hi=m.maximum.coerceAtLeast(lo+0.001)
+            fun channel(v:Double):Int {
+                val t=((v-lo)/(hi-lo)).toFloat().coerceIn(0f,1f)
+                val c=when {
+                    t<0.25f -> floatArrayOf(0.05f,0.15f+3.2f*t,1f)
+                    t<0.5f -> floatArrayOf(0.05f+3.2f*(t-0.25f),0.95f,1f-3.8f*(t-0.25f))
+                    t<0.75f -> floatArrayOf(0.85f+0.6f*(t-0.5f),0.95f,0.05f)
+                    else -> floatArrayOf(1f,0.95f-3.4f*(t-0.75f),0.05f)
+                }
+                return c[0].coerceIn(0f,1f).let { (it*255f).roundToInt() }
             }
-        }
-        fun xAt(direction:Int,ix:Int):Float {
-            val local=(m.xCoordinates.getOrNull(ix) ?: segmentWidth.toDouble()*(ix+0.5)/m.nx).toFloat()
-            return -roadWidth/2f+direction*(segmentWidth+median)+local
-        }
-        fun zAt(iy:Int):Float = -spacing/2f+(m.yCoordinates.getOrNull(iy) ?: spacing.toDouble()*(iy+0.5)/m.ny).toFloat()
-        val vertices=ArrayList<Float>((m.nx-1)*(m.ny-1)*6*7)
-        fun vertex(x:Float,z:Float,c:FloatArray) {
-            vertices.add(x); vertices.add(0.035f); vertices.add(z)
-            vertices.add(c[0]); vertices.add(c[1]); vertices.add(c[2]); vertices.add(c[3])
-        }
-        fun triangle(x0:Float,z0:Float,c0:FloatArray,x1:Float,z1:Float,c1:FloatArray,x2:Float,z2:Float,c2:FloatArray) {
-            vertex(x0,z0,c0); vertex(x1,z1,c1); vertex(x2,z2,c2)
-        }
-        for(direction in 0 until directions) {
-            val first=direction*rowsPerDirection
-            val last=(first+rowsPerDirection).coerceAtMost(m.ny)
-            for(iy in first until last-1) for(ix in 0 until m.nx-1) {
-                val x0=xAt(direction,ix); val x1=xAt(direction,ix+1)
-                val z0=zAt(iy); val z1=zAt(iy+1)
-                val c00=color(m.valueAt(ix,iy)); val c10=color(m.valueAt(ix+1,iy))
-                val c11=color(m.valueAt(ix+1,iy+1)); val c01=color(m.valueAt(ix,iy+1))
-                triangle(x0,z0,c00,x1,z0,c10,x1,z1,c11)
-                triangle(x0,z0,c00,x1,z1,c11,x0,z1,c01)
+            for(direction in 0 until directions) {
+                // Upsampling bilinear 4x: evita blocos mesmo em aparelhos que
+                // tenham filtragem de textura pouco refinada.
+                val outW=(m.nx-1)*4+1
+                val outH=(rowsPerDirection-1)*4+1
+                val pixels=ByteBuffer.allocateDirect(outW*outH*4)
+                fun sample(ix:Double,iy:Double):Double {
+                    val x=ix.coerceIn(0.0,(m.nx-1).toDouble())
+                    val y=iy.coerceIn(0.0,(rowsPerDirection-1).toDouble())
+                    val x0=floor(x).toInt(); val y0=floor(y).toInt()
+                    val x1=(x0+1).coerceAtMost(m.nx-1)
+                    val y1=(y0+1).coerceAtMost(rowsPerDirection-1)
+                    val fx=x-x0; val fy=y-y0
+                    val a=m.valueAt(x0,direction*rowsPerDirection+y0)*(1-fx)+m.valueAt(x1,direction*rowsPerDirection+y0)*fx
+                    val b=m.valueAt(x0,direction*rowsPerDirection+y1)*(1-fx)+m.valueAt(x1,direction*rowsPerDirection+y1)*fx
+                    return a*(1-fy)+b*fy
+                }
+                for(y in 0 until outH) for(x in 0 until outW) {
+                    val value=sample(x/4.0,y/4.0)
+                    val t=((value-lo)/(hi-lo)).toFloat().coerceIn(0f,1f)
+                    val rgb=when {
+                        t<0.25f -> floatArrayOf(0.05f,0.15f+3.2f*t,1f)
+                        t<0.5f -> floatArrayOf(0.05f+3.2f*(t-0.25f),0.95f,1f-3.8f*(t-0.25f))
+                        t<0.75f -> floatArrayOf(0.85f+0.6f*(t-0.5f),0.95f,0.05f)
+                        else -> floatArrayOf(1f,0.95f-3.4f*(t-0.75f),0.05f)
+                    }
+                    pixels.put((rgb[0].coerceIn(0f,1f)*255f).roundToInt().toByte())
+                    pixels.put((rgb[1].coerceIn(0f,1f)*255f).roundToInt().toByte())
+                    pixels.put((rgb[2].coerceIn(0f,1f)*255f).roundToInt().toByte())
+                    pixels.put(0xFF.toByte())
+                }
+                pixels.position(0)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,heatTextureIds[direction])
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE)
+                GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT,1)
+                GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,outW,outH,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,pixels)
             }
+            heatSignature=signature
         }
-        // Prolonga o gradiente até os dois passeios, sem linhas/juntas por cima.
+        val directionsCount=directions
+        val median=if(directionsCount==2) medianWidth else 0f
+        val segmentWidth=(roadWidth-median).coerceAtLeast(0.1f)/directionsCount
+        val halfRoad=roadWidth/2f
+        val z0=-spacing/2f
+        val z1=spacing/2f
+        for(direction in 0 until directionsCount) {
+            val x0=-halfRoad+direction*(segmentWidth+median)
+            val x1=x0+segmentWidth
+            drawTexturedQuad(x0,0.04f,x1,z0,z1,heatTextureIds[direction])
+        }
+        // A mesma textura cobre os passeios externos; as bordas usam clamp-to-edge,
+        // prolongando a iluminância periférica sem criar mosaicos ou emendas.
         if(sidewalkWidth>0.01f) {
-            for(iy in 0 until m.ny-1) {
-                val direction=if(iy<rowsPerDirection) 0 else directions-1
-                val rowStart=direction*rowsPerDirection
-                if(iy<rowStart || iy>=rowStart+rowsPerDirection-1) continue
-                val z0=zAt(iy); val z1=zAt(iy+1)
-                val left0=color(m.valueAt(0,iy)); val left1=color(m.valueAt(0,iy+1))
-                val right0=color(m.valueAt(m.nx-1,iy)); val right1=color(m.valueAt(m.nx-1,iy+1))
-                val roadLeft=-roadWidth/2f; val roadRight=roadWidth/2f
-                val outerLeft=roadLeft-sidewalkWidth; val outerRight=roadRight+sidewalkWidth
-                triangle(outerLeft,z0,left0,roadLeft,z0,left0,roadLeft,z1,left1)
-                triangle(outerLeft,z0,left0,roadLeft,z1,left1,outerLeft,z1,left1)
-                triangle(roadRight,z0,right0,outerRight,z0,right0,outerRight,z1,right1)
-                triangle(roadRight,z0,right0,outerRight,z1,right1,roadRight,z1,right1)
-            }
+            drawTexturedQuad(-halfRoad-sidewalkWidth,0.04f,-halfRoad,z0,z1,heatTextureIds[0])
+            drawTexturedQuad(halfRoad,0.04f,halfRoad+sidewalkWidth,z0,z1,heatTextureIds[directionsCount-1])
         }
-        if(vertices.isNotEmpty()) drawColored(vertices.toFloatArray())
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,0)
+        GLES20.glUniform1f(texturedLocation,0f)
     }
 
-    /** Cada vértice contém posição XYZ e cor RGBA; a GPU interpola entre amostras. */
-    private fun drawColored(data:FloatArray) {
-        if(data.isEmpty()) return
+    /** Quad de pavimento com coordenadas UV; a textura é interpolada pela GPU. */
+    private fun drawTexturedQuad(x0:Float,y:Float,x1:Float,z0:Float,z1:Float,texture:Int) {
+        val data=floatArrayOf(
+            x0,y,z0, 0f,0f,  x1,y,z0, 1f,0f,  x1,y,z1, 1f,1f,
+            x0,y,z0, 0f,0f,  x1,y,z1, 1f,1f,  x0,y,z1, 0f,1f
+        )
         val buffer=ByteBuffer.allocateDirect(data.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         buffer.put(data).position(0)
-        val stride=7*4
+        val stride=5*4
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture)
+        GLES20.glUniform1i(textureLocation,0)
+        GLES20.glUniform1f(texturedLocation,1f)
+        GLES20.glUniform4f(colorLocation,1f,1f,1f,1f)
         GLES20.glEnableVertexAttribArray(position)
-        GLES20.glEnableVertexAttribArray(vertexColorLocation)
+        GLES20.glEnableVertexAttribArray(texCoordLocation)
         GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,stride,buffer)
         buffer.position(3)
-        GLES20.glVertexAttribPointer(vertexColorLocation,4,GLES20.GL_FLOAT,false,stride,buffer)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,data.size/7)
+        GLES20.glVertexAttribPointer(texCoordLocation,2,GLES20.GL_FLOAT,false,stride,buffer)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,6)
         GLES20.glDisableVertexAttribArray(position)
-        GLES20.glDisableVertexAttribArray(vertexColorLocation)
+        GLES20.glDisableVertexAttribArray(texCoordLocation)
     }
 
     /** Malha cilíndrica triangulada entre dois pontos, usada no fuste e no braço. */
@@ -371,8 +412,9 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val buffer:FloatBuffer=ByteBuffer.allocateDirect(vertices.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         buffer.put(vertices).position(0)
         GLES20.glEnableVertexAttribArray(position)
-        GLES20.glDisableVertexAttribArray(vertexColorLocation)
-        GLES20.glVertexAttrib4f(vertexColorLocation,r,g,b,1f)
+        GLES20.glDisableVertexAttribArray(texCoordLocation)
+        GLES20.glVertexAttrib2f(texCoordLocation,0f,0f)
+        GLES20.glUniform1f(texturedLocation,0f)
         GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,0,buffer)
         GLES20.glUniform4f(colorLocation,r,g,b,1f)
         GLES20.glLineWidth(2.2f)
