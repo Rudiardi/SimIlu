@@ -8,9 +8,11 @@ data class RoadConfig(
     val poleHeight: Double = 9.0, val armLength: Double = 1.5, val outreach: Double = 1.0,
     val armRise: Double = 0.4, val sidewalkWidth: Double = 1.5, val curbOffset: Double = 0.5,
     val medianWidth: Double = 0.0, val arrangement: Arrangement = Arrangement.UNILATERAL,
-    val trafficDirections: Int = 1
+    val trafficDirections: Int = 1, val lanesPerDirection: Int = 2,
+    val polePlacement: PolePlacement = PolePlacement.LATERAL
 )
 enum class Arrangement { UNILATERAL, ALTERNATING, OPPOSITE }
+enum class PolePlacement { LATERAL, CENTRAL, BOTH }
 
 /** Valores em ordem de linhas longitudinais; cada linha contém os pontos transversais. */
 data class Metrics(
@@ -43,7 +45,8 @@ object LightingEngine {
         val pointsPerDirection = if (refined) max(31, ceil(span / 1.0).toInt() + 1)
             else if (span <= 30.0) 10 else ceil(span / 3.0).toInt()
         val ny = pointsPerDirection * directions
-        val segmentWidth = width / directions
+        val median = if (directions == 2) cfg.medianWidth.coerceIn(0.0, width * 0.8) else 0.0
+        val segmentWidth = (width - median) / directions
         val xs = List(nx) { segmentWidth * (it + 0.5) / nx }
         val ysPerDirection = List(pointsPerDirection) { span * (it + 0.5) / pointsPerDirection }
         val ys = List(directions) { ysPerDirection }.flatten()
@@ -52,17 +55,26 @@ object LightingEngine {
         }.flatten()
         val values = ArrayList<Double>(nx * ny)
         val scale = mf.coerceIn(0.0, 1.5) * fluxScale.coerceAtLeast(0.0)
-        val left = -cfg.curbOffset + cfg.outreach
-        val right = width + cfg.curbOffset - cfg.outreach
-        val luminaires: List<Pair<Double, Double>> = when (cfg.arrangement) {
-            Arrangement.UNILATERAL -> listOf(left to 0.0, left to span)
-            Arrangement.OPPOSITE -> listOf(left to 0.0, right to 0.0, left to span, right to span)
-            Arrangement.ALTERNATING -> listOf(left to 0.0, right to span)
+        val luminaires = ArrayList<Pair<Double, Double>>()
+        for (direction in 0 until directions) {
+            val segmentStart = -width / 2.0 + direction * (segmentWidth + median)
+            val outer = segmentStart + if (direction == 0) 0.0 else segmentWidth
+            val inner = if (direction == 0) segmentStart + segmentWidth else segmentStart
+            val useOuter = cfg.polePlacement != PolePlacement.CENTRAL
+            val useInner = cfg.polePlacement != PolePlacement.LATERAL && median > 0.0
+            val left = if (useOuter) outer + if (direction == 0) cfg.curbOffset else -cfg.curbOffset else Double.NaN
+            val right = if (useInner) inner + if (direction == 0) -cfg.curbOffset else cfg.curbOffset else Double.NaN
+            val positions = listOfNotNull(left.takeIf { it.isFinite() }, right.takeIf { it.isFinite() })
+            when (cfg.arrangement) {
+                Arrangement.UNILATERAL -> positions.forEach { px -> luminaires.add(px to 0.0); luminaires.add(px to span) }
+                Arrangement.OPPOSITE -> positions.forEach { px -> luminaires.add(px to 0.0); luminaires.add(px to span) }
+                Arrangement.ALTERNATING -> if (positions.size >= 2) { luminaires.add(positions[0] to 0.0); luminaires.add(positions[1] to span) } else positions.firstOrNull()?.let { luminaires.add(it to 0.0); luminaires.add(it to span) }
+            }
         }
         // Cada bloco de 10 linhas representa um sentido. Em via de mão dupla,
         // a largura é dividida em duas pistas e cada bloco é calculado na sua metade.
         for (direction in 0 until directions) {
-            val xOffset = direction * segmentWidth
+            val xOffset = -width / 2.0 + direction * (segmentWidth + median)
             for (y in ysPerDirection) for (localX in xs) {
                 val x = xOffset + localX
                 var lux = 0.0
