@@ -24,6 +24,7 @@ import br.com.similu.gps.GpsDistanceTracker
 import br.com.similu.ies.IesParser
 import br.com.similu.ies.Photometry
 import br.com.similu.photometry.*
+import br.com.similu.photometry.Arrangement as LightingArrangement
 import br.com.similu.scene3d.RoadView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
         var height by remember { mutableFloatStateOf(9f) }; var pole by remember { mutableFloatStateOf(9f) }
         var arm by remember { mutableFloatStateOf(1.5f) }; var outreach by remember { mutableFloatStateOf(1f) }
         var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }
-        var median by remember { mutableFloatStateOf(0f) }; var arrangement by remember { mutableStateOf(Arrangement.UNILATERAL) }
+        var median by remember { mutableFloatStateOf(0f) }; var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }
         var top by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var panel by remember { mutableStateOf(true) }
         var metrics by remember { mutableStateOf<Metrics?>(null) }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }
@@ -136,7 +137,7 @@ class MainActivity : ComponentActivity() {
                     SliderRow("Canteiro central (m)",median,0f..10f){median=it}
                     Text("Disposição dos postes")
                     SingleChoiceSegmentedButtonRow {
-                        listOf(Arrangement.UNILATERAL,Arrangement.ALTERNATING,Arrangement.OPPOSITE).forEachIndexed { i,a ->
+                        listOf(Arrangement.UNILATERAL,LightingArrangement.ALTERNATING,LightingArrangement.OPPOSITE).forEachIndexed { i,a ->
                             SegmentedButton(selected=arrangement==a,onClick={arrangement=a},shape=SegmentedButtonDefaults.itemShape(i,3)) { Text(listOf("Unilateral","Alternado","Oposto")[i]) }
                         }
                     }
