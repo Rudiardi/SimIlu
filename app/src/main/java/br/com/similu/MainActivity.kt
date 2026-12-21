@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
         MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFF8C7CFF),secondary=Color(0xFF58D6C6),surface=Color(0xFF171A25),background=Color(0xFF0C0F17))) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text("SimIlu 0.0.1",style=MaterialTheme.typography.titleLarge)
+                    Text("SimIlu 0.1.3",style=MaterialTheme.typography.titleLarge)
                     TextButton(onClick={panel=!panel}) { Text(if(panel) "Ocultar ajustes" else "Ajustes") }
                 }
                 AndroidView(factory={RoadView(it)},modifier=Modifier.fillMaxWidth().weight(if(panel) 0.38f else 1f),update={it.setMetrics(metrics)})
