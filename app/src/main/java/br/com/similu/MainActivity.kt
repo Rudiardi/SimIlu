@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                         Text(road.toUi() + " m pista • " + spacing.toUi() + " m vão • " + height.toUi() + " m altura", Modifier.padding(9.dp), color = AQUA, fontSize = 10.sp)
                     }
                     if (heat && metrics != null) {
-                        Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), color = Color(0xE60A1020), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
+                        Surface(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp), color = Color(0xE60A1020), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
                             Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("ILUMINÂNCIA • lx", color = TXT, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
