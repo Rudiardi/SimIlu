@@ -17,6 +17,34 @@ data class Photometry(
         val t = if(i==j) 0.0 else ((h-horizontalAngles[i])/(horizontalAngles[j]-horizontalAngles[i])).coerceIn(0.0,1.0)
         return (a+(b-a)*t)*candelaMultiplier
     }
+    /** Integra a distribuição de candelas sobre o ângulo sólido para estimar lúmens. */
+    fun integratedFluxLumens(): Double {
+        if (verticalAngles.size < 2 || horizontalAngles.isEmpty()) return 0.0
+        val vr = verticalAngles.map { Math.toRadians(it) }
+        val hr = horizontalAngles.map { Math.toRadians(it) }
+        val plane = candela.map { row ->
+            var total = 0.0
+            for (i in 0 until verticalAngles.lastIndex) {
+                val a = row[i] * sin(vr[i])
+                val b = row[i + 1] * sin(vr[i + 1])
+                total += (a + b) * 0.5 * (vr[i + 1] - vr[i])
+            }
+            total
+        }
+        val integral = if (plane.size == 1) plane[0] * 2.0 * Math.PI else {
+            var total = 0.0
+            for (i in 0 until plane.lastIndex) total += (plane[i] + plane[i + 1]) * 0.5 * (hr[i + 1] - hr[i])
+            when {
+                horizontalAngles.first() == 0.0 && horizontalAngles.last() == 90.0 -> total * 4.0
+                horizontalAngles.first() == 0.0 && horizontalAngles.last() == 180.0 -> total * 2.0
+                horizontalAngles.first() == 90.0 && horizontalAngles.last() == 270.0 -> total * 2.0
+                else -> total
+            }
+        }
+        return (integral * candelaMultiplier).coerceAtLeast(0.0)
+    }
+    fun effectiveFluxLumens(): Double = if (lumensPerLamp >= 0.0) lumensPerLamp else integratedFluxLumens()
+
     fun mapHorizontal(angle: Double): Double {
         if(horizontalAngles.size==1) return horizontalAngles[0]
         val first=horizontalAngles.first(); val last=horizontalAngles.last()
