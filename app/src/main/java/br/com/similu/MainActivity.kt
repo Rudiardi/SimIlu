@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         val config = RoadConfig(road.toDouble(), spacing.toDouble(), height.toDouble(), pole.toDouble(), arm.toDouble(), outreach.toDouble(), 0.4, sidewalk.toDouble(), offset.toDouble(), median.toDouble(), arrangement)
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
             if (showMatrix && metrics != null) {
-                MatrixDetailScreen(metrics!!, refinedGrid, { refinedGrid = it; metrics = null }, { showMatrix = false })
+                MatrixDetailScreen(metrics!!, refinedGrid, { refinedGrid = it; metrics = null; showMatrix = false }, { showMatrix = false })
             } else {
             Column(Modifier.fillMaxSize().background(BG)) {
                 Row(Modifier.fillMaxWidth().background(CARD).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
