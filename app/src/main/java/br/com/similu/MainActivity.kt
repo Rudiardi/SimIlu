@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }; var median by remember { mutableFloatStateOf(0f) }
         var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }
         var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }
-        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }
+        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
         val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
         val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsError = "Permita o acesso à localização." }
@@ -98,9 +98,9 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxWidth().weight(0.48f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = TXT, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("Configure a via e execute a análise", color = MUTED, fontSize = 12.sp) }
-                        Button(onClick = { val f = ies; if (f == null) errorMessage = "Importe uma curva IES antes de simular." else { busy = true; lifecycleScope.launch { try { metrics = withContext(Dispatchers.Default) { LightingEngine.calculate(f, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble()) } } catch (e: Exception) { errorMessage = e.message ?: "Falha no cálculo." } finally { busy = false } } } }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = PURPLE), shape = RoundedCornerShape(11.dp)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(if (busy) "Calculando" else "Simular") }
+                        Button(onClick = { val f = ies; if (f == null) errorMessage = "Importe uma curva IES antes de simular." else { busy = true; lifecycleScope.launch { try { metrics = withContext(Dispatchers.Default) { LightingEngine.calculate(f, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), refinedGrid) } } catch (e: Exception) { errorMessage = e.message ?: "Falha no cálculo." } finally { busy = false } } } }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = PURPLE), shape = RoundedCornerShape(11.dp)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(if (busy) "Calculando" else "Simular") }
                     }
-                    metrics?.let { MetricPanel(it) }
+                    metrics?.let { m -> MetricPanel(m); Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("MALHA DE CÁLCULO • ABNT NBR 5101:2024", color = AQUA, fontWeight = FontWeight.Bold, fontSize = 11.sp); Text(if (refinedGrid) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else "Pista: 3 pontos transversais × " + m.ny + " pontos longitudinais.", color = MUTED, fontSize = 10.sp); Row(verticalAlignment = Alignment.CenterVertically) { Text("Malha refinada", Modifier.weight(1f), color = TXT, fontSize = 12.sp); Switch(checked = refinedGrid, onCheckedChange = { refinedGrid = it; metrics = null }) }; Text("Matriz de iluminância (lux)", color = TXT, fontWeight = FontWeight.SemiBold, fontSize = 12.sp); MatrixTable(m) } } }
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CloudUpload, null, tint = AQUA); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = TXT, fontWeight = FontWeight.Bold) }
@@ -153,6 +153,26 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun NumericField(label: String, value: Float, modifier: Modifier, range: ClosedFloatingPointRange<Float>, change: (Float) -> Unit) {
         OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = 10.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = MaterialTheme.typography.bodyMedium.copy(color = AQUA), shape = RoundedCornerShape(9.dp))
+    }
+
+    @Composable private fun MatrixTable(m: Metrics) {
+        Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            for (iy in 0 until m.ny) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (ix in 0 until m.nx) {
+                        val v = m.valueAt(ix, iy)
+                        val lo = m.minimum.coerceAtLeast(0.0)
+                        val hi = m.maximum.coerceAtLeast(lo + 0.001)
+                        val t = ((v - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f)
+                        val cell = androidx.compose.ui.graphics.lerp(Color(0xFF253B8F), Color(0xFFFFC247), t)
+                        Surface(Modifier.width(if (m.nx > 10) 31.dp else 54.dp).height(31.dp), color = cell, shape = RoundedCornerShape(4.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Text(String.format(java.util.Locale.US, "%.1f", v), color = Color.White, fontSize = if (m.nx > 10) 8.sp else 10.sp, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Linhas: posições longitudinais • Colunas: posições transversais • cores relativas ao mínimo/máximo.", color = MUTED, fontSize = 9.sp)
     }
 
     @Composable private fun MetricPanel(m: Metrics) {
