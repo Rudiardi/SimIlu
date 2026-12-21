@@ -38,17 +38,18 @@ object LightingEngine {
         val ys = if (refined) List(ny) { span * (it + 0.5) / ny } else List(ny) { span * (it + 0.5) / ny }
         val values = ArrayList<Double>(nx * ny)
         val scale = mf.coerceIn(0.0, 1.5) * fluxScale.coerceAtLeast(0.0)
-        val luminaireXs = when (cfg.arrangement) {
-            Arrangement.UNILATERAL -> listOf(-cfg.curbOffset + cfg.outreach)
-            Arrangement.OPPOSITE -> listOf(-cfg.curbOffset + cfg.outreach, width + cfg.curbOffset - cfg.outreach)
-            Arrangement.ALTERNATING -> listOf(-cfg.curbOffset + cfg.outreach, width + cfg.curbOffset - cfg.outreach)
+        val left = -cfg.curbOffset + cfg.outreach
+        val right = width + cfg.curbOffset - cfg.outreach
+        val luminaires: List<Pair<Double, Double>> = when (cfg.arrangement) {
+            Arrangement.UNILATERAL -> listOf(left to 0.0, left to span)
+            Arrangement.OPPOSITE -> listOf(left to 0.0, right to 0.0, left to span, right to span)
+            Arrangement.ALTERNATING -> listOf(left to 0.0, right to span)
         }
-        // Duas posições de luminárias delimitam o vão avaliado. Em arranjo alternado,
-        // cada lado contribui em uma extremidade, sem duplicar luminárias no mesmo ponto.
+        // Um vão de cálculo delimitado pelas luminárias de extremidade; a disposição
+        // alternada coloca luminárias em lados opostos nas duas extremidades.
         for (y in ys) for (x in xs) {
             var lux = 0.0
-            for ((index, poleX) in luminaireXs.withIndex()) {
-                val poleY = if (cfg.arrangement == Arrangement.ALTERNATING && index == 1) span else if (index == 0) 0.0 else span
+            for ((poleX, poleY) in luminaires) {
                 val dx = x - poleX
                 val dy = y - poleY
                 val dz = -cfg.mountingHeight.coerceAtLeast(0.1)
