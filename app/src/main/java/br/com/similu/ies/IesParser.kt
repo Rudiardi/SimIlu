@@ -25,9 +25,17 @@ data class Photometry(
         val plane = candela.map { row ->
             var total = 0.0
             for (i in 0 until verticalAngles.lastIndex) {
-                val a = row[i] * sin(vr[i])
-                val b = row[i + 1] * sin(vr[i + 1])
-                total += (a + b) * 0.5 * (vr[i + 1] - vr[i])
+                // Candela é interpolada linearmente entre os ângulos do IES.
+                // Integração analítica de I(gamma) * sen(gamma), evitando
+                // erro grande quando o arquivo contém poucos ângulos verticais.
+                val a = vr[i]
+                val b = vr[i + 1]
+                val delta = b - a
+                val c0 = row[i]
+                val slope = (row[i + 1] - c0) / delta
+                val weighted = c0 * (cos(a) - cos(b)) +
+                    slope * (sin(b) - delta * cos(b) - sin(a))
+                total += weighted
             }
             total
         }
