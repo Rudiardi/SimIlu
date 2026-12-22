@@ -111,7 +111,7 @@ private fun NumberSetting(label: String, value: String, modifier: Modifier, chan
 
 @Composable
 private fun MeasurementHeatmap(values: List<Double?>, rows: Int, columns: Int) {
-    val maxValue = values.filterNotNull().maxOrNull()?.coerceAtLeast(10.0) ?: 10.0
+    val maxValue = 10.0
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
         val cw = size.width / columns
         val ch = size.height / rows
