@@ -73,11 +73,6 @@ class MainActivity : ComponentActivity() {
         val systemDark = isSystemInDarkTheme()
         val darkTheme = when (persistedSettings.themeMode) { "Claro" -> false; "Escuro" -> true; else -> systemDark }
         val appColors = if (darkTheme) darkColorScheme(primary = PURPLE, secondary = AQUA, background = Color(0xFF0A1020), surface = Color(0xFF121D31), onBackground = Color(0xFFF3F6FF), onSurface = Color(0xFFF3F6FF), surfaceVariant = Color(0xFF1C2B45), onSurfaceVariant = Color(0xFF9AA9C2)) else lightColorScheme(primary = Color(0xFF5145B8), secondary = Color(0xFF087F79), background = Color(0xFFF5F7FB), surface = Color.White, onBackground = Color(0xFF18212F), onSurface = Color(0xFF18212F), surfaceVariant = Color(0xFFE9EDF4), onSurfaceVariant = Color(0xFF536174))
-        val BG = appColors.background
-        val CARD = appColors.surface
-        val CARD2 = appColors.surfaceVariant
-        val MUTED = appColors.onSurfaceVariant
-        val TXT = appColors.onSurface
         var ies by remember { mutableStateOf<Photometry?>(null) }
         var fileName by remember { mutableStateOf("Nenhuma curva IES selecionada") }
         var errorMessage by remember { mutableStateOf<String?>(null) }
