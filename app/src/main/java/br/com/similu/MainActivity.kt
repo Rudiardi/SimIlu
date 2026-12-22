@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -326,7 +327,7 @@ class MainActivity : ComponentActivity() {
                     plot(2, false, Color(0xFF1565C0))
                     plot(3, true, Color(0xFF1565C0))
                     val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = if (darkThemeForChart()) android.graphics.Color.rgb(225, 231, 240) else android.graphics.Color.rgb(48, 57, 66)
+                        color = chartText.toArgb()
                         textSize = 9.dp.toPx()
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
