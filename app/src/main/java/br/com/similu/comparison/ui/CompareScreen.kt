@@ -5,7 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,18 +16,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.similu.ies.IesParser
+import br.com.similu.navigation.CompareSection
 import br.com.similu.navigation.CompareViewModel
+import br.com.similu.navigation.CompareTabState
+import br.com.similu.photometry.Arrangement
 import br.com.similu.photometry.LuminaireComparisonEngine
+import br.com.similu.photometry.PolePlacement
 import br.com.similu.photometry.RoadConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 private val Bg = Color(0xFF0A1020)
 private val CardBg = Color(0xFF121D31)
@@ -34,130 +43,442 @@ private val Muted = Color(0xFF9AA9C2)
 private val Txt = Color(0xFFF3F6FF)
 
 @Composable
-fun CompareScreen(config: RoadConfig, tilt: Double, refined: Boolean, onEditSimulation: () -> Unit, vm: CompareViewModel = viewModel()) {
+fun CompareScreen(
+    config: RoadConfig,
+    tilt: Double,
+    refined: Boolean,
+    onEditSimulation: () -> Unit,
+    vm: CompareViewModel = viewModel()
+) {
     val state by vm.state.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let { loadIes(it, context.contentResolver, scope, { p, n -> vm.update { it.copy(iesA=p,nameA=n,stale=true) } }, { error=it }) } }
-    val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let { loadIes(it, context.contentResolver, scope, { p, n -> vm.update { it.copy(iesB=p,nameB=n,stale=true) } }, { error=it }) } }
-    fun calculate() {
-        val a=state.iesA; val b=state.iesB
-        if (a == null || b == null) { error="Selecione os arquivos IES de A e B."; return }
-        scope.launch {
-            loading=true; error=null
+    var calculationJob by remember { mutableStateOf<Job?>(null) }
+    var lastRotation by remember { mutableStateOf(state.rotationA to state.rotationB) }
+
+    LaunchedEffect(config) { vm.initializeGeometry(config) }
+
+    fun calculate(snapshot: CompareTabState = state) {
+        val a = snapshot.iesA
+        val b = snapshot.iesB
+        if (a == null || b == null) {
+            vm.update { it.copy(calculationError = "Selecione os arquivos IES de A e B.") }
+            return
+        }
+        val mfA = snapshot.mfA.toDecimalOrNull()
+        val mfB = snapshot.mfB.toDecimalOrNull()
+        val fluxA = snapshot.fluxA.toDecimalOrNull()
+        val fluxB = snapshot.fluxB.toDecimalOrNull()
+        val rotationA = snapshot.rotationA.toDecimalOrNull()
+        val rotationB = snapshot.rotationB.toDecimalOrNull()
+        if (listOf(mfA, mfB, fluxA, fluxB, rotationA, rotationB).any { it == null }) {
+            vm.update { it.copy(calculationError = "Confira MF, fator de fluxo e rotação de A e B.") }
+            return
+        }
+        calculationJob?.cancel()
+        val token = vm.beginCalculation()
+        calculationJob = scope.launch {
             try {
-                val result=withContext(Dispatchers.Default) {
+                val result = withContext(Dispatchers.Default) {
                     LuminaireComparisonEngine.calculate(
-                        a,b,config,
-                        state.mfA.replace(",",".").toDouble(),state.fluxA.replace(",",".").toDouble(),state.rotationA.toDouble(),
-                        state.mfB.replace(",",".").toDouble(),state.fluxB.replace(",",".").toDouble(),state.rotationB.toDouble(),
-                        tilt,refined
+                        a, b, snapshot.roadConfig,
+                        mfA!!, fluxA!!, rotationA!!,
+                        mfB!!, fluxB!!, rotationB!!,
+                        tilt, refined
                     )
                 }
-                vm.update { it.copy(result=result,stale=false) }
-            } catch(e:Exception) { error=e.message ?: "Falha na comparação." }
-            finally { loading=false }
-        }
-    }
-    LaunchedEffect(state.iesA,state.iesB) {
-        if (state.iesA != null && state.iesB != null) { delay(2000); calculate() }
-    }
-    LaunchedEffect(state.rotationA,state.rotationB) {
-        if (state.iesA != null && state.iesB != null) { delay(300); calculate() }
-    }
-    Column(Modifier.fillMaxSize().background(Bg).padding(12.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text("Comparar luminárias",color=Txt,style=MaterialTheme.typography.headlineSmall); Text("Mesma geometria e escala fotométrica",color=Muted,fontSize=11.sp) }
-            TextButton(onClick=onEditSimulation) { Text("Editar na Simulação",color=Aqua) }
-        }
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            CompareSide("A",state.nameA,state.mfA,state.fluxA,state.rotationA,Modifier.weight(1f),
-                { pickerA.launch(arrayOf("*/*")) },
-                { v -> vm.update { it.copy(mfA=v,stale=true) } },
-                { v -> vm.update { it.copy(fluxA=v,stale=true) } },
-                { vm.update { it.copy(rotationA=((it.rotationA.toDoubleOrNull() ?: 0.0)+90.0).rem(360.0).toInt().toString()) } })
-            CompareSide("B",state.nameB,state.mfB,state.fluxB,state.rotationB,Modifier.weight(1f),
-                { pickerB.launch(arrayOf("*/*")) },
-                { v -> vm.update { it.copy(mfB=v,stale=true) } },
-                { v -> vm.update { it.copy(fluxB=v,stale=true) } },
-                { vm.update { it.copy(rotationB=((it.rotationB.toDoubleOrNull() ?: 0.0)+90.0).rem(360.0).toInt().toString()) } })
-        }
-        Button(onClick={calculate()},enabled=!loading,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Aqua,contentColor=Bg)) {
-            Text(if(loading) "Comparando…" else "Comparar")
-        }
-        error?.let { Text(it,color=Color(0xFFFF8A8A),fontSize=11.sp) }
-        state.result?.let { result ->
-            if(state.stale) Text("Parâmetros alterados — toque em Comparar.",color=Color(0xFFFFC66D),fontSize=11.sp)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                HeatmapPanel("A",result.a.visualGrid,result.a.visualNx,result.a.visualNy,Modifier.weight(1f))
-                HeatmapPanel("B",result.b.visualGrid,result.b.visualNx,result.b.visualNy,Modifier.weight(1f))
+                vm.finishCalculation(token, result)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                vm.failCalculation(token, error.message ?: "Falha na comparação.")
             }
-            Text("Escala fixa: 0–10 lx • mesma paleta DIALux para A e B.",color=Muted,fontSize=10.sp)
-            Card(colors=CardDefaults.cardColors(containerColor=CardBg)) {
-                Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Text("MÉTRICAS • A × B",color=Aqua,fontSize=11.sp)
-                    CompareRow("Em",result.a.average,result.b.average,result.averageDifference)
-                    CompareRow("Emin",result.a.minimum,result.b.minimum,result.minimumDifference)
-                    CompareRow("Emax",result.a.maximum,result.b.maximum,result.maximumDifference)
-                    CompareRow("U₀",result.a.uniformity,result.b.uniformity,result.uniformityDifference)
+        }
+    }
+
+    LaunchedEffect(state.roadConfig, state.iesA, state.iesB) {
+        if (state.iesA != null && state.iesB != null) {
+            delay(2000)
+            calculate(state)
+        }
+    }
+    LaunchedEffect(state.rotationA, state.rotationB) {
+        val changed = lastRotation != (state.rotationA to state.rotationB)
+        lastRotation = state.rotationA to state.rotationB
+        if (changed && state.iesA != null && state.iesB != null) {
+            delay(300)
+            calculate(state)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { calculationJob?.cancel(); vm.cancelCalculation() }
+    }
+
+    val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { loadIes(it, context.contentResolver, scope, { p, n ->
+            vm.update { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), stale = true) }
+        }, { message -> vm.update { it.copy(calculationError = message) } }) }
+    }
+    val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { loadIes(it, context.contentResolver, scope, { p, n ->
+            vm.update { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), stale = true) }
+        }, { message -> vm.update { it.copy(calculationError = message) } }) }
+    }
+
+    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        // Cabeçalho fixo: não participa da rolagem das seções.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("COMPARAR", color = Txt, style = MaterialTheme.typography.titleLarge)
+                Text("${state.nameA}  ×  ${state.nameB}", color = Muted, fontSize = 10.sp, maxLines = 1)
+                Text(state.roadConfig.summary(), color = Aqua, fontSize = 10.sp)
+            }
+            TextButton(onClick = onEditSimulation) { Text("Simulação", color = Aqua) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            LuminairePickerCard("A", state.nameA, state.powerA, state.mfA, state.fluxA, state.rotationA,
+                Modifier.weight(1f), { pickerA.launch(arrayOf("*/*")) },
+                { v -> vm.update { it.copy(powerA = v, stale = true) } },
+                { v -> vm.update { it.copy(mfA = v, stale = true) } },
+                { v -> vm.update { it.copy(fluxA = v, stale = true) } },
+                { vm.update { it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString(), stale = true) } })
+            LuminairePickerCard("B", state.nameB, state.powerB, state.mfB, state.fluxB, state.rotationB,
+                Modifier.weight(1f), { pickerB.launch(arrayOf("*/*")) },
+                { v -> vm.update { it.copy(powerB = v, stale = true) } },
+                { v -> vm.update { it.copy(mfB = v, stale = true) } },
+                { v -> vm.update { it.copy(fluxB = v, stale = true) } },
+                { vm.update { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString(), stale = true) } })
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = { calculate(state) }, enabled = !state.calculationRunning,
+                modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Bg)) {
+                Text(if (state.calculationRunning) "Comparando…" else "Comparar")
+            }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = { vm.update { it.copy(geometryExpanded = !it.geometryExpanded) } }) {
+                Text(if (state.geometryExpanded) "Geometria ▲" else "Geometria ▼")
+            }
+        }
+        if (state.geometryExpanded) {
+            GeometryPanel(state.roadConfig, onChange = { next -> vm.update { it.copy(roadConfig = next, stale = true) } },
+                onUseSimulation = { vm.update { it.copy(roadConfig = config, stale = true) } })
+        }
+        state.calculationError?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
+        if (state.stale && state.result != null) Text("Parâmetros alterados — resultado anterior preservado. Compare para atualizar.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+        Spacer(Modifier.height(6.dp))
+        val sections = CompareSection.values().toList()
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            sections.forEachIndexed { index, section ->
+                SegmentedButton(
+                    selected = state.section == section,
+                    onClick = { vm.update { it.copy(section = section) } },
+                    shape = SegmentedButtonDefaults.itemShape(index, sections.size),
+                    label = { Text(section.label(), fontSize = 9.sp, maxLines = 1) }
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        // O conteúdo da seção é o único elemento rolável; o cabeçalho permanece fixo.
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item(key = "section-content") {
+                when (state.section) {
+                    CompareSection.RESUMO -> SummarySection(state)
+                    CompareSection.MAPAS -> MapsSection(state)
+                    CompareSection.CURVAS -> CurvesSection(state)
+                    CompareSection.PERFIS -> ProfilesSection(state)
+                    CompareSection.VAO_MAXIMO -> MaxSpanSection(state)
+                    CompareSection.METAS -> TargetsSection(state, vm)
                 }
             }
-            Text("Diferença absoluta entre os resultados de A e B. A escala do mapa permanece fixa.",color=Muted,fontSize=10.sp)
         }
     }
 }
 
-private fun loadIes(uri: Uri, resolver: android.content.ContentResolver, scope: kotlinx.coroutines.CoroutineScope, onLoaded:(br.com.similu.ies.Photometry,String)->Unit, onError:(String)->Unit) {
+@Composable
+private fun LuminairePickerCard(
+    title: String, name: String, power: String, mf: String, flux: String, rotation: String,
+    modifier: Modifier, onPick: () -> Unit, onPower: (String) -> Unit, onMf: (String) -> Unit,
+    onFlux: (String) -> Unit, onRotate: () -> Unit
+) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("LUMINÁRIA $title", color = Aqua, fontSize = 10.sp)
+            Text(name, color = Muted, fontSize = 9.sp, maxLines = 2, minLines = 2)
+            OutlinedButton(onClick = onPick, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(2.dp)) { Text("Selecionar IES", fontSize = 9.sp) }
+            CompactField("Potência (W)", power, onPower)
+            CompactField("Fator de fluxo", flux, onFlux)
+            CompactField("MF", mf, onMf)
+            if (power.toDecimalOrNull() == null || power.toDecimalOrNull() == 0.0) {
+                Text("Informe a potência para calcular lm/W.", color = Color(0xFFFFC66D), fontSize = 8.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Rotação $rotation°", color = Txt, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = onRotate, contentPadding = PaddingValues(0.dp)) { Text("+90°", color = Aqua, fontSize = 9.sp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactField(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(value, onChange, modifier = Modifier.fillMaxWidth(), label = { Text(label, fontSize = 9.sp) },
+        singleLine = true, textStyle = MaterialTheme.typography.bodySmall, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+}
+
+@Composable
+private fun GeometryPanel(config: RoadConfig, onChange: (RoadConfig) -> Unit, onUseSimulation: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+        Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("CONDIÇÕES COMUNS A A E B", color = Aqua, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = onUseSimulation) { Text("Usar dados da Simulação", fontSize = 9.sp) }
+            }
+            GeometrySlider("Largura da pista", config.roadWidth, 3f..30f, "m") { onChange(config.copy(roadWidth = it.toDouble())) }
+            GeometrySlider("Vão entre postes", config.spacing, 5f..80f, "m") { onChange(config.copy(spacing = it.toDouble())) }
+            GeometrySlider("Altura de montagem", config.mountingHeight, 3f..25f, "m") { onChange(config.copy(mountingHeight = it.toDouble())) }
+            GeometrySlider("Braço", config.armLength, 0f..5f, "m") { onChange(config.copy(armLength = it.toDouble())) }
+            GeometrySlider("Avanço", config.outreach, 0f..4f, "m") { onChange(config.copy(outreach = it.toDouble())) }
+            GeometrySlider("Recuo", config.curbOffset, 0f..3f, "m") { onChange(config.copy(curbOffset = it.toDouble())) }
+            GeometrySlider("Calçada", config.sidewalkWidth, 0f..8f, "m") { onChange(config.copy(sidewalkWidth = it.toDouble())) }
+            GeometrySlider("Faixas por sentido", config.lanesPerDirection.toDouble(), 1f..6f, "") { onChange(config.copy(lanesPerDirection = it.toInt().coerceAtLeast(1))) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Disposição", color = Txt, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                Arrangement.values().forEach { item ->
+                    FilterChip(selected = config.arrangement == item, onClick = { onChange(config.copy(arrangement = item)) },
+                        label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 8.sp) })
+                }
+            }
+            Text(config.summary(), color = Aqua, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun GeometrySlider(label: String, value: Double, range: ClosedFloatingPointRange<Float>, unit: String, change: (Float) -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Txt, fontSize = 9.sp, modifier = Modifier.weight(1f))
+            Text(String.format(Locale("pt", "BR"), "%.1f %s", value, unit), color = Aqua, fontSize = 9.sp)
+        }
+        Slider(value.toFloat().coerceIn(range.start, range.endInclusive), onValueChange = change, valueRange = range)
+    }
+}
+
+@Composable
+private fun SummarySection(state: CompareTabState) {
+    val result = state.result
+    if (result == null) {
+        EmptySection("Resumo", "Importe dois arquivos IES e toque em Comparar para gerar os resultados.")
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MetricTable(result)
+        val a = result.a.average
+        val b = result.b.average
+        val powerA = state.powerA.toDecimalOrNull()
+        val powerB = state.powerB.toDecimalOrNull()
+        val sentences = buildList {
+            if (a > 0.0 && b > 0.0) add("A entrega ${percent(b, a)} de Em em relação a B.")
+            if (powerA != null && powerB != null && powerA > 0.0 && powerB > 0.0) {
+                val lower = minOf(powerA, powerB); val higher = maxOf(powerA, powerB)
+                add("${if (powerA < powerB) "A" else "B"} consome ${percent(higher - lower, higher)} menos potência.")
+                val efficacyA = result.a.average / powerA
+                val efficacyB = result.b.average / powerB
+                add("Eficácia média instalada: A ${efficacyA.toUi()} e B ${efficacyB.toUi()} lx/W.")
+            } else add("Eficácia lm/W indisponível: informe a potência de entrada de A e B.")
+            add("U₀: A ${result.a.uniformity.toUi()}; B ${result.b.uniformity.toUi()}.")
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("LEITURA AUTOMÁTICA", color = Aqua, fontSize = 10.sp)
+                sentences.take(5).forEach { Text("• $it", color = Txt, fontSize = 11.sp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricTable(result: br.com.similu.photometry.LuminaireComparison) {
+    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row { listOf("Métrica", "A", "B", "Δ abs", "Δ %").forEachIndexed { i, s -> Text(s, color = Aqua, fontSize = 9.sp, modifier = Modifier.weight(if (i == 0) 1.3f else 1f)) } }
+            MetricLine("Em (lx)", result.a.average, result.b.average, true)
+            MetricLine("Emin (lx)", result.a.minimum, result.b.minimum, true)
+            MetricLine("Emax (lx)", result.a.maximum, result.b.maximum, null)
+            MetricLine("U₀", result.a.uniformity, result.b.uniformity, true)
+        }
+    }
+}
+
+@Composable
+private fun MetricLine(label: String, a: Double, b: Double, higherBetter: Boolean?) {
+    val winner = if (higherBetter == null || a == b) null else if ((a > b) == higherBetter) "A" else "B"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Txt, fontSize = 9.sp, modifier = Modifier.weight(1.3f))
+        Text(a.toUi(), color = if (winner == "A") Aqua else Txt, fontSize = 9.sp, modifier = Modifier.weight(1f))
+        Text(b.toUi(), color = if (winner == "B") Aqua else Txt, fontSize = 9.sp, modifier = Modifier.weight(1f))
+        Text((a - b).toUi(), color = Txt, fontSize = 9.sp, modifier = Modifier.weight(1f))
+        Text(if (b != 0.0) String.format(Locale.US, "%.1f%%", (a - b) / kotlin.math.abs(b) * 100.0) else "—", color = Muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MapsSection(state: CompareTabState) {
+    val result = state.result
+    if (result == null) { EmptySection("Mapas", "Os mapas serão exibidos após a comparação."); return }
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeatmapPanel("A • ${state.nameA}", result.a.visualGrid, result.a.visualNx, result.a.visualNy, Modifier.weight(1f))
+            HeatmapPanel("B • ${state.nameB}", result.b.visualGrid, result.b.visualNx, result.b.visualNy, Modifier.weight(1f))
+        }
+        Text("Escala fixa 0–10 lx • paleta original do SimIlu/DIALux preservada.", color = Muted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun CurvesSection(state: CompareTabState) {
+    val a = state.iesA
+    val b = state.iesB
+    if (a == null || b == null) { EmptySection("Curvas", "Importe as duas curvas IES."); return }
+    val samples = remember(a, b) {
+        (0..180).map { gamma ->
+            listOf(a.intensity(0.0, gamma.toDouble()), a.intensity(90.0, gamma.toDouble()),
+                b.intensity(0.0, gamma.toDouble()), b.intensity(90.0, gamma.toDouble()))
+        }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("INTENSIDADE × ÂNGULO γ", color = Aqua, fontSize = 10.sp)
+            Canvas(Modifier.fillMaxWidth().height(220.dp)) {
+                val peak = samples.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                val colors = listOf(Color(0xFFFF3B30), Color(0xFFFFD60A), Color(0xFF0A84FF), Color(0xFF30D158))
+                samples.first().indices.forEach { curve ->
+                    val path = Path()
+                    samples.forEachIndexed { index, values ->
+                        val x = size.width * index / 180f
+                        val y = size.height - (values[curve] / peak).toFloat() * size.height
+                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    drawPath(path, colors[curve], style = Stroke(2.dp.toPx()))
+                }
+            }
+            Text("A C0–C180 • A C90–C270 • B C0–C180 • B C90–C270", color = Muted, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun ProfilesSection(state: CompareTabState) {
+    val r = state.result
+    if (r == null) { EmptySection("Perfis", "Calcule A e B para gerar os perfis."); return }
+    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+        Column(Modifier.padding(10.dp)) {
+            Text("PERFIL LONGITUDINAL • EIXO DA PISTA", color = Aqua, fontSize = 10.sp)
+            ProfileChart(r.a.grid.take(r.a.ny).ifEmpty { listOf(0.0) }, r.b.grid.take(r.b.ny).ifEmpty { listOf(0.0) })
+        }
+    }
+}
+
+@Composable
+private fun ProfileChart(a: List<Double>, b: List<Double>) {
+    Canvas(Modifier.fillMaxWidth().height(170.dp)) {
+        val max = (a + b).maxOrNull()?.coerceAtLeast(0.001) ?: 1.0
+        listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
+            val path = Path()
+            values.forEachIndexed { i, value ->
+                val x = if (values.size <= 1) 0f else size.width * i / (values.size - 1)
+                val y = size.height - (value / max).toFloat() * size.height
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, color, style = Stroke(2.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun MaxSpanSection(state: CompareTabState) {
+    EmptySection("Vão máximo", "A varredura paramétrica de vão ainda não está conectada. Os resultados atuais usam o vão ${state.roadConfig.spacing.toUi()} m.")
+}
+
+@Composable
+private fun TargetsSection(state: CompareTabState, vm: CompareViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Preencha as metas do projeto; não há valores normativos pré-configurados.", color = Muted, fontSize = 10.sp)
+        TargetField("Em mínimo (lx)", state.targetEm) { vm.update { s -> s.copy(targetEm = it) } }
+        TargetField("Emin mínimo (lx)", state.targetEmin) { vm.update { s -> s.copy(targetEmin = it) } }
+        TargetField("U₀ mínimo", state.targetU0) { vm.update { s -> s.copy(targetU0 = it) } }
+        TargetField("Ud mínimo", state.targetUd) { vm.update { s -> s.copy(targetUd = it) } }
+        val r = state.result
+        if (r != null) {
+            listOf("Em" to (state.targetEm to (r.a.average to r.b.average)),
+                "Emin" to (state.targetEmin to (r.a.minimum to r.b.minimum)),
+                "U₀" to (state.targetU0 to (r.a.uniformity to r.b.uniformity))).forEach { (label, data) ->
+                val target = data.first.toDecimalOrNull()
+                if (target != null) Text("$label: A ${if (data.second.first >= target) "✓" else "✗"}   B ${if (data.second.second >= target) "✓" else "✗"}", color = Txt, fontSize = 11.sp)
+            }
+        }
+        Text("Ud e os perfis de calçada serão avaliados quando a grade de análise for estendida para separar essas regiões.", color = Muted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun TargetField(label: String, value: String, change: (String) -> Unit) {
+    OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+}
+
+@Composable
+private fun EmptySection(title: String, message: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) { Text(title, color = Aqua, fontSize = 12.sp); Text(message, color = Muted, fontSize = 11.sp) }
+    }
+}
+
+@Composable
+private fun HeatmapPanel(label: String, values: List<Double>, nx: Int, ny: Int, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Txt, fontSize = 9.sp, maxLines = 1)
+        Canvas(Modifier.fillMaxWidth().height(175.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))) {
+            if (nx > 1 && ny > 1 && values.size >= nx * ny) {
+                val cw = size.width / nx
+                val ch = size.height / ny
+                val stops = listOf(Color.Black, Color(0xFF7A00B8), Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color(0xFFFF6B00), Color.Red, Color.White)
+                for (y in 0 until ny) for (x in 0 until nx) {
+                    val v = values[y * nx + x].coerceIn(0.0, 10.0)
+                    val t = (v / 10.0 * (stops.size - 1)).toFloat()
+                    val i = t.toInt().coerceIn(0, stops.lastIndex - 1)
+                    drawRect(androidx.compose.ui.graphics.lerp(stops[i], stops[i + 1], t - i),
+                        androidx.compose.ui.geometry.Offset(x * cw, y * ch), androidx.compose.ui.geometry.Size(cw + 0.5f, ch + 0.5f))
+                }
+            }
+        }
+    }
+}
+
+private fun loadIes(uri: Uri, resolver: android.content.ContentResolver, scope: kotlinx.coroutines.CoroutineScope,
+    onLoaded: (br.com.similu.ies.Photometry, String) -> Unit, onError: (String) -> Unit) {
     scope.launch {
         try {
-            val raw=withContext(Dispatchers.IO){resolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()} ?: error("Não foi possível ler o IES.")}
-            val parsed=withContext(Dispatchers.Default){IesParser.parse(raw)}
-            onLoaded(parsed,uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies")
-        } catch(e:Exception){onError(e.message ?: "Falha ao importar IES.")}
+            val raw = withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Não foi possível ler o IES.") }
+            val parsed = withContext(Dispatchers.Default) { IesParser.parse(raw) }
+            onLoaded(parsed, uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies")
+        } catch (e: Exception) { onError(e.message ?: "Falha ao importar IES.") }
     }
 }
 
-@Composable
-private fun CompareSide(title:String,name:String,mf:String,flux:String,rotation:String,modifier:Modifier,onPick:()->Unit,onMf:(String)->Unit,onFlux:(String)->Unit,onRotate:()->Unit) {
-    Card(modifier,colors=CardDefaults.cardColors(containerColor=CardBg),shape=RoundedCornerShape(12.dp)) {
-        Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            Text("LUMINÁRIA $title",color=Aqua,fontSize=11.sp)
-            Text(name,color=Muted,fontSize=9.sp,maxLines=2,minLines=2)
-            OutlinedButton(onClick=onPick,modifier=Modifier.fillMaxWidth(),contentPadding=PaddingValues(3.dp)) { Text("IES",fontSize=10.sp) }
-            OutlinedTextField(mf,onMf,modifier=Modifier.fillMaxWidth(),label={Text("MF",fontSize=9.sp)},singleLine=true)
-            OutlinedTextField(flux,onFlux,modifier=Modifier.fillMaxWidth(),label={Text("Fluxo ×",fontSize=9.sp)},singleLine=true)
-            Text("Rotação: $rotation°",color=Txt,fontSize=10.sp)
-            OutlinedButton(onClick=onRotate,modifier=Modifier.fillMaxWidth(),contentPadding=PaddingValues(3.dp)) { Text("Girar 90°",fontSize=10.sp) }
-        }
-    }
+private fun RoadConfig.summary() = "${roadWidth.toUi()} m pista • ${spacing.toUi()} m vão • ${mountingHeight.toUi()} m altura"
+private fun CompareSection.label() = when (this) {
+    CompareSection.RESUMO -> "Resumo"
+    CompareSection.MAPAS -> "Mapas"
+    CompareSection.CURVAS -> "Curvas"
+    CompareSection.PERFIS -> "Perfis"
+    CompareSection.VAO_MAXIMO -> "Vão máx."
+    CompareSection.METAS -> "Metas"
 }
-
-@Composable
-private fun HeatmapPanel(label:String,values:List<Double>,nx:Int,ny:Int,modifier:Modifier) {
-    Column(modifier,verticalArrangement=Arrangement.spacedBy(3.dp)) {
-        Text(label,color=Txt,fontSize=10.sp)
-        Canvas(Modifier.fillMaxWidth().height(170.dp).background(Color(0xFF080D17),RoundedCornerShape(8.dp))) {
-            if(nx>1&&ny>1&&values.size>=nx*ny) {
-                val cw=size.width/nx; val ch=size.height/ny
-                for(y in 0 until ny) for(x in 0 until nx) {
-                    val v=values[y*nx+x].coerceIn(0.0,10.0)
-                    val stops=listOf(Color.Black,Color(0xFF7A00B8),Color.Blue,Color.Cyan,Color.Green,Color.Yellow,Color(0xFFFF6B00),Color.Red,Color.White)
-                    val t=(v/10.0*(stops.size-1)).toFloat(); val i=t.toInt().coerceIn(0,stops.lastIndex-1)
-                    drawRect(androidx.compose.ui.graphics.lerp(stops[i],stops[i+1],t-i),androidx.compose.ui.geometry.Offset(x*cw,y*ch),androidx.compose.ui.geometry.Size(cw+0.5f,ch+0.5f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompareRow(label:String,a:Double,b:Double,difference:Double) {
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        Text(label,color=Txt,fontSize=11.sp,modifier=Modifier.weight(1f))
-        Text("%.2f".format(a),color=Txt,fontSize=11.sp,modifier=Modifier.weight(1f))
-        Text("%.2f".format(b),color=Txt,fontSize=11.sp,modifier=Modifier.weight(1f))
-        Text("Δ %.2f (%.1f%%)".format(difference, if (a != 0.0) difference / kotlin.math.abs(a) * 100.0 else 0.0),color=Aqua,fontSize=10.sp,modifier=Modifier.weight(1.2f))
-    }
-}
+private fun String.toDecimalOrNull(): Double? = replace(",", ".").toDoubleOrNull()
+private fun Double.toUi() = String.format(Locale.US, "%.2f", this)
+private fun percent(delta: Double, base: Double) = String.format(Locale.US, "%+.1f%%", delta / kotlin.math.abs(base) * 100.0)
