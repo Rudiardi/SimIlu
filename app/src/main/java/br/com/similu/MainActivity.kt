@@ -65,6 +65,7 @@ private val TXT = Color(0xFFF3F6FF)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); WindowCompat.setDecorFitsSystemWindows(window, false); window.statusBarColor = android.graphics.Color.rgb(10, 16, 32); window.navigationBarColor = android.graphics.Color.rgb(10, 16, 32); WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false; setContent { SimIluApp() } }
 
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     @Composable private fun SimIluApp() {
         var ies by remember { mutableStateOf<Photometry?>(null) }
         var fileName by remember { mutableStateOf("Nenhuma curva IES selecionada") }
