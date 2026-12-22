@@ -20,7 +20,8 @@ data class PersistedSettings(
     val defaultFlux: Float = 1f,
     val refinedGrid: Boolean = false,
     val normalDelayMs: Int = 2000,
-    val rotationDelayMs: Int = 300
+    val rotationDelayMs: Int = 300,
+    val themeMode: String = "Sistema"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -33,6 +34,7 @@ class SettingsRepository(private val context: Context) {
         val refined = booleanPreferencesKey("refined_grid")
         val normalDelay = intPreferencesKey("normal_delay_ms")
         val rotationDelay = intPreferencesKey("rotation_delay_ms")
+        val themeMode = stringPreferencesKey("theme_mode")
     }
 
     val settings: Flow<PersistedSettings> = context.simIluDataStore.data.map { p ->
@@ -44,7 +46,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.flux] ?: 1f,
             p[Keys.refined] ?: false,
             p[Keys.normalDelay] ?: 2000,
-            p[Keys.rotationDelay] ?: 300
+            p[Keys.rotationDelay] ?: 300,
+            p[Keys.themeMode] ?: "Sistema"
         )
     }
 
@@ -53,7 +56,7 @@ class SettingsRepository(private val context: Context) {
             val old = PersistedSettings(
                 p[Keys.decimal] ?: "Vírgula", p[Keys.fixedScale] ?: true,
                 p[Keys.maxLux] ?: 10f, p[Keys.mf] ?: 0.8f, p[Keys.flux] ?: 1f,
-                p[Keys.refined] ?: false, p[Keys.normalDelay] ?: 2000, p[Keys.rotationDelay] ?: 300
+                p[Keys.refined] ?: false, p[Keys.normalDelay] ?: 2000, p[Keys.rotationDelay] ?: 300, p[Keys.themeMode] ?: "Sistema"
             )
             val next = transform(old)
             p[Keys.decimal] = next.decimalSeparator
@@ -64,6 +67,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.refined] = next.refinedGrid
             p[Keys.normalDelay] = next.normalDelayMs
             p[Keys.rotationDelay] = next.rotationDelayMs
+            p[Keys.themeMode] = next.themeMode
         }
     }
 }
