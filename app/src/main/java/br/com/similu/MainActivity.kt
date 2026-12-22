@@ -78,6 +78,9 @@ class MainActivity : ComponentActivity() {
         var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }; var trafficDirections by remember { mutableIntStateOf(1) }; var lanesPerDirection by remember { mutableIntStateOf(2) }; var polePlacement by remember { mutableStateOf(PolePlacement.LATERAL) }
         var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }; var fastRotationPending by remember { mutableStateOf(false) }
         var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }
+        val imeVisible = WindowInsets.isImeVisible
+        var roadView by remember { mutableStateOf<RoadView?>(null) }
+        LaunchedEffect(imeVisible, roadView) { roadView?.let { if (imeVisible) it.onPause() else it.onResume() } }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
         val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
         val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsError = "Permita o acesso à localização." }
