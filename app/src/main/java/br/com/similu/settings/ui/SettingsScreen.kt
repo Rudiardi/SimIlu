@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +38,7 @@ fun SettingsScreen() {
                     }
                 }
                 Text("Unidades e apresentação",color=Aqua,fontSize=12.sp)
-                Text("Unidade de comprimento: metros (m)",color=Txt,fontSize=13.sp)
+                Text("Unidade de comprimento: metros (m)",color=txt,fontSize=13.sp)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     Text("Separador decimal",color=Txt)
                     TextButton(onClick={scope.launch{repository.update{it.copy(decimalSeparator=if(it.decimalSeparator=="Vírgula")"Ponto" else "Vírgula")}}}) { Text(settings.decimalSeparator,color=Aqua) }
@@ -51,7 +50,7 @@ fun SettingsScreen() {
                 if(!settings.fixedDialuxScale) OutlinedTextField(settings.customMaximumLux.toString(),{v->v.replace(",",".").toFloatOrNull()?.let{n->scope.launch{repository.update{it.copy(customMaximumLux=n.coerceIn(0.1f,10000f))}}}},label={Text("Máximo personalizado (lux)")},singleLine=true)
             }
         }
-        Card(colors=CardDefaults.cardColors(containerColor=CardBg),shape=RoundedCornerShape(16.dp)) {
+        Card(colors=CardDefaults.cardColors(containerColor=cardBg),shape=RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                 Text("Valores padrão",color=Aqua,fontSize=12.sp)
                 OutlinedTextField(settings.defaultMf.toString(),{v->v.replace(",",".").toFloatOrNull()?.let{n->scope.launch{repository.update{it.copy(defaultMf=n.coerceIn(0.01f,1.5f))}}}},label={Text("Fator de manutenção (MF)")},singleLine=true)
@@ -68,6 +67,6 @@ fun SettingsScreen() {
                 Slider(settings.rotationDelayMs.toFloat(),{v->scope.launch{repository.update{it.copy(rotationDelayMs=v.toInt().coerceIn(100,2000))}}},valueRange=100f..2000f)
             }
         }
-        Text("SimIlu • versão ${BuildConfig.VERSION_NAME}",color=Muted,fontSize=11.sp)
+        Text("SimIlu • versão ${BuildConfig.VERSION_NAME}",color=muted,fontSize=11.sp)
     }
 }
