@@ -11,6 +11,8 @@ import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.*
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 class RoadView(context: Context) : GLSurfaceView(context) {
     private val renderer3d = RoadRenderer()
@@ -22,28 +24,40 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         setEGLContextClientVersion(2)
         setEGLConfigChooser(8, 8, 8, 8, 24, 0)
         setRenderer(renderer3d)
-        renderMode = RENDERMODE_CONTINUOUSLY
+        renderMode = RENDERMODE_WHEN_DIRTY
         preserveEGLContextOnPause = true
     }
-    fun setMetrics(m: Metrics?) { renderer3d.metrics = m }
+    fun setMetrics(m: Metrics?) {
+        if (renderer3d.metrics !== m) {
+            renderer3d.metrics = m
+            renderer3d.invalidateHeatmap()
+            requestRender()
+        }
+    }
     fun setGeometry(road: Float, spacing: Float, height: Float, arm: Float, pole: Float, outreach: Float, sidewalk: Float, offset: Float, median: Float, arrangement: Int, lanes: Int, directions: Int, polePlacement: Int) {
-        renderer3d.roadWidth = road.coerceIn(4f, 20f)
-        renderer3d.spacing = spacing.coerceIn(2f, 200f)
-        renderer3d.mountingHeight = height.coerceIn(4f, 20f)
-        renderer3d.armLength = arm.coerceIn(0.3f, 5f)
-        renderer3d.poleHeight = pole.coerceIn(1f, 30f)
-        renderer3d.outreach = outreach.coerceIn(0f, 6f)
-        renderer3d.sidewalkWidth = sidewalk.coerceIn(0f, 10f)
-        renderer3d.curbOffset = offset.coerceIn(0f, 5f)
-        renderer3d.medianWidth = median.coerceIn(0f, 20f)
-        renderer3d.arrangement = arrangement.coerceIn(0, 2)
-        renderer3d.lanesPerDirection = lanes.coerceIn(1, 4)
-        renderer3d.trafficDirections = directions.coerceIn(1, 2)
-        renderer3d.polePlacement = polePlacement.coerceIn(0, 2)
+        val values = floatArrayOf(road.coerceIn(4f,20f), spacing.coerceIn(2f,200f), height.coerceIn(4f,20f), arm.coerceIn(0.3f,5f), pole.coerceIn(1f,30f), outreach.coerceIn(0f,6f), sidewalk.coerceIn(0f,10f), offset.coerceIn(0f,5f), median.coerceIn(0f,20f))
+        val ints = intArrayOf(arrangement.coerceIn(0,2), lanes.coerceIn(1,4), directions.coerceIn(1,2), polePlacement.coerceIn(0,2))
+        val changed = values[0] != renderer3d.roadWidth || values[1] != renderer3d.spacing ||
+            values[2] != renderer3d.mountingHeight || values[3] != renderer3d.armLength ||
+            values[4] != renderer3d.poleHeight || values[5] != renderer3d.outreach ||
+            values[6] != renderer3d.sidewalkWidth || values[7] != renderer3d.curbOffset ||
+            values[8] != renderer3d.medianWidth || ints[0] != renderer3d.arrangement ||
+            ints[1] != renderer3d.lanesPerDirection || ints[2] != renderer3d.trafficDirections ||
+            ints[3] != renderer3d.polePlacement
+        if (changed) {
+            renderer3d.roadWidth=values[0]; renderer3d.spacing=values[1]; renderer3d.mountingHeight=values[2]
+            renderer3d.armLength=values[3]; renderer3d.poleHeight=values[4]; renderer3d.outreach=values[5]
+            renderer3d.sidewalkWidth=values[6]; renderer3d.curbOffset=values[7]; renderer3d.medianWidth=values[8]
+            renderer3d.arrangement=ints[0]; renderer3d.lanesPerDirection=ints[1]; renderer3d.trafficDirections=ints[2]; renderer3d.polePlacement=ints[3]
+            requestRender()
+        }
     }
     fun setDisplayMode(top: Boolean, heat: Boolean) {
-        renderer3d.topView = top
-        renderer3d.heatMode = heat
+        if (renderer3d.topView != top || renderer3d.heatMode != heat) {
+            renderer3d.topView = top
+            renderer3d.heatMode = heat
+            requestRender()
+        }
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
@@ -104,7 +118,14 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     private var texturedLocation=0
     private var heatTextureIds=IntArray(2)
     private var heatSignature=0
+    private var heatMetrics: Metrics? = null
+    private val heatExecutor = Executors.newSingleThreadExecutor()
+    private val pendingHeatPixels = AtomicReference<HeatPixels?>(null)
+    @Volatile private var heatGeneration = 0
+    @Volatile private var requestFrame: (() -> Unit)? = null
+    private data class HeatPixels(val generation: Int, val width: Int, val height: Int, val bytes: ByteBuffer)
     private var aspect=1f
+    fun invalidateHeatmap() { heatSignature = 0; heatMetrics = null; heatGeneration++ }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.035f,0.055f,0.09f,1f)
@@ -123,6 +144,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         texturedLocation=GLES20.glGetUniformLocation(program,"textured")
         heatTextureIds=IntArray(2)
         heatSignature=0
+        requestFrame = null
     }
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         GLES20.glViewport(0,0,w,h)
@@ -285,86 +307,73 @@ private class RoadRenderer : GLSurfaceView.Renderer {
      */
     private fun drawHeatmap(hw: Float, hl: Float) {
         val m = metrics ?: return
-        val nx = m.visualNx
-        val ny = m.visualNy
-        if (nx < 2 || ny < 2 || m.visualGrid.size < nx * ny ||
-            m.visualX.size < nx || m.visualY.size < ny) return
-
-        val signature = 31 * m.visualGrid.hashCode() + 17 * m.visualX.hashCode() + m.visualY.hashCode()
-        if (heatTextureIds[0] == 0 || heatSignature != signature) {
-            if (heatTextureIds[0] == 0) GLES20.glGenTextures(1, heatTextureIds, 0)
-            val outW = min(2048, max(512, nx * 4))
-            val outH = min(2048, max(512, ny * 4))
-            val pixels = ByteBuffer.allocateDirect(outW * outH * 4)
-
-            // Interpolação bilinear dos valores em lux antes da conversão de cor.
-            fun sample(px: Double, py: Double): Double {
-                val x = px.coerceIn(0.0, (nx - 1).toDouble())
-                val y = py.coerceIn(0.0, (ny - 1).toDouble())
-                val x0 = floor(x).toInt()
-                val y0 = floor(y).toInt()
-                val x1 = (x0 + 1).coerceAtMost(nx - 1)
-                val y1 = (y0 + 1).coerceAtMost(ny - 1)
-                val fx = x - x0
-                val fy = y - y0
-                val a = m.visualAt(x0, y0) * (1.0 - fx) + m.visualAt(x1, y0) * fx
-                val b = m.visualAt(x0, y1) * (1.0 - fx) + m.visualAt(x1, y1) * fx
-                return a * (1.0 - fy) + b * fy
-            }
-
-            // Escala fixa em lux: 0 preto, 1,25 roxo, 2,5 azul, 3,75 ciano,
-            // 5 verde, 6,25 amarelo, 7,5 laranja, 8,75 vermelho, >=10 branco.
-            val stops = arrayOf(
-                doubleArrayOf(0.0, 0.00, 0.00, 0.00),
-                doubleArrayOf(1.25, 0.48, 0.00, 0.72),
-                doubleArrayOf(2.5, 0.00, 0.10, 1.00),
-                doubleArrayOf(3.75, 0.00, 0.85, 1.00),
-                doubleArrayOf(5.0, 0.00, 0.78, 0.12),
-                doubleArrayOf(6.25, 1.00, 0.95, 0.00),
-                doubleArrayOf(7.5, 1.00, 0.42, 0.00),
-                doubleArrayOf(8.75, 0.90, 0.00, 0.00),
-                doubleArrayOf(10.0, 1.00, 1.00, 1.00)
-            )
-            fun color(lux: Double): DoubleArray {
-                if (lux <= 0.0) return doubleArrayOf(0.0, 0.0, 0.0)
-                if (lux >= 10.0) return doubleArrayOf(1.0, 1.0, 1.0)
-                val idx = (0 until stops.lastIndex).first { lux <= stops[it + 1][0] }
-                val a = stops[idx]
-                val b = stops[idx + 1]
-                val t = ((lux - a[0]) / (b[0] - a[0])).coerceIn(0.0, 1.0)
-                return DoubleArray(3) { c -> a[c + 1] * (1.0 - t) + b[c + 1] * t }
-            }
-
-            for (py in 0 until outH) {
-                val sy = py.toDouble() * (ny - 1) / (outH - 1).coerceAtLeast(1)
-                for (px in 0 until outW) {
-                    val sx = px.toDouble() * (nx - 1) / (outW - 1).coerceAtLeast(1)
-                    val rgb = color(sample(sx, sy))
-                    pixels.put((rgb[0] * 255.0).roundToInt().toByte())
-                    pixels.put((rgb[1] * 255.0).roundToInt().toByte())
-                    pixels.put((rgb[2] * 255.0).roundToInt().toByte())
-                    pixels.put(0xFF.toByte())
+        val nx=m.visualNx; val ny=m.visualNy
+        if (nx<2 || ny<2 || m.visualGrid.size<nx*ny || m.visualX.size<nx || m.visualY.size<ny) return
+        if (heatMetrics !== m && heatSignature == 0) {
+            heatMetrics = m
+            val generation = ++heatGeneration
+            val snapshot = m
+            heatExecutor.execute {
+                val outW=min(2048,max(512,nx*4)); val outH=min(2048,max(512,ny*4))
+                val pixels=ByteBuffer.allocateDirect(outW*outH*4)
+                val stops=arrayOf(
+                    doubleArrayOf(0.0,0.0,0.0,0.0), doubleArrayOf(1.25,0.48,0.0,0.72),
+                    doubleArrayOf(2.5,0.0,0.10,1.0), doubleArrayOf(3.75,0.0,0.85,1.0),
+                    doubleArrayOf(5.0,0.0,0.78,0.12), doubleArrayOf(6.25,1.0,0.95,0.0),
+                    doubleArrayOf(7.5,1.0,0.42,0.0), doubleArrayOf(8.75,0.90,0.0,0.0),
+                    doubleArrayOf(10.0,1.0,1.0,1.0))
+                val lut=Array(1001) { index ->
+                    val lux=index/100.0
+                    if(lux>=10.0) intArrayOf(255,255,255) else {
+                        val i=(0 until stops.lastIndex).first { lux<=stops[it+1][0] }
+                        val a=stops[i]; val b=stops[i+1]
+                        val t=((lux-a[0])/(b[0]-a[0])).coerceIn(0.0,1.0)
+                        IntArray(3) { c -> ((a[c+1]*(1-t)+b[c+1]*t)*255).roundToInt() }
+                    }
+                }
+                fun sample(px:Double,py:Double):Double {
+                    val x=px.coerceIn(0.0,(nx-1).toDouble()); val y=py.coerceIn(0.0,(ny-1).toDouble())
+                    val x0=floor(x).toInt(); val y0=floor(y).toInt()
+                    val x1=(x0+1).coerceAtMost(nx-1); val y1=(y0+1).coerceAtMost(ny-1)
+                    val fx=x-x0; val fy=y-y0
+                    val a=snapshot.visualAt(x0,y0)*(1-fx)+snapshot.visualAt(x1,y0)*fx
+                    val b=snapshot.visualAt(x0,y1)*(1-fx)+snapshot.visualAt(x1,y1)*fx
+                    return a*(1-fy)+b*fy
+                }
+                for(py in 0 until outH) {
+                    val sy=py.toDouble()*(ny-1)/(outH-1).coerceAtLeast(1)
+                    for(px in 0 until outW) {
+                        val sx=px.toDouble()*(nx-1)/(outW-1).coerceAtLeast(1)
+                        val rgb=lut[(sample(sx,sy)*100.0).roundToInt().coerceIn(0,1000)]
+                        pixels.put(rgb[0].toByte()); pixels.put(rgb[1].toByte()); pixels.put(rgb[2].toByte()); pixels.put(0xFF.toByte())
+                    }
+                }
+                pixels.position(0)
+                if (generation == heatGeneration) {
+                    pendingHeatPixels.set(HeatPixels(generation,outW,outH,pixels))
+                    requestFrame?.invoke()
                 }
             }
-            pixels.position(0)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, heatTextureIds[0])
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-            GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, outW, outH, 0,
-                GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
-            heatSignature = signature
         }
-
-        val x0 = m.visualX.first().toFloat()
-        val x1 = m.visualX.last().toFloat()
-        val z0 = m.visualY.first().toFloat()
-        val z1 = m.visualY.last().toFloat()
-        drawTexturedQuad(x0, 0f, x1, z0, z1, heatTextureIds[0])
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
-        GLES20.glUniform1f(texturedLocation, 0f)
+        val ready=pendingHeatPixels.get()
+        if (ready != null && ready.generation == heatGeneration) {
+            if (heatTextureIds[0]==0) GLES20.glGenTextures(1,heatTextureIds,0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,heatTextureIds[0])
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT,1)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,ready.width,ready.height,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,ready.bytes)
+            heatSignature=ready.generation
+            pendingHeatPixels.compareAndSet(ready,null)
+        }
+        if (heatSignature == 0) return
+        val x0=m.visualX.first().toFloat(); val x1=m.visualX.last().toFloat()
+        val z0=m.visualY.first().toFloat(); val z1=m.visualY.last().toFloat()
+        drawTexturedQuad(x0,0f,x1,z0,z1,heatTextureIds[0])
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,0)
+        GLES20.glUniform1f(texturedLocation,0f)
     }
 
     /** Uma superfície única, com UV cobrindo a extensão real da malha visual. */
