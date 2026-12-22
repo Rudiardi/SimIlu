@@ -24,10 +24,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -50,6 +46,12 @@ import br.com.similu.photometry.*
 import br.com.similu.photometry.Arrangement as LightingArrangement
 import br.com.similu.photometry.PolePlacement
 import br.com.similu.scene3d.RoadView
+import br.com.similu.navigation.SimIluTab
+import br.com.similu.navigation.SimIluNavigationLayout
+import br.com.similu.navigation.SimIluGlyph
+import br.com.similu.comparison.ui.CompareScreen
+import br.com.similu.measurement.ui.MeasurementScreen
+import br.com.similu.settings.ui.SettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -86,10 +88,10 @@ class MainActivity : ComponentActivity() {
         var manualCalculation by remember { mutableStateOf(false) }
         fun requestAutomaticCalculation(delayMs: Long = 2000L) { calculationDelay = delayMs; manualCalculation = false; calculationRequest++ }
         fun markTextEdited() { resultsStale = true }
-        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }
+        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
         val imeVisible = WindowInsets.isImeVisible
         var roadView by remember { mutableStateOf<RoadView?>(null) }
-        LaunchedEffect(imeVisible, roadView) { roadView?.let { if (imeVisible) it.onPause() else it.onResume() } }
+        LaunchedEffect(imeVisible, roadView, selectedTab) { roadView?.let { if (imeVisible || selectedTab != SimIluTab.SIMULACAO) it.onPause() else it.onResume() } }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
         val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
         val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsError = "Permita o acesso à localização." }
@@ -125,9 +127,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
-            if (showMatrix && metrics != null) {
+            SimIluNavigationLayout(selectedTab, imeVisible, { selectedTab = it }) {
+            if (showMatrix && metrics != null && selectedTab == SimIluTab.SIMULACAO) {
                 MatrixDetailScreen(metrics!!, ies, azimuth, refinedGrid, busy, { refinedGrid = it; resultsStale = true; requestAutomaticCalculation(2000L) }, { showMatrix = false })
-            } else {
+            } else if (selectedTab == SimIluTab.SIMULACAO) {
             Column(Modifier.fillMaxSize().background(BG).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(Modifier.fillMaxWidth().background(CARD).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column { Text("SIMILU", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp); Text("SIMULAÇÃO VIÁRIA", color = MUTED, fontSize = 10.sp, letterSpacing = 1.5.sp) }
@@ -165,7 +168,7 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }) { MetricPanel(m) }; OutlinedButton(onClick = { showMatrix = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = AQUA), border = BorderStroke(1.dp, AQUA), shape = RoundedCornerShape(11.dp)) { Text("Ver matriz detalhada e resultados") } } }
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CloudUpload, null, tint = AQUA); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = TXT, fontWeight = FontWeight.Bold) }
+                            Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(0, AQUA); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = TXT, fontWeight = FontWeight.Bold) }
                             Text(fileName, color = MUTED, fontSize = 11.sp)
                             OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar arquivo .IES") }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it; markTextEdited() }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it; markTextEdited() } }
@@ -177,7 +180,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Tune, null, tint = PURPLE); Spacer(Modifier.width(8.dp)); Text("Geometria da via", color = TXT, fontWeight = FontWeight.Bold) }
+                            Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(3, PURPLE); Spacer(Modifier.width(8.dp)); Text("Geometria da via", color = TXT, fontWeight = FontWeight.Bold) }
                             Text("Arraste o controle ou digite diretamente o valor.", color = MUTED, fontSize = 11.sp)
                             GeometryControl("Largura da pista", road, 4f..20f, "m", { road = it; requestAutomaticCalculation() }, { road = it; markTextEdited() })
                             GeometryControl("Vão entre postes", spacing, 2f..200f, "m", { spacing = it; requestAutomaticCalculation() }, { spacing = it; markTextEdited() })
@@ -222,6 +225,12 @@ class MainActivity : ComponentActivity() {
                     if (ies != null) OutlinedButton(onClick = { manualCalculation = true; calculationRequest++; resultsStale = true }, modifier = Modifier.fillMaxWidth(), enabled = ies != null) { Text(if (busy) "Recalcular agora" else "Simular") }
                     Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MUTED, fontSize = 10.sp)
                 }
+            } else if (selectedTab == SimIluTab.COMPARAR) {
+                CompareScreen(config, tilt.toDouble(), refinedGrid, { selectedTab = SimIluTab.SIMULACAO })
+            } else if (selectedTab == SimIluTab.MEDICAO) {
+                MeasurementScreen()
+            } else {
+                SettingsScreen()
             }
             }
         }
