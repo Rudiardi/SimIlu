@@ -24,7 +24,7 @@ import br.com.similu.ies.IesParser
 import br.com.similu.navigation.CompareSection
 import br.com.similu.navigation.CompareViewModel
 import br.com.similu.navigation.CompareTabState
-import br.com.similu.photometry.Arrangement
+import br.com.similu.photometry.Arrangement as PoleArrangement
 import br.com.similu.photometry.LuminaireComparisonEngine
 import br.com.similu.photometry.PolePlacement
 import br.com.similu.photometry.RoadConfig
@@ -247,7 +247,7 @@ private fun GeometryPanel(config: RoadConfig, onChange: (RoadConfig) -> Unit, on
             GeometrySlider("Faixas por sentido", config.lanesPerDirection.toDouble(), 1f..6f, "") { onChange(config.copy(lanesPerDirection = it.toInt().coerceAtLeast(1))) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Disposição", color = Txt, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                Arrangement.values().forEach { item ->
+                PoleArrangement.values().forEach { item ->
                     FilterChip(selected = config.arrangement == item, onClick = { onChange(config.copy(arrangement = item)) },
                         label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 8.sp) })
                 }
