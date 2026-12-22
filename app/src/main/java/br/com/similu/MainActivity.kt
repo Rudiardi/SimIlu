@@ -271,6 +271,8 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun PolarPhotometryChart(ies: Photometry) {
+        val chartText = MaterialTheme.colorScheme.onSurface
+        val chartMuted = MaterialTheme.colorScheme.onSurfaceVariant
         val polarPlot = remember(ies) {
             val flux = ies.effectiveFluxLumens().coerceAtLeast(1.0)
             val planes = listOf(0.0, 180.0, 90.0, 270.0)
@@ -278,10 +280,10 @@ class MainActivity : ComponentActivity() {
             val peak = curves.flatten().maxOrNull() ?: 0.0
             Pair(maxOf(1400.0, kotlin.math.ceil(peak / 200.0) * 200.0), curves)
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFFD5DCE5))) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("CURVA FOTOMÉTRICA POLAR", color = Color(0xFF263238), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("Intensidade luminosa normalizada • cd/klm", color = Color(0xFF526170), fontSize = 10.sp)
+                Text("CURVA FOTOMÉTRICA POLAR", color = chartText, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Intensidade luminosa normalizada • cd/klm", color = chartMuted, fontSize = 10.sp)
                 Text("Fluxo por luminária: %.0f lm%s".format(java.util.Locale.US, ies.effectiveFluxLumens(), if (ies.lumensPerLamp < 0.0) " (integrado das candelas)" else ""), color = Color(0xFF526170), fontSize = 10.sp)
                 Canvas(Modifier.fillMaxWidth().height(330.dp)) {
                     val w = size.width
@@ -324,7 +326,7 @@ class MainActivity : ComponentActivity() {
                     plot(2, false, Color(0xFF1565C0))
                     plot(3, true, Color(0xFF1565C0))
                     val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.rgb(48, 57, 66)
+                        color = if (darkThemeForChart()) android.graphics.Color.rgb(225, 231, 240) else android.graphics.Color.rgb(48, 57, 66)
                         textSize = 9.dp.toPx()
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
@@ -349,7 +351,7 @@ class MainActivity : ComponentActivity() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Box(Modifier.width(22.dp).height(3.dp).background(Color(0xFFD32F2F)))
-                        Text("C0–C180", color = Color(0xFF263238), fontSize = 10.sp)
+                        Text("C0–C180", color = chartText, fontSize = 10.sp)
                     }
                     Spacer(Modifier.width(22.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -357,7 +359,7 @@ class MainActivity : ComponentActivity() {
                         Text("C90–C270", color = Color(0xFF263238), fontSize = 10.sp)
                     }
                 }
-                Text("Escala radial: 200 cd/klm por círculo.", color = Color(0xFF526170), fontSize = 9.sp)
+                Text("Escala radial: 200 cd/klm por círculo.", color = chartMuted, fontSize = 9.sp)
             }
         }
     }
