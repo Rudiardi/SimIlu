@@ -21,7 +21,8 @@ data class MeasurementTabState(
     val lengthMeters: String = "30", val widthMeters: String = "7",
     val originX: String = "0", val originY: String = "0",
     val cells: Map<Int, String> = emptyMap(),
-    val generated: Boolean = false
+    val generated: Boolean = false,
+    val result: br.com.similu.measurement.MeasurementMetrics? = null
 )
 
 class MeasurementViewModel : ViewModel() {
