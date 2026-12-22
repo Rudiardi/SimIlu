@@ -5,21 +5,63 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+enum class CompareSection { RESUMO, MAPAS, CURVAS, PERFIS, VAO_MAXIMO, METAS }
+
 data class CompareTabState(
     val fluxA: String = "1,0", val mfA: String = "0,8", val rotationA: String = "0",
     val fluxB: String = "1,0", val mfB: String = "0,8", val rotationB: String = "0",
+    val powerA: String = "", val powerB: String = "",
     val iesA: br.com.similu.ies.Photometry? = null,
     val iesB: br.com.similu.ies.Photometry? = null,
     val nameA: String = "Aguardando IES A",
     val nameB: String = "Aguardando IES B",
+    val roadConfig: br.com.similu.photometry.RoadConfig = br.com.similu.photometry.RoadConfig(),
+    val configInitialized: Boolean = false,
+    val geometryExpanded: Boolean = false,
+    val section: CompareSection = CompareSection.RESUMO,
+    val targetEm: String = "",
+    val targetEmin: String = "",
+    val targetU0: String = "",
+    val targetUd: String = "",
     val result: br.com.similu.photometry.LuminaireComparison? = null,
-    val stale: Boolean = true
+    val stale: Boolean = true,
+    val calculationRunning: Boolean = false,
+    val calculationError: String? = null,
+    val generation: Long = 0L
 )
 
 class CompareViewModel : ViewModel() {
     private val mutable = MutableStateFlow(CompareTabState())
     val state: StateFlow<CompareTabState> = mutable.asStateFlow()
     fun update(transform: (CompareTabState) -> CompareTabState) { mutable.value = transform(mutable.value) }
+
+    fun initializeGeometry(config: br.com.similu.photometry.RoadConfig) {
+        if (!mutable.value.configInitialized) {
+            mutable.value = mutable.value.copy(roadConfig = config, configInitialized = true)
+        }
+    }
+
+    fun beginCalculation(): Long {
+        val next = mutable.value.generation + 1L
+        mutable.value = mutable.value.copy(generation = next, calculationRunning = true, calculationError = null)
+        return next
+    }
+
+    fun finishCalculation(token: Long, result: br.com.similu.photometry.LuminaireComparison) {
+        if (mutable.value.generation == token) {
+            mutable.value = mutable.value.copy(result = result, stale = false, calculationRunning = false)
+        }
+    }
+
+    fun failCalculation(token: Long, message: String) {
+        if (mutable.value.generation == token) {
+            mutable.value = mutable.value.copy(calculationRunning = false, calculationError = message)
+        }
+    }
+
+    fun cancelCalculation() {
+        mutable.value = mutable.value.copy(generation = mutable.value.generation + 1L, calculationRunning = false)
+    }
 }
 
 data class MeasurementTabState(
