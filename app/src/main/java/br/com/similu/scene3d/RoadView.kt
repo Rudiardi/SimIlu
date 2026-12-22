@@ -76,7 +76,7 @@ class RoadView(context: Context) : GLSurfaceView(context) {
                         renderer3d.pitch=(renderer3d.pitch-dy*0.35f).coerceIn(8f,88f)
                     }
                 }
-                lastX=e.x; lastY=e.y; return true
+                lastX=e.x; lastY=e.y; requestRender(); return true
             }
             MotionEvent.ACTION_POINTER_UP -> { lastSpan=0f; return true }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dragging=false; lastSpan=0f; return true }
@@ -145,7 +145,6 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         texturedLocation=GLES20.glGetUniformLocation(program,"textured")
         heatTextureIds=IntArray(2)
         heatSignature=0
-        requestFrame = null
     }
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         GLES20.glViewport(0,0,w,h)
