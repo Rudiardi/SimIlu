@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         MaterialTheme(colorScheme = appColors) {
+            SideEffect { window.statusBarColor = appColors.background.toArgb(); window.navigationBarColor = appColors.background.toArgb(); WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !darkTheme; WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme }
             SimIluNavigationLayout(selectedTab, imeVisible, { selectedTab = it }) {
             if (showMatrix && metrics != null && selectedTab == SimIluTab.SIMULACAO) {
                 MatrixDetailScreen(metrics!!, ies, azimuth, refinedGrid, busy, { refinedGrid = it; resultsStale = true; requestAutomaticCalculation(2000L) }, { showMatrix = false })
