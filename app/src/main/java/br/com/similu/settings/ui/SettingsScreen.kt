@@ -40,11 +40,11 @@ fun SettingsScreen() {
                 Text("Unidades e apresentação",color=Aqua,fontSize=12.sp)
                 Text("Unidade de comprimento: metros (m)",color=txt,fontSize=13.sp)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text("Separador decimal",color=Txt)
+                    Text("Separador decimal",color=txt)
                     TextButton(onClick={scope.launch{repository.update{it.copy(decimalSeparator=if(it.decimalSeparator=="Vírgula")"Ponto" else "Vírgula")}}}) { Text(settings.decimalSeparator,color=Aqua) }
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) { Text("Escala DIALux fixa",color=Txt); Text("Paleta fixa de 0 a 10 lux",color=muted,fontSize=10.sp) }
+                    Column(Modifier.weight(1f)) { Text("Escala DIALux fixa",color=txt); Text("Paleta fixa de 0 a 10 lux",color=muted,fontSize=10.sp) }
                     Switch(settings.fixedDialuxScale,{v->scope.launch{repository.update{it.copy(fixedDialuxScale=v)}}})
                 }
                 if(!settings.fixedDialuxScale) OutlinedTextField(settings.customMaximumLux.toString(),{v->v.replace(",",".").toFloatOrNull()?.let{n->scope.launch{repository.update{it.copy(customMaximumLux=n.coerceIn(0.1f,10000f))}}}},label={Text("Máximo personalizado (lux)")},singleLine=true)
@@ -55,15 +55,15 @@ fun SettingsScreen() {
                 Text("Valores padrão",color=Aqua,fontSize=12.sp)
                 OutlinedTextField(settings.defaultMf.toString(),{v->v.replace(",",".").toFloatOrNull()?.let{n->scope.launch{repository.update{it.copy(defaultMf=n.coerceIn(0.01f,1.5f))}}}},label={Text("Fator de manutenção (MF)")},singleLine=true)
                 OutlinedTextField(settings.defaultFlux.toString(),{v->v.replace(",",".").toFloatOrNull()?.let{n->scope.launch{repository.update{it.copy(defaultFlux=n.coerceIn(0.01f,3f))}}}},label={Text("Escala de fluxo")},singleLine=true)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text("Malha refinada por padrão",color=Txt); Switch(settings.refinedGrid,{v->scope.launch{repository.update{it.copy(refinedGrid=v)}}}) }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text("Malha refinada por padrão",color=txt); Switch(settings.refinedGrid,{v->scope.launch{repository.update{it.copy(refinedGrid=v)}}}) }
             }
         }
-        Card(colors=CardDefaults.cardColors(containerColor=CardBg),shape=RoundedCornerShape(16.dp)) {
+        Card(colors=CardDefaults.cardColors(containerColor=cardBg),shape=RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("Tempos de recálculo",color=Aqua,fontSize=12.sp)
-                Text("Alterações comuns: ${settings.normalDelayMs} ms",color=Txt,fontSize=12.sp)
+                Text("Alterações comuns: ${settings.normalDelayMs} ms",color=txt,fontSize=12.sp)
                 Slider(settings.normalDelayMs.toFloat(),{v->scope.launch{repository.update{it.copy(normalDelayMs=v.toInt().coerceIn(200,10000))}}},valueRange=200f..10000f)
-                Text("Giro de 90°: ${settings.rotationDelayMs} ms",color=Txt,fontSize=12.sp)
+                Text("Giro de 90°: ${settings.rotationDelayMs} ms",color=txt,fontSize=12.sp)
                 Slider(settings.rotationDelayMs.toFloat(),{v->scope.launch{repository.update{it.copy(rotationDelayMs=v.toInt().coerceIn(100,2000))}}},valueRange=100f..2000f)
             }
         }
