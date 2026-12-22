@@ -52,7 +52,7 @@ fun SimIluNavigationLayout(
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = if (imeVisible) 0.dp else 76.dp)) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                     stateHolder.SaveableStateProvider(selected.name) { content() }
                 }
                 if (!imeVisible) FloatingNavigationBar(selected, onSelected)
