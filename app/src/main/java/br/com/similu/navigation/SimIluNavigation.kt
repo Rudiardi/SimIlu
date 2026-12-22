@@ -140,3 +140,16 @@ private fun NavigationItem(tab: SimIluTab, selected: Boolean, modifier: Modifier
 }
 
 private fun Modifier.clipForNav(): Modifier = this.then(Modifier)
+
+@Composable
+fun SimIluGlyph(glyph: Int, tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val s = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round)
+        when (glyph) {
+            0 -> { drawLine(tint, Offset(size.width*.12f,size.height*.82f),Offset(size.width*.88f,size.height*.82f),2.dp.toPx()); drawLine(tint,Offset(size.width*.22f,size.height*.78f),Offset(size.width*.22f,size.height*.25f),2.dp.toPx()); drawLine(tint,Offset(size.width*.78f,size.height*.78f),Offset(size.width*.78f,size.height*.25f),2.dp.toPx()); drawLine(tint,Offset(size.width*.22f,size.height*.25f),Offset(size.width*.78f,size.height*.25f),2.dp.toPx()) }
+            1 -> { drawRoundRect(tint,Offset(size.width*.04f,size.height*.18f),androidx.compose.ui.geometry.Size(size.width*.42f,size.height*.64f),androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),style=s); drawRoundRect(tint,Offset(size.width*.54f,size.height*.18f),androidx.compose.ui.geometry.Size(size.width*.42f,size.height*.64f),androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),style=s) }
+            2 -> { drawCircle(tint,size.minDimension*.4f,style=s); drawLine(tint,Offset(size.width*.5f,size.height*.5f),Offset(size.width*.5f,size.height*.22f),2.dp.toPx()); drawLine(tint,Offset(size.width*.5f,size.height*.5f),Offset(size.width*.72f,size.height*.62f),2.dp.toPx()) }
+            else -> { drawCircle(tint,size.minDimension*.18f,style=s); for(i in 0..7){ val a=Math.PI*i/4.0; drawLine(tint,Offset(size.width*.5f+kotlin.math.cos(a).toFloat()*size.width*.25f,size.height*.5f+kotlin.math.sin(a).toFloat()*size.height*.25f),Offset(size.width*.5f+kotlin.math.cos(a).toFloat()*size.width*.43f,size.height*.5f+kotlin.math.sin(a).toFloat()*size.height*.43f),2.dp.toPx()) } }
+        }
+    }
+}
