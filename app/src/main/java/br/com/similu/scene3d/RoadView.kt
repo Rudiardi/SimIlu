@@ -24,6 +24,7 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         setEGLContextClientVersion(2)
         setEGLConfigChooser(8, 8, 8, 8, 24, 0)
         setRenderer(renderer3d)
+        renderer3d.requestFrame = { requestRender() }
         renderMode = RENDERMODE_WHEN_DIRTY
         preserveEGLContextOnPause = true
     }
