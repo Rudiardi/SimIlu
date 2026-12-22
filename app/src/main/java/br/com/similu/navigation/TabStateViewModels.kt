@@ -7,7 +7,13 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class CompareTabState(
     val fluxA: String = "1,0", val mfA: String = "0,8", val rotationA: String = "0",
-    val fluxB: String = "1,0", val mfB: String = "0,8", val rotationB: String = "0"
+    val fluxB: String = "1,0", val mfB: String = "0,8", val rotationB: String = "0",
+    val iesA: br.com.similu.ies.Photometry? = null,
+    val iesB: br.com.similu.ies.Photometry? = null,
+    val nameA: String = "Aguardando IES A",
+    val nameB: String = "Aguardando IES B",
+    val result: br.com.similu.photometry.LuminaireComparison? = null,
+    val stale: Boolean = true
 )
 
 class CompareViewModel : ViewModel() {
