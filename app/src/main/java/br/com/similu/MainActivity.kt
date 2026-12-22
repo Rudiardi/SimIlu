@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -52,25 +53,31 @@ import br.com.similu.navigation.SimIluGlyph
 import br.com.similu.comparison.ui.CompareScreen
 import br.com.similu.measurement.ui.MeasurementScreen
 import br.com.similu.settings.ui.SettingsScreen
+import br.com.similu.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlin.math.min
 import kotlinx.coroutines.withContext
 
-private val BG = Color(0xFF0A1020)
-private val CARD = Color(0xFF121D31)
-private val CARD2 = Color(0xFF1C2B45)
 private val PURPLE = Color(0xFF8978FF)
 private val AQUA = Color(0xFF42D9D0)
-private val MUTED = Color(0xFF9AA9C2)
-private val TXT = Color(0xFFF3F6FF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); WindowCompat.setDecorFitsSystemWindows(window, false); window.statusBarColor = android.graphics.Color.rgb(10, 16, 32); window.navigationBarColor = android.graphics.Color.rgb(10, 16, 32); WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false; setContent { SimIluApp() } }
 
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     @Composable private fun SimIluApp() {
+        val settingsRepository = remember { br.com.similu.settings.SettingsRepository(this@MainActivity) }
+        val persistedSettings by settingsRepository.settings.collectAsState(initial = br.com.similu.settings.PersistedSettings())
+        val systemDark = isSystemInDarkTheme()
+        val darkTheme = when (persistedSettings.themeMode) { "Claro" -> false; "Escuro" -> true; else -> systemDark }
+        val appColors = if (darkTheme) darkColorScheme(primary = PURPLE, secondary = AQUA, background = Color(0xFF0A1020), surface = Color(0xFF121D31), onBackground = Color(0xFFF3F6FF), onSurface = Color(0xFFF3F6FF), surfaceVariant = Color(0xFF1C2B45), onSurfaceVariant = Color(0xFF9AA9C2)) else lightColorScheme(primary = Color(0xFF5145B8), secondary = Color(0xFF087F79), background = Color(0xFFF5F7FB), surface = Color.White, onBackground = Color(0xFF18212F), onSurface = Color(0xFF18212F), surfaceVariant = Color(0xFFE9EDF4), onSurfaceVariant = Color(0xFF536174))
+        val BG = appColors.background
+        val CARD = appColors.surface
+        val CARD2 = appColors.surfaceVariant
+        val MUTED = appColors.onSurfaceVariant
+        val TXT = appColors.onSurface
         var ies by remember { mutableStateOf<Photometry?>(null) }
         var fileName by remember { mutableStateOf("Nenhuma curva IES selecionada") }
         var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -126,7 +133,7 @@ class MainActivity : ComponentActivity() {
                 busy = false
             }
         }
-        MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
+        MaterialTheme(colorScheme = appColors) {
             SimIluNavigationLayout(selectedTab, imeVisible, { selectedTab = it }) {
             if (showMatrix && metrics != null && selectedTab == SimIluTab.SIMULACAO) {
                 MatrixDetailScreen(metrics!!, ies, azimuth, refinedGrid, busy, { refinedGrid = it; resultsStale = true; requestAutomaticCalculation(2000L) }, { showMatrix = false })
@@ -134,7 +141,7 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize().background(BG).windowInsetsPadding(WindowInsets.safeDrawing)) {
                     Row(Modifier.fillMaxWidth().background(CARD).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column { Text("SIMILU", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp); Text("SIMULAÇÃO VIÁRIA", color = MUTED, fontSize = 10.sp, letterSpacing = 1.5.sp) }
-                        Surface(color = CARD2, shape = RoundedCornerShape(50)) { Text("v0.1.4", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        Surface(color = CARD2, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
                     Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else Modifier.weight(0.52f)).padding(12.dp)) {
                         AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat) })
