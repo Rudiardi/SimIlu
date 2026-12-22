@@ -110,6 +110,7 @@ private fun NavigationItem(tab: SimIluTab, selected: Boolean, modifier: Modifier
 
 @Composable
 fun SimIluGlyph(glyph: Int, tint: Color, filled: Boolean = false, modifier: Modifier = Modifier.size(24.dp)) {
+    val surfaceColor = MaterialTheme.colorScheme.surface
     Canvas(modifier.semantics { contentDescription = when (glyph) { 0 -> "Poste de iluminação"; 1 -> "Comparação de colunas"; 2 -> "Régua de medição"; else -> "Engrenagem de ajustes" } }) {
         val sw = 1.8.dp.toPx()
         val stroke = Stroke(sw, cap = StrokeCap.Round)
@@ -143,7 +144,7 @@ fun SimIluGlyph(glyph: Int, tint: Color, filled: Boolean = false, modifier: Modi
                 for(i in 0 until 32){ val a=Math.PI*i/16.0; val r=if(i%4==0||i%4==1).46 else .37; val x=cx+kotlin.math.cos(a).toFloat()*size.width*r; val y=cy+kotlin.math.sin(a).toFloat()*size.height*r; if(i==0)outer.moveTo(x,y) else outer.lineTo(x,y) }
                 outer.close()
                 if(filled) drawPath(outer,tint) else drawPath(outer,tint,style=stroke)
-                drawCircle(if(filled) MaterialTheme.colorScheme.surface else tint, size.minDimension*.14f, style=if(filled) androidx.compose.ui.graphics.drawscope.Fill else stroke)
+                drawCircle(if(filled) surfaceColor else tint, size.minDimension*.14f, style=if(filled) androidx.compose.ui.graphics.drawscope.Fill else stroke)
             }
         }
     }
