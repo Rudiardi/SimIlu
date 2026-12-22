@@ -344,34 +344,61 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun MatrixTable(m: Metrics) {
-        Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.width(48.dp).height(27.dp), color = CARD2, shape = RoundedCornerShape(4.dp)) { Box(contentAlignment = Alignment.Center) { Text("Y / X", color = AQUA, fontSize = 8.sp, fontWeight = FontWeight.Bold) } }
-                for (ix in 0 until m.nx) {
-                    val x = m.xCoordinates.getOrNull(ix) ?: ix.toDouble()
-                    Surface(Modifier.width(if (m.nx > 10) 42.dp else 54.dp).height(27.dp), color = CARD2, shape = RoundedCornerShape(4.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Text("%.2f".format(java.util.Locale.US, x), color = TXT, fontSize = 8.sp) }
+        val sharedXScroll = rememberScrollState()
+        val cellWidth = if (m.nx > 10) 42.dp else 54.dp
+        val low = m.minimum.coerceAtLeast(0.0)
+        val high = m.maximum.coerceAtLeast(low + 0.001)
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            item(key = "matrix-header") {
+                Row(Modifier.horizontalScroll(sharedXScroll), verticalAlignment = Alignment.CenterVertically) {
+                    MatrixLabelCell("Y / X", 64.dp, 30.dp, true)
+                    for (ix in 0 until m.nx) {
+                        val x = m.xCoordinates.getOrNull(ix) ?: ix.toDouble()
+                        MatrixLabelCell("%.2f".format(java.util.Locale.US, x), cellWidth, 30.dp, false)
                     }
                 }
             }
-            for (iy in 0 until m.ny) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val y = m.yCoordinates.getOrNull(iy) ?: iy.toDouble()
-                    Surface(Modifier.width(64.dp).height(31.dp), color = CARD2, shape = RoundedCornerShape(4.dp)) { Box(contentAlignment = Alignment.Center) { val direction = m.directionLabels.getOrNull(iy) ?: ""; Text((if (direction.isNotBlank()) direction + " " else "") + "%.2f".format(java.util.Locale.US, y), color = AQUA, fontSize = 7.sp, fontWeight = FontWeight.Bold) } }
-                    for (ix in 0 until m.nx) {
-                        val v = m.valueAt(ix, iy)
-                        val lo = m.minimum.coerceAtLeast(0.0)
-                        val hi = m.maximum.coerceAtLeast(lo + 0.001)
-                        val t = ((v - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f)
-                        val cell = androidx.compose.ui.graphics.lerp(Color(0xFF253B8F), Color(0xFFFFC247), t)
-                        Surface(Modifier.width(if (m.nx > 10) 42.dp else 54.dp).height(31.dp), color = cell, shape = RoundedCornerShape(4.dp)) {
-                            Box(contentAlignment = Alignment.Center) { Text(String.format(java.util.Locale.US, "%.1f", v), color = Color.White, fontSize = if (m.nx > 10) 8.sp else 10.sp, fontWeight = FontWeight.Bold) }
+            items(m.ny, key = { "matrix-row-" + it }) { iy ->
+                val y = m.yCoordinates.getOrNull(iy) ?: iy.toDouble()
+                val direction = m.directionLabels.getOrNull(iy).orEmpty()
+                Row(Modifier.horizontalScroll(sharedXScroll), verticalAlignment = Alignment.CenterVertically) {
+                    MatrixLabelCell((if (direction.isNotBlank()) direction + " " else "") + "%.2f".format(java.util.Locale.US, y), 64.dp, 34.dp, true)
+                    Canvas(Modifier.width(cellWidth * m.nx).height(34.dp)) {
+                        val cw = cellWidth.toPx()
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.WHITE
+                            textAlign = android.graphics.Paint.Align.CENTER
+                            textSize = (if (m.nx > 10) 8 else 10).dp.toPx()
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        }
+                        for (ix in 0 until m.nx) {
+                            val value = m.valueAt(ix, iy)
+                            val t = ((value - low) / (high - low)).toFloat().coerceIn(0f, 1f)
+                            val cell = androidx.compose.ui.graphics.lerp(Color(0xFF253B8F), Color(0xFFFFC247), t)
+                            drawRect(cell, topLeft = androidx.compose.ui.geometry.Offset(ix * cw, 0f), size = androidx.compose.ui.geometry.Size(cw - 2.dp.toPx(), size.height))
+                            drawContext.canvas.nativeCanvas.drawText("%.1f".format(java.util.Locale.US, value), ix * cw + cw / 2f, size.height / 2f + 3.dp.toPx(), paint)
                         }
                     }
                 }
             }
         }
         Text("X: coordenada transversal local de cada pista • Y: posição longitudinal do trecho. Valores em lux.", color = MUTED, fontSize = 9.sp)
+    }
+
+    @Composable private fun MatrixLabelCell(label: String, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, accent: Boolean) {
+        Canvas(Modifier.width(width).height(height)) {
+            drawRoundRect(Color(0xFF1C2B45))
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (accent) android.graphics.Color.rgb(66, 217, 208) else android.graphics.Color.WHITE
+                textSize = if (accent) 8.dp.toPx() else 8.dp.toPx()
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = if (accent) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+            }
+            drawContext.canvas.nativeCanvas.drawText(label, size.width / 2f, size.height / 2f + 3.dp.toPx(), paint)
+        }
     }
 
     @Composable private fun MetricPanel(m: Metrics) {
