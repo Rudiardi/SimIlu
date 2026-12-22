@@ -78,7 +78,13 @@ class MainActivity : ComponentActivity() {
         var pole by remember { mutableFloatStateOf(9f) }; var outreach by remember { mutableFloatStateOf(1f) }
         var sidewalk by remember { mutableFloatStateOf(1.5f) }; var offset by remember { mutableFloatStateOf(0.5f) }; var median by remember { mutableFloatStateOf(0f) }
         var arrangement by remember { mutableStateOf(LightingArrangement.UNILATERAL) }; var trafficDirections by remember { mutableIntStateOf(1) }; var lanesPerDirection by remember { mutableIntStateOf(2) }; var polePlacement by remember { mutableStateOf(PolePlacement.LATERAL) }
-        var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }; var fastRotationPending by remember { mutableStateOf(false) }
+        var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }
+        var resultsStale by remember { mutableStateOf(false) }
+        var calculationRequest by remember { mutableIntStateOf(0) }
+        var calculationDelay by remember { mutableLongStateOf(2000L) }
+        var manualCalculation by remember { mutableStateOf(false) }
+        fun requestAutomaticCalculation(delayMs: Long = 2000L) { calculationDelay = delayMs; manualCalculation = false; calculationRequest++ }
+        fun markTextEdited() { resultsStale = true }
         var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }
         val imeVisible = WindowInsets.isImeVisible
         var roadView by remember { mutableStateOf<RoadView?>(null) }
@@ -91,40 +97,35 @@ class MainActivity : ComponentActivity() {
             if (uri != null) lifecycleScope.launch {
                 try {
                     val raw = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("Não foi possível ler o arquivo.") }
-                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null
+                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; resultsStale = false; requestAutomaticCalculation(2000L); fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null
                 } catch (e: Exception) { errorMessage = e.message ?: "Falha ao interpretar IES." }
             }
         }
         val config = RoadConfig(roadWidth = road.toDouble(), spacing = spacing.toDouble(), mountingHeight = height.toDouble(), poleHeight = pole.toDouble(), armLength = arm.toDouble(), outreach = outreach.toDouble(), armRise = 0.4, sidewalkWidth = sidewalk.toDouble(), curbOffset = offset.toDouble(), medianWidth = median.toDouble(), arrangement = arrangement, trafficDirections = trafficDirections, lanesPerDirection = lanesPerDirection, polePlacement = polePlacement)
-        LaunchedEffect(ies, config, mf, flux, tilt, azimuth, refinedGrid) {
-            val source = ies
-            val fastRotation = fastRotationPending
-            // O botão de giro usa 300 ms; as demais alterações usam 2 s.
-            fastRotationPending = false
-            if (source == null) {
-                metrics = null
-                busy = false
-            } else {
-                delay(if (fastRotation) 300L else 2000L)
-                busy = true
-                try {
-                    val calculated = withContext(Dispatchers.Default) {
-                        LightingEngine.calculate(source, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), refinedGrid)
-                    }
-                    metrics = calculated
-                    errorMessage = null
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    errorMessage = e.message ?: "Falha no cálculo automático."
-                } finally {
-                    busy = false
+        LaunchedEffect(calculationRequest, manualCalculation) {
+            if (ies == null) { busy = false; return@LaunchedEffect }
+            val immediate = manualCalculation
+            if (!immediate) delay(calculationDelay)
+            busy = true
+            try {
+                val source = ies ?: return@LaunchedEffect
+                val calculated = withContext(Dispatchers.Default) {
+                    LightingEngine.calculate(source, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), refinedGrid)
                 }
+                metrics = calculated
+                resultsStale = false
+                errorMessage = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Falha no cálculo."
+            } finally {
+                busy = false
             }
         }
         MaterialTheme(colorScheme = darkColorScheme(primary = PURPLE, secondary = AQUA, background = BG, surface = CARD, onBackground = TXT, onSurface = TXT, surfaceVariant = CARD2, onSurfaceVariant = MUTED)) {
             if (showMatrix && metrics != null) {
-                MatrixDetailScreen(metrics!!, ies, azimuth, refinedGrid, busy, { refinedGrid = it }, { showMatrix = false })
+                MatrixDetailScreen(metrics!!, ies, azimuth, refinedGrid, busy, { refinedGrid = it; resultsStale = true; requestAutomaticCalculation(2000L) }, { showMatrix = false })
             } else {
             Column(Modifier.fillMaxSize().background(BG).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(Modifier.fillMaxWidth().background(CARD).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -142,7 +143,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (heat && metrics != null) {
-                    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp), color = CARD, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
+                    Surface(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }.padding(horizontal = 12.dp), color = CARD, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("ILUMINÂNCIA • lx", color = TXT, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -156,18 +157,20 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = TXT, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("Configure a via e execute a análise", color = MUTED, fontSize = 12.sp) }
-                        AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else "Cálculo automático") })
+                        AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else if (resultsStale) "Pendente • Simular" else "Resultados atualizados") })
                     }
-                    metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { MetricPanel(m); OutlinedButton(onClick = { showMatrix = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = AQUA), border = BorderStroke(1.dp, AQUA), shape = RoundedCornerShape(11.dp)) { Text("Ver matriz detalhada e resultados") } } }
+                    metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (resultsStale) Text("Resultados desatualizados – toque em Simular", color = Color(0xFFFFC66D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }) { MetricPanel(m) }; OutlinedButton(onClick = { showMatrix = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = AQUA), border = BorderStroke(1.dp, AQUA), shape = RoundedCornerShape(11.dp)) { Text("Ver matriz detalhada e resultados") } } }
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CloudUpload, null, tint = AQUA); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = TXT, fontWeight = FontWeight.Bold) }
                             Text(fileName, color = MUTED, fontSize = 11.sp)
                             OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar arquivo .IES") }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it } }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                NumericField("Rotação (°)", azimuth, Modifier.fillMaxWidth(), 0f..359f) { azimuth = it }
-                                OutlinedButton(onClick = { fastRotationPending = true; azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, modifier = Modifier.fillMaxWidth()) { Text("Girar luminária 90° • ${azimuth.toInt()}°") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it; markTextEdited() }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it; markTextEdited() } }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it; markTextEdited() }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                NumericField("Rotação (°)", azimuth, Modifier.fillMaxWidth(), 0f..359f) { azimuth = it; markTextEdited() }
+                                OutlinedButton(onClick = { requestAutomaticCalculation(300L); azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, modifier = Modifier.fillMaxWidth()) { Text("Girar luminária 90° • ${azimuth.toInt()}°") }
                             } }
                         }
                     }
@@ -175,28 +178,28 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Tune, null, tint = PURPLE); Spacer(Modifier.width(8.dp)); Text("Geometria da via", color = TXT, fontWeight = FontWeight.Bold) }
                             Text("Arraste o controle ou digite diretamente o valor.", color = MUTED, fontSize = 11.sp)
-                            GeometryControl("Largura da pista", road, 4f..20f, "m") { road = it }
-                            GeometryControl("Vão entre postes", spacing, 2f..200f, "m") { spacing = it }
-                            GeometryControl("Altura de montagem", height, 4f..20f, "m") { height = it }
-                            GeometryControl("Comprimento do braço", arm, 0.3f..5f, "m") { arm = it }
+                            GeometryControl("Largura da pista", road, 4f..20f, "m", { road = it; requestAutomaticCalculation() }, { road = it; markTextEdited() })
+                            GeometryControl("Vão entre postes", spacing, 2f..200f, "m", { spacing = it; requestAutomaticCalculation() }, { spacing = it; markTextEdited() })
+                            GeometryControl("Altura de montagem", height, 4f..20f, "m", { height = it; requestAutomaticCalculation() }, { height = it; markTextEdited() })
+                            GeometryControl("Comprimento do braço", arm, 0.3f..5f, "m", { arm = it; requestAutomaticCalculation() }, { arm = it; markTextEdited() })
                             Text("Disposição dos postes", color = MUTED, fontSize = 11.sp)
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(LightingArrangement.UNILATERAL to "Unilateral", LightingArrangement.ALTERNATING to "Alternada", LightingArrangement.OPPOSITE to "Oposta").forEach { (v, label) -> FilterChip(selected = arrangement == v, onClick = { arrangement = v }, label = { Text(label) }) }
+                                listOf(LightingArrangement.UNILATERAL to "Unilateral", LightingArrangement.ALTERNATING to "Alternada", LightingArrangement.OPPOSITE to "Oposta").forEach { (v, label) -> FilterChip(selected = arrangement == v, onClick = { arrangement = v; requestAutomaticCalculation() }, label = { Text(label) }) }
                             }
                             Text("Sentidos de circulação", color = MUTED, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1; polePlacement = PolePlacement.LATERAL }, label = { Text("Mão única") })
-                                FilterChip(selected = trafficDirections == 2, onClick = { trafficDirections = 2 }, label = { Text("Mão dupla") })
+                                FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1; polePlacement = PolePlacement.LATERAL; requestAutomaticCalculation() }, label = { Text("Mão única") })
+                                FilterChip(selected = trafficDirections == 2, onClick = { trafficDirections = 2; requestAutomaticCalculation() }, label = { Text("Mão dupla") })
                             }
                             Text("Faixas de rolamento por sentido", color = MUTED, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                (1..4).forEach { n -> FilterChip(selected = lanesPerDirection == n, onClick = { lanesPerDirection = n }, label = { Text(n.toString() + if (n == 1) " faixa" else " faixas") }) }
+                                (1..4).forEach { n -> FilterChip(selected = lanesPerDirection == n, onClick = { lanesPerDirection = n; requestAutomaticCalculation() }, label = { Text(n.toString() + if (n == 1) " faixa" else " faixas") }) }
                             }
                             Text("Posicionamento do posteamento", color = MUTED, fontSize = 11.sp)
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = polePlacement == PolePlacement.LATERAL, onClick = { polePlacement = PolePlacement.LATERAL }, label = { Text("Lateral") })
-                                FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL; trafficDirections = 2; if (median < 0.8f) median = 2f }, label = { Text("Central") })
-                                FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH; trafficDirections = 2; if (median < 0.8f) median = 2f }, label = { Text("Lateral + central") })
+                                FilterChip(selected = polePlacement == PolePlacement.LATERAL, onClick = { polePlacement = PolePlacement.LATERAL; requestAutomaticCalculation() }, label = { Text("Lateral") })
+                                FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Central") })
+                                FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Lateral + central") })
                             }
                             if (polePlacement != PolePlacement.LATERAL && (median < 0.8f || trafficDirections != 2)) {
                                 Text(if (trafficDirections != 2) "O posteamento central exige via de mão dupla e canteiro central." else "Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = Color(0xFFFFC66D), fontSize = 10.sp)
@@ -206,15 +209,16 @@ class MainActivity : ComponentActivity() {
                     Card(colors = CardDefaults.cardColors(containerColor = CARD), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Parâmetros complementares", color = TXT, fontWeight = FontWeight.Bold); Text("Somente digitação • valores padrão editáveis", color = MUTED, fontSize = 11.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Altura do poste (m)", pole, Modifier.weight(1f), 1f..30f) { pole = it }; NumericField("Avanço (m)", outreach, Modifier.weight(1f), 0f..6f) { outreach = it } }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Calçada (m)", sidewalk, Modifier.weight(1f), 0f..10f) { sidewalk = it }; NumericField("Recuo (m)", offset, Modifier.weight(1f), 0f..5f) { offset = it } }
-                            NumericField("Canteiro central (m)", median, Modifier.fillMaxWidth(), 0f..20f) { median = it }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Altura do poste (m)", pole, Modifier.weight(1f), 1f..30f) { pole = it; markTextEdited() }; NumericField("Avanço (m)", outreach, Modifier.weight(1f), 0f..6f) { outreach = it; markTextEdited() } }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Calçada (m)", sidewalk, Modifier.weight(1f), 0f..10f) { sidewalk = it; markTextEdited() }; NumericField("Recuo (m)", offset, Modifier.weight(1f), 0f..5f) { offset = it; markTextEdited() } }
+                            NumericField("Canteiro central (m)", median, Modifier.fillMaxWidth(), 0f..20f) { median = it; markTextEdited() }
                             OutlinedButton(onClick = { val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED; if (gpsRunning) { tracker.stop(); gpsRunning = false; gpsDone = true } else if (fine || coarse) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) { Text(if (gpsRunning) "Finalizar caminhada • " + "%.1f".format(gpsMeters) + " m" else "Medir vão entre postes por GPS") }
                             if (gpsDone && gpsMeters >= 2.0) TextButton(onClick = { spacing = gpsMeters.toFloat().coerceIn(2f, 200f); gpsDone = false }) { Text("Aplicar distância medida ao vão") }
                             gpsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
                         }
                     }
                     errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
+                    if (ies != null) OutlinedButton(onClick = { manualCalculation = true; calculationRequest++; resultsStale = true }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(if (busy) "Calculando…" else "Simular") }
                     Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MUTED, fontSize = 10.sp)
                 }
             }
@@ -248,10 +252,10 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) PURPLE else Color(0xCC0A1020), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = TXT, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
 
-    @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, change: (Float) -> Unit) {
+    @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sliderChange: (Float) -> Unit, textChange: (Float) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = TXT, fontSize = 12.sp); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = MaterialTheme.typography.labelLarge.copy(color = AQUA), suffix = { Text(unit, color = MUTED, fontSize = 10.sp) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(8.dp)) }
-            Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = change, valueRange = range)
+            Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = sliderChange, valueRange = range)
         }
     }
 
