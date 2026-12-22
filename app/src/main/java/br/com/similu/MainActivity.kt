@@ -138,24 +138,18 @@ class MainActivity : ComponentActivity() {
                         Column { Text("SIMILU", color = TXT, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp); Text("SIMULAÇÃO VIÁRIA", color = MUTED, fontSize = 10.sp, letterSpacing = 1.5.sp) }
                         Surface(color = CARD2, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
-                    Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else Modifier.weight(0.52f)).padding(12.dp)) {
+                    Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else Modifier.weight(0.75f).heightIn(min = 260.dp)).padding(12.dp)) {
                         AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat) })
-                        Column(Modifier.align(Alignment.TopStart).padding(12.dp)) { Text("PRÉ-VISUALIZAÇÃO 3D", color = TXT, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text("Geometria atualizada ao mover os controles", color = MUTED, fontSize = 10.sp) }
+                        Column(Modifier.align(Alignment.TopStart).padding(12.dp)) { Text("PRÉ-VISUALIZAÇÃO 3D", color = TXT, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text("${road.toUi()} m pista • ${spacing.toUi()} m vão • ${height.toUi()} m altura", color = MUTED, fontSize = 10.sp) }
                         Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             ModeChip(if (topView) "3D" else "2D", topView) { topView = !topView }; ModeChip(if (heat) "Lux" else "Cena", heat) { heat = !heat }
                         }
-                        Surface(Modifier.align(Alignment.BottomStart).padding(10.dp), color = Color(0xCC0A1020), shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
-                            Text(road.toUi() + " m pista • " + spacing.toUi() + " m vão • " + height.toUi() + " m altura", Modifier.padding(9.dp), color = AQUA, fontSize = 10.sp)
-                        }
-                    }
-                    if (heat && metrics != null) {
-                        Surface(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }.padding(horizontal = 12.dp), color = CARD, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
-                            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("ILUMINÂNCIA • lx", color = TXT, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        if (heat && metrics != null) {
+                            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = Color(0xCC101827), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
+                                Row(Modifier.padding(horizontal = 5.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                                     val stops = listOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
                                     val labels = listOf("0","1,25","2,5","3,75","5","6,25","7,5","8,75","≥10")
-                                    stops.forEachIndexed { i, c -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.width(20.dp).height(7.dp).background(Color(c), RoundedCornerShape(2.dp))); Text(labels[i], color = TXT, fontSize = 7.sp) } }
+                                    stops.forEachIndexed { i, color -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.width(18.dp).height(6.dp).background(Color(color), RoundedCornerShape(2.dp))); Text(labels[i], color = Color.White, fontSize = 7.sp) } }
                                 }
                             }
                         }
