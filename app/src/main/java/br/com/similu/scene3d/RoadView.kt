@@ -53,6 +53,7 @@ class RoadView(context: Context) : GLSurfaceView(context) {
             requestRender()
         }
     }
+    fun setThemeDark(dark: Boolean) { if (renderer3d.darkTheme != dark) { renderer3d.darkTheme = dark; requestRender() } }
     fun setDisplayMode(top: Boolean, heat: Boolean) {
         if (renderer3d.topView != top || renderer3d.heatMode != heat) {
             renderer3d.topView = top
@@ -108,6 +109,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     @Volatile var trafficDirections=1
     @Volatile var polePlacement=0
     @Volatile var topView=false
+    @Volatile var darkTheme=true
     @Volatile var heatMode=false
     @Volatile var metrics: Metrics?=null
     private var program=0
@@ -129,7 +131,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     fun invalidateHeatmap() { heatSignature = 0; heatMetrics = null; heatGeneration++ }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES20.glClearColor(0.035f,0.055f,0.09f,1f)
+        applyBackground()
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         val vs="attribute vec3 p; attribute vec2 uv; uniform mat4 m; varying vec2 vUv; void main(){gl_Position=m*vec4(p,1.0);vUv=uv;}"
         val fs="precision mediump float; varying vec2 vUv; uniform vec4 color; uniform sampler2D heatTexture; uniform float textured; void main(){vec4 tex=texture2D(heatTexture,vUv);gl_FragColor=mix(color,tex,textured);}"
@@ -146,11 +148,13 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         heatTextureIds=IntArray(2)
         heatSignature=0
     }
+    private fun applyBackground() { if (darkTheme) GLES20.glClearColor(0.035f,0.055f,0.09f,1f) else GLES20.glClearColor(0.96f,0.97f,0.985f,1f) }
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         GLES20.glViewport(0,0,w,h)
         aspect=w.toFloat()/h.coerceAtLeast(1)
     }
     override fun onDrawFrame(gl: GL10?) {
+        applyBackground()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
         val projection=FloatArray(16)
