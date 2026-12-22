@@ -255,6 +255,13 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun PolarPhotometryChart(ies: Photometry) {
+        val polarPlot = remember(ies) {
+            val flux = ies.effectiveFluxLumens().coerceAtLeast(1.0)
+            val planes = listOf(0.0, 180.0, 90.0, 270.0)
+            val curves = planes.map { c -> (0..180).map { g -> ies.intensity(c, g.toDouble()) * 1000.0 / flux } }
+            val peak = curves.flatten().maxOrNull() ?: 0.0
+            Pair(maxOf(1400.0, kotlin.math.ceil(peak / 200.0) * 200.0), curves)
+        }
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFFD5DCE5))) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("CURVA FOTOMÉTRICA POLAR", color = Color(0xFF263238), fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -266,13 +273,7 @@ class MainActivity : ComponentActivity() {
                     val cx = w / 2f
                     val cy = 24.dp.toPx()
                     val radius = min(w / 2f - 38.dp.toPx(), h - 58.dp.toPx()).coerceAtLeast(1f)
-                    val fluxLm = ies.effectiveFluxLumens().coerceAtLeast(1.0)
-                    val planes = listOf(0.0, 180.0, 90.0, 270.0)
-                    var peak = 0.0
-                    for (c in planes) for (g in 0..180) {
-                        peak = maxOf(peak, ies.intensity(c, g.toDouble()) * 1000.0 / fluxLm)
-                    }
-                    val scale = maxOf(1400.0, kotlin.math.ceil(peak / 200.0) * 200.0)
+                    val scale = polarPlot.first
                     val ringColor = Color(0xFFB8C1CC)
                     val axisColor = Color(0xFF66717D)
                     val native = drawContext.canvas.nativeCanvas
@@ -289,10 +290,10 @@ class MainActivity : ComponentActivity() {
                         drawLine(axisColor.copy(alpha = 0.65f), androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(x, y), 0.75.dp.toPx())
                     }
                     drawCircle(Color(0xFF374151), 2.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
-                    fun plot(c: Double, left: Boolean, color: Color) {
+                    fun plot(curveIndex: Int, left: Boolean, color: Color) {
                         val path = Path()
                         for (gamma in 0..180) {
-                            val cdKlm = ies.intensity(c, gamma.toDouble()) * 1000.0 / fluxLm
+                            val cdKlm = polarPlot.second[curveIndex][gamma]
                             val r = (cdKlm / scale).coerceIn(0.0, 1.0) * radius
                             val a = Math.toRadians(gamma.toDouble())
                             val sign = if (left) -1f else 1f
@@ -302,10 +303,10 @@ class MainActivity : ComponentActivity() {
                         }
                         drawPath(path, color, style = Stroke(2.2.dp.toPx()))
                     }
-                    plot(0.0, false, Color(0xFFD32F2F))
-                    plot(180.0, true, Color(0xFFD32F2F))
-                    plot(90.0, false, Color(0xFF1565C0))
-                    plot(270.0, true, Color(0xFF1565C0))
+                    plot(0, false, Color(0xFFD32F2F))
+                    plot(1, true, Color(0xFFD32F2F))
+                    plot(2, false, Color(0xFF1565C0))
+                    plot(3, true, Color(0xFF1565C0))
                     val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(48, 57, 66)
                         textSize = 9.dp.toPx()
