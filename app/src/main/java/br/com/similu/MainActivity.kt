@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clipToBounds
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -91,7 +92,8 @@ class MainActivity : ComponentActivity() {
         var manualCalculation by remember { mutableStateOf(false) }
         fun requestAutomaticCalculation(delayMs: Long = 2000L) { calculationDelay = delayMs; manualCalculation = false; calculationRequest++ }
         fun markTextEdited() { resultsStale = true }
-        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
+        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }; var previewCollapsed by remember { mutableStateOf(false) }; val controlsScrollState = rememberScrollState(); var previousControlsScroll by remember { mutableIntStateOf(0) }
+        LaunchedEffect(controlsScrollState.value) { val current = controlsScrollState.value; if (current > previousControlsScroll + 3) previewCollapsed = true else if (current < previousControlsScroll - 3) previewCollapsed = false; previousControlsScroll = current }
         val imeVisible = WindowInsets.isImeVisible
         var roadView by remember { mutableStateOf<RoadView?>(null) }
         LaunchedEffect(imeVisible, roadView, selectedTab) { roadView?.let { if (imeVisible || selectedTab != SimIluTab.SIMULACAO) it.onPause() else it.onResume() } }
@@ -140,9 +142,9 @@ class MainActivity : ComponentActivity() {
                         Column { Text("SIMILU", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp); Text("SIMULAÇÃO VIÁRIA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 1.5.sp) }
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
-                    Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else Modifier.weight(0.75f).heightIn(min = 260.dp)).padding(12.dp)) {
+                    Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else if (previewCollapsed) Modifier.height(56.dp) else Modifier.weight(0.47f).heightIn(min = 220.dp)).padding(12.dp).clipToBounds()) {
                         AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat); view.setThemeDark(darkTheme) })
-                        Column(Modifier.align(Alignment.TopStart).padding(12.dp)) { Text("PRÉ-VISUALIZAÇÃO 3D", color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text("${road.toUi()} m pista • ${spacing.toUi()} m vão • ${height.toUi()} m altura", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp) }
+                        Row(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)).clickable { previewCollapsed = !previewCollapsed }.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (previewCollapsed) "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m • ${spacing.toUi()} m • ${height.toUi()} m" else "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m pista • ${spacing.toUi()} m vão • ${height.toUi()} m altura", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold); if (previewCollapsed) Text("  ↑", color = AQUA, fontSize = 12.sp) }
                         Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             ModeChip(if (topView) "3D" else "2D", topView) { topView = !topView }; ModeChip(if (heat) "Lux" else "Cena", heat) { heat = !heat }
                         }
@@ -156,7 +158,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(controlsScrollState).imePadding().padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("Configure a via e execute a análise", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
                             AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else if (resultsStale) "Pendente • Simular" else "Resultados atualizados") })
