@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -43,16 +44,17 @@ fun SimIluNavigationLayout(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val stateHolder = rememberSaveableStateHolder()
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         if (wide) {
             Row(Modifier.fillMaxSize()) {
                 if (!imeVisible) NavigationRail(selected, onSelected)
-                Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+                Box(Modifier.weight(1f).fillMaxHeight()) { stateHolder.SaveableStateProvider(selected.name) { content() } }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                Box(Modifier.weight(1f).fillMaxWidth()) { stateHolder.SaveableStateProvider(selected.name) { content() } }
                 if (!imeVisible) FloatingNavigationBar(selected, onSelected)
             }
         }
