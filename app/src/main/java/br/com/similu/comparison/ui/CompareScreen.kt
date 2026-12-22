@@ -61,6 +61,9 @@ fun CompareScreen(config: RoadConfig, tilt: Double, refined: Boolean, onEditSimu
             finally { loading=false }
         }
     }
+    LaunchedEffect(state.iesA,state.iesB) {
+        if (state.iesA != null && state.iesB != null) { delay(2000); calculate() }
+    }
     LaunchedEffect(state.rotationA,state.rotationB) {
         if (state.iesA != null && state.iesB != null) { delay(300); calculate() }
     }
@@ -155,6 +158,6 @@ private fun CompareRow(label:String,a:Double,b:Double,difference:Double) {
         Text(label,color=Txt,fontSize=11.sp,modifier=Modifier.weight(1f))
         Text("%.2f".format(a),color=Txt,fontSize=11.sp,modifier=Modifier.weight(1f))
         Text("%.2f".format(b),color=Txt,fontSize=11.sp,modifier=Modifier.weight(1f))
-        Text("Δ %.2f".format(difference),color=Aqua,fontSize=10.sp,modifier=Modifier.weight(1.2f))
+        Text("Δ %.2f (%.1f%%)".format(difference, if (a != 0.0) difference / kotlin.math.abs(a) * 100.0 else 0.0),color=Aqua,fontSize=10.sp,modifier=Modifier.weight(1.2f))
     }
 }
