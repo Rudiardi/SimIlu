@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
-                    if (ies != null) OutlinedButton(onClick = { manualCalculation = true; calculationRequest++; resultsStale = true }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(if (busy) "Calculando…" else "Simular") }
+                    if (ies != null) OutlinedButton(onClick = { manualCalculation = true; calculationRequest++; resultsStale = true }, modifier = Modifier.fillMaxWidth(), enabled = ies != null) { Text(if (busy) "Recalcular agora" else "Simular") }
                     Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MUTED, fontSize = 10.sp)
                 }
             }
