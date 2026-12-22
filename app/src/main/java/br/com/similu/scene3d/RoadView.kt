@@ -123,7 +123,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     private val heatExecutor = Executors.newSingleThreadExecutor()
     private val pendingHeatPixels = AtomicReference<HeatPixels?>(null)
     @Volatile private var heatGeneration = 0
-    @Volatile var requestFrame: (() -> Unit)? = null
+    @Volatile public var requestFrame: (() -> Unit)? = null
     private data class HeatPixels(val generation: Int, val width: Int, val height: Int, val bytes: ByteBuffer)
     private var aspect=1f
     fun invalidateHeatmap() { heatSignature = 0; heatMetrics = null; heatGeneration++ }
