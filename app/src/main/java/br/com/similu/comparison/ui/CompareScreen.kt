@@ -286,9 +286,9 @@ private fun SummarySection(state: CompareTabState) {
             if (powerA != null && powerB != null && powerA > 0.0 && powerB > 0.0) {
                 val lower = minOf(powerA, powerB); val higher = maxOf(powerA, powerB)
                 add("${if (powerA < powerB) "A" else "B"} consome ${percent(higher - lower, higher)} menos potência.")
-                val efficacyA = result.a.average / powerA
-                val efficacyB = result.b.average / powerB
-                add("Eficácia média instalada: A ${efficacyA.toUi()} e B ${efficacyB.toUi()} lx/W.")
+                val efficacyA = (state.iesA?.effectiveFluxLumens() ?: 0.0) / powerA
+                val efficacyB = (state.iesB?.effectiveFluxLumens() ?: 0.0) / powerB
+                add("Eficácia luminosa: A ${efficacyA.toUi()} e B ${efficacyB.toUi()} lm/W.")
             } else add("Eficácia lm/W indisponível: informe a potência de entrada de A e B.")
             add("U₀: A ${result.a.uniformity.toUi()}; B ${result.b.uniformity.toUi()}.")
         }
