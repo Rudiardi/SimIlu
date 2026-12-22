@@ -1,4 +1,4 @@
-name: Android APK Release
+name: Android APK Release and validation
 
 on:
   push:
