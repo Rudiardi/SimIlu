@@ -6,7 +6,8 @@ data class Photometry(
     val label: String, val lamps: Int, val lumensPerLamp: Double,
     val candelaMultiplier: Double, val verticalAngles: DoubleArray,
     val horizontalAngles: DoubleArray, val candela: Array<DoubleArray>,
-    val tilt: String, val photometricType: Int = 1, val ballastFactor: Double = 1.0
+    val tilt: String, val photometricType: Int = 1, val ballastFactor: Double = 1.0,
+    val inputWatts: Double = 0.0
 ) {
     fun intensity(c: Double, gamma: Double): Double {
         val h = mapHorizontal(c)
@@ -51,7 +52,7 @@ data class Photometry(
         }
         return (integral * candelaMultiplier).coerceAtLeast(0.0)
     }
-    fun effectiveFluxLumens(): Double = if (lumensPerLamp >= 0.0) lumensPerLamp else integratedFluxLumens()
+    fun effectiveFluxLumens(): Double = if (lumensPerLamp >= 0.0) lamps * lumensPerLamp else integratedFluxLumens()
 
     fun mapHorizontal(angle: Double): Double {
         if(horizontalAngles.size==1) return horizontalAngles[0]
@@ -106,13 +107,13 @@ object IesParser {
         val type=next("tipo fotométrico").toInt()
         next("unidades"); next("largura"); next("comprimento"); next("altura")
         val ballast=next("ballast factor")
-        next("future use"); next("input watts")
+        next("future use"); val inputWatts = next("input watts")
         require(type==1) { "Tipo fotométrico IES não suportado: encontrado tipo $type. Importe um arquivo LM-63 tipo C (valor 1)." }
         require(lamps>0&&nv in 2..721&&nh in 1..361) { "Dimensões IES fora do intervalo suportado." }
         val vertical=DoubleArray(nv){next("ângulo vertical")}
         val horizontal=DoubleArray(nh){next("ângulo horizontal")}
         require(vertical.asList().zipWithNext().all{(a,b)->a<b}&&horizontal.asList().zipWithNext().all{(a,b)->a<b}) { "Sequência de ângulos IES inválida ou não ordenada." }
         val cd=Array(nh){DoubleArray(nv){next("candela")}}
-        return Photometry(clean.substringBefore('\n').take(100),lamps,lumens,multiplier,vertical,horizontal,cd,tilt,type,ballast)
+        return Photometry(clean.substringBefore('\n').take(100),lamps,lumens,multiplier,vertical,horizontal,cd,tilt,type,ballast,inputWatts)
     }
 }
