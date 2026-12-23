@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.imePadding
@@ -582,7 +583,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             CompareMapMode.CORTINA -> {
                 Slider(value = state.curtainPosition, onValueChange = { value -> vm.update { it.copy(curtainPosition = value) } }, valueRange = 0.05f..0.95f)
                 ComparisonMapCanvas("Cortina A | B", a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig,
-                    selectedIndex = index, curtain = state.curtainPosition, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
+                    selectedIndex = index, curtain = state.curtainPosition, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } }, onCurtainChange = { value -> vm.update { it.copy(curtainPosition = value) } })
                 Text("A à esquerda • B à direita", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.DIFERENCA, CompareMapMode.RAZAO -> {
@@ -1026,12 +1027,12 @@ private fun HeatmapPanel(
 @Composable
 private fun ComparisonMapCanvas(
     label: String, a: List<Double>, b: List<Double>, nx: Int, ny: Int, config: RoadConfig,
-    selectedIndex: Int?, curtain: Float, onTap: (Int) -> Unit
+    selectedIndex: Int?, curtain: Float, onTap: (Int) -> Unit, onCurtainChange: (Float) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp)
         Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
-            .pointerInput(nx, ny, config) {
+            .pointerInput(nx, ny, config, curtain) {
                 detectTapGestures { tap ->
                     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
                     val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
@@ -1044,7 +1045,11 @@ private fun ComparisonMapCanvas(
                         onTap(iy * nx + ix)
                     }
                 }
-            }) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    onCurtainChange((change.position.x / size.width).coerceIn(0.05f, 0.95f))
+                }
+            }) { {
             val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
             val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
             val scale = minOf(size.width / worldW, size.height / worldL)
