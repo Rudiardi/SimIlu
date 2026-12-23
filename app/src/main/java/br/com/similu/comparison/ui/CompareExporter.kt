@@ -141,11 +141,13 @@ object CompareExporter {
     private fun drawCurves(canvas: Canvas, state: CompareTabState, x: Float, y: Float, w: Float, h: Float, paint: Paint) {
         val a = state.iesA ?: return
         val b = state.iesB ?: return
+        val scaleA = 1000.0 / a.effectiveFluxLumens().coerceAtLeast(1.0)
+        val scaleB = 1000.0 / b.effectiveFluxLumens().coerceAtLeast(1.0)
         val samples = (0..180).map { g ->
-            listOf((a.intensity(0.0,g.toDouble()) + a.intensity(180.0,g.toDouble())) * 0.5,
-                (a.intensity(90.0,g.toDouble()) + a.intensity(270.0,g.toDouble())) * 0.5,
-                (b.intensity(0.0,g.toDouble()) + b.intensity(180.0,g.toDouble())) * 0.5,
-                (b.intensity(90.0,g.toDouble()) + b.intensity(270.0,g.toDouble())) * 0.5)
+            listOf((a.intensity(0.0,g.toDouble()) + a.intensity(180.0,g.toDouble())) * 0.5 * scaleA,
+                (a.intensity(90.0,g.toDouble()) + a.intensity(270.0,g.toDouble())) * 0.5 * scaleA,
+                (b.intensity(0.0,g.toDouble()) + b.intensity(180.0,g.toDouble())) * 0.5 * scaleB,
+                (b.intensity(90.0,g.toDouble()) + b.intensity(270.0,g.toDouble())) * 0.5 * scaleB)
         }
         val peak = samples.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
         val colors = intArrayOf(0xFFFF3B30.toInt(), 0xFFFFD60A.toInt(), 0xFF0A84FF.toInt(), 0xFF30D158.toInt())
