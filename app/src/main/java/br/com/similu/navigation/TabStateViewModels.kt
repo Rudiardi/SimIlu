@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class CompareSection { RESUMO, MAPAS, CURVAS, PERFIS, VAO_MAXIMO, METAS }
+enum class CompareMapMode { LADO_A_LADO, CORTINA, DIFERENCA, RAZAO }
 
 data class CompareTabState(
     val fluxA: String = "1,0", val mfA: String = "0,8", val rotationA: String = "0",
@@ -30,7 +31,11 @@ data class CompareTabState(
     val generation: Long = 0L,
     val spanSweep: List<br.com.similu.photometry.SpanSweepPoint> = emptyList(),
     val spanSweepRunning: Boolean = false,
-    val spanSweepProgress: Int = 0
+    val spanSweepProgress: Int = 0,
+    val mapMode: CompareMapMode = CompareMapMode.LADO_A_LADO,
+    val curtainPosition: Float = 0.5f,
+    val differenceLimitLux: String = "5",
+    val selectedMapIndex: Int? = null
 )
 
 class CompareViewModel : ViewModel() {
