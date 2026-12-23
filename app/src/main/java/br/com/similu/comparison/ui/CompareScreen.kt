@@ -134,7 +134,7 @@ fun CompareScreen(
                         val ma = LightingEngine.calculate(a, cfg, mfA, fluxA, tilt, rotA, refined)
                         val mb = LightingEngine.calculate(b, cfg, mfB, fluxB, tilt, rotB, refined)
                         output += br.com.similu.photometry.SpanSweepPoint(span.toDouble(),
-                            ma.average, ma.uniformity, mb.average, mb.uniformity,
+                            ma.average, ma.minimum, ma.uniformity, mb.average, mb.minimum, mb.uniformity,
                             if (ma.maximum > 0.0) ma.minimum / ma.maximum else 0.0,
                             if (mb.maximum > 0.0) mb.minimum / mb.maximum else 0.0)
                         withContext(Dispatchers.Main) {
@@ -755,12 +755,14 @@ private fun MaxSpanSection(state: CompareTabState, onStart: () -> Unit, onCancel
             val eminTarget = state.targetEmin.toDecimalOrNull()
             val u0Target = state.targetU0.toDecimalOrNull()
             val udTarget = state.targetUd.toDecimalOrNull()
-            fun passes(em: Double, u0: Double, ud: Double): Boolean =
+            val hasTargets = emTarget != null || eminTarget != null || u0Target != null || udTarget != null
+            fun passes(em: Double, emin: Double, u0: Double, ud: Double): Boolean = hasTargets &&
                 (emTarget == null || em >= emTarget) &&
+                (eminTarget == null || emin >= eminTarget) &&
                 (u0Target == null || u0 >= u0Target) &&
                 (udTarget == null || ud >= udTarget)
-            val maxA = state.spanSweep.filter { passes(it.emA, it.u0A, it.udA) }.maxOfOrNull { it.spacing }
-            val maxB = state.spanSweep.filter { passes(it.emB, it.u0B, it.udB) }.maxOfOrNull { it.spacing }
+            val maxA = state.spanSweep.filter { passes(it.emA, it.eminA, it.u0A, it.udA) }.maxOfOrNull { it.spacing }
+            val maxB = state.spanSweep.filter { passes(it.emB, it.eminB, it.u0B, it.udB) }.maxOfOrNull { it.spacing }
             Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("EM MÉDIA × VÃO", color = Aqua, fontSize = 10.sp)
@@ -773,7 +775,7 @@ private fun MaxSpanSection(state: CompareTabState, onStart: () -> Unit, onCancel
                         val gain = (1000.0 / maxA - 1000.0 / maxB) / (1000.0 / maxB) * 100.0
                         Text("Variação de postes/km de A em relação a B: ${String.format(Locale.US, "%+.1f%%", gain)}",
                             color = Aqua, fontSize = 10.sp)
-                    } else Text("Preencha as metas em Metas para identificar o maior vão admissível.", color = Muted, fontSize = 9.sp)
+                    } else Text("Preencha pelo menos uma meta em Metas para identificar o maior vão admissível.", color = Muted, fontSize = 9.sp)
                 }
             }
         }
