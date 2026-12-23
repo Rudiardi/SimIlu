@@ -79,25 +79,20 @@ fun CompareScreen(
     val scope = rememberCoroutineScope()
     var calculationJob by remember { mutableStateOf<Job?>(null) }
     var spanSweepJob by remember { mutableStateOf<Job?>(null) }
-    var autoRecalcAllowed by remember { mutableStateOf(false) }
-    var autoRecalcDelayMs by remember { mutableStateOf(2000L) }
 
     LaunchedEffect(config) { vm.initializeGeometry(config) }
 
     fun updateCalculationParameters(autoDelayMs: Long? = null, transform: (CompareTabState) -> CompareTabState) {
-        autoRecalcAllowed = autoDelayMs != null
-        if (autoDelayMs != null) autoRecalcDelayMs = autoDelayMs
         calculationJob?.cancel()
         calculationJob = null
         spanSweepJob?.cancel()
         vm.cancelCalculation()
-        vm.update { transform(it).copy(stale = true, spanSweepRunning = false) }
+        vm.update { transform(it).copy(stale = true, spanSweepRunning = false, autoRecalcPending = autoDelayMs != null, autoRecalcDelayMs = autoDelayMs ?: it.autoRecalcDelayMs) }
     }
 
     fun calculate(snapshot: CompareTabState = state) {
-        autoRecalcAllowed = false
         spanSweepJob?.cancel()
-        vm.update { it.copy(spanSweepRunning = false) }
+        vm.update { it.copy(spanSweepRunning = false, autoRecalcPending = false) }
         val a = snapshot.iesA
         val b = snapshot.iesB
         if (a == null || b == null) {
@@ -183,10 +178,10 @@ fun CompareScreen(
         }
     }
 
-    LaunchedEffect(state.roadConfig, state.iesA, state.iesB, state.rotationA, state.rotationB, autoRecalcAllowed, autoRecalcDelayMs) {
-        if (autoRecalcAllowed && state.iesA != null && state.iesB != null) {
-            delay(autoRecalcDelayMs)
-            if (autoRecalcAllowed) calculate(vm.state.value)
+    LaunchedEffect(state.roadConfig, state.iesA, state.iesB, state.rotationA, state.rotationB, state.autoRecalcPending, state.autoRecalcDelayMs) {
+        if (state.autoRecalcPending && state.iesA != null && state.iesB != null) {
+            delay(state.autoRecalcDelayMs)
+            if (vm.state.value.autoRecalcPending) calculate(vm.state.value)
         }
     }
     DisposableEffect(Unit) {
