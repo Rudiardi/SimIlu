@@ -40,6 +40,7 @@ data class CompareTabState(
     val selected3dA: Boolean = true,
     val heat3d: Boolean = false,
     val map3dExpanded: Boolean = false,
+    val map3dCompact: Boolean = false,
     val curveA0Visible: Boolean = true,
     val curveA90Visible: Boolean = true,
     val curveB0Visible: Boolean = true,
