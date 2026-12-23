@@ -421,26 +421,103 @@ private fun CurvesSection(state: CompareTabState) {
 private fun ProfilesSection(state: CompareTabState) {
     val r = state.result
     if (r == null) { EmptySection("Perfis", "Calcule A e B para gerar os perfis."); return }
-    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
-        Column(Modifier.padding(10.dp)) {
-            Text("PERFIL LONGITUDINAL • EIXO DA PISTA", color = Aqua, fontSize = 10.sp)
-            ProfileChart(r.a.grid.take(r.a.ny).ifEmpty { listOf(0.0) }, r.b.grid.take(r.b.ny).ifEmpty { listOf(0.0) })
+    val profilesA = remember(r.a) { br.com.similu.photometry.ComparisonAnalytics.profiles(r.a) }
+    val profilesB = remember(r.b) { br.com.similu.photometry.ComparisonAnalytics.profiles(r.b) }
+    val distributionA = remember(r.a.grid, r.b.grid) {
+        br.com.similu.photometry.ComparisonAnalytics.distribution(r.a.grid, maxOf(r.a.maximum, r.b.maximum))
+    }
+    val distributionB = remember(r.a.grid, r.b.grid) {
+        br.com.similu.photometry.ComparisonAnalytics.distribution(r.b.grid, maxOf(r.a.maximum, r.b.maximum))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("PERFIL LONGITUDINAL • EIXO CENTRAL DA PISTA", color = Aqua, fontSize = 10.sp)
+                Text("Coluna central da grade; eixo Y percorre o vão.", color = Muted, fontSize = 9.sp)
+                ProfileChart(profilesA.longitudinal, profilesB.longitudinal, true)
+                Text("A • vermelho     B • azul     |     postes nas extremidades do vão", color = Muted, fontSize = 9.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("PERFIL TRANSVERSAL • SOB O POSTE", color = Aqua, fontSize = 10.sp)
+                ProfileChart(profilesA.underPole, profilesB.underPole, false)
+                Text("PERFIL TRANSVERSAL • MEIO DO VÃO", color = Aqua, fontSize = 10.sp)
+                ProfileChart(profilesA.midSpan, profilesB.midSpan, false)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("DISTRIBUIÇÃO ACUMULADA", color = Aqua, fontSize = 10.sp)
+                Text("% da área da pista com iluminância ≥ x lx", color = Muted, fontSize = 9.sp)
+                CumulativeChart(distributionA.areaPercentAtOrAbove, distributionB.areaPercentAtOrAbove)
+                Text("A • vermelho     B • azul", color = Muted, fontSize = 9.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("HISTOGRAMA DE ILUMINÂNCIA", color = Aqua, fontSize = 10.sp)
+                HistogramChart(distributionA.histogram, distributionB.histogram)
+                Text("Classes de lux com a mesma faixa para A e B.", color = Muted, fontSize = 9.sp)
+            }
         }
     }
 }
 
 @Composable
-private fun ProfileChart(a: List<Double>, b: List<Double>) {
-    Canvas(Modifier.fillMaxWidth().height(170.dp)) {
+private fun ProfileChart(a: List<Double>, b: List<Double>, markPosts: Boolean) {
+    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
         val max = (a + b).maxOrNull()?.coerceAtLeast(0.001) ?: 1.0
+        if (markPosts && size.width > 0f) {
+            drawLine(Color.White.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(1f, 0f),
+                androidx.compose.ui.geometry.Offset(1f, size.height), 1.dp.toPx())
+            drawLine(Color.White.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(size.width - 1f, 0f),
+                androidx.compose.ui.geometry.Offset(size.width - 1f, size.height), 1.dp.toPx())
+        }
         listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
-            val path = Path()
-            values.forEachIndexed { i, value ->
-                val x = if (values.size <= 1) 0f else size.width * i / (values.size - 1)
-                val y = size.height - (value / max).toFloat() * size.height
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (values.isNotEmpty()) {
+                val path = Path()
+                values.forEachIndexed { i, value ->
+                    val x = if (values.size <= 1) 0f else size.width * i / (values.size - 1)
+                    val y = size.height - (value / max).toFloat() * size.height
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(path, color, style = Stroke(2.dp.toPx()))
             }
-            drawPath(path, color, style = Stroke(2.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun CumulativeChart(a: List<Double>, b: List<Double>) {
+    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
+            if (values.isNotEmpty()) {
+                val path = Path()
+                values.forEachIndexed { i, value ->
+                    val x = size.width * i / (values.size - 1).coerceAtLeast(1)
+                    val y = size.height - size.height * (value / 100.0).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(path, color, style = Stroke(2.dp.toPx()))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistogramChart(a: List<Int>, b: List<Int>) {
+    Canvas(Modifier.fillMaxWidth().height(130.dp)) {
+        val max = (a + b).maxOrNull()?.coerceAtLeast(1) ?: 1
+        val n = maxOf(a.size, b.size).coerceAtLeast(1)
+        val group = size.width / n
+        for (i in 0 until n) {
+            val av = a.getOrElse(i) { 0 }.toFloat() / max
+            val bv = b.getOrElse(i) { 0 }.toFloat() / max
+            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(i * group + group * .08f, size.height * (1f - av)),
+                androidx.compose.ui.geometry.Size(group * .38f, size.height * av))
+            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(i * group + group * .52f, size.height * (1f - bv)),
+                androidx.compose.ui.geometry.Size(group * .38f, size.height * bv))
         }
     }
 }
