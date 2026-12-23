@@ -628,8 +628,68 @@ private fun HistogramChart(a: List<Int>, b: List<Int>) {
 }
 
 @Composable
-private fun MaxSpanSection(state: CompareTabState) {
-    EmptySection("Vão máximo", "A varredura paramétrica de vão ainda não está conectada. Os resultados atuais usam o vão ${state.roadConfig.spacing.toUi()} m.")
+private fun MaxSpanSection(state: CompareTabState, onStart: () -> Unit, onCancel: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = onStart, enabled = !state.spanSweepRunning && state.iesA != null && state.iesB != null) {
+                Text("Executar varredura")
+            }
+            Spacer(Modifier.width(8.dp))
+            if (state.spanSweepRunning) OutlinedButton(onClick = onCancel) { Text("Cancelar") }
+        }
+        if (state.spanSweepRunning) {
+            LinearProgressIndicator(progress = { state.spanSweepProgress / 100f }, modifier = Modifier.fillMaxWidth())
+            Text("Calculando vãos: ${state.spanSweepProgress}%", color = Muted, fontSize = 10.sp)
+        }
+        if (state.spanSweep.isEmpty()) {
+            EmptySection("Vão máximo", "Varredura de 10 a 100 m, em passos de 1 m. É executada somente quando solicitada.")
+        } else {
+            val emTarget = state.targetEm.toDecimalOrNull()
+            val eminTarget = state.targetEmin.toDecimalOrNull()
+            val u0Target = state.targetU0.toDecimalOrNull()
+            val udTarget = state.targetUd.toDecimalOrNull()
+            fun passes(em: Double, u0: Double, ud: Double): Boolean =
+                (emTarget == null || em >= emTarget) &&
+                (u0Target == null || u0 >= u0Target) &&
+                (udTarget == null || ud >= udTarget)
+            val maxA = state.spanSweep.filter { passes(it.emA, it.u0A, it.udA) }.maxOfOrNull { it.spacing }
+            val maxB = state.spanSweep.filter { passes(it.emB, it.u0B, it.udB) }.maxOfOrNull { it.spacing }
+            Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("EM MÉDIA × VÃO", color = Aqua, fontSize = 10.sp)
+                    SpanSweepChart(state.spanSweep, true)
+                    Text("U₀ × VÃO", color = Aqua, fontSize = 10.sp)
+                    SpanSweepChart(state.spanSweep, false)
+                    Text("Maior vão conforme metas preenchidas: A ${maxA?.toInt()?.toString() ?: "—"} m • B ${maxB?.toInt()?.toString() ?: "—"} m",
+                        color = Txt, fontSize = 11.sp)
+                    if (maxA != null && maxB != null) {
+                        val gain = (1000.0 / maxA - 1000.0 / maxB) / (1000.0 / maxB) * 100.0
+                        Text("Variação de postes/km de A em relação a B: ${String.format(Locale.US, "%+.1f%%", gain)}",
+                            color = Aqua, fontSize = 10.sp)
+                    } else Text("Preencha as metas em Metas para identificar o maior vão admissível.", color = Muted, fontSize = 9.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>, plotEm: Boolean) {
+    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        val values = points.flatMap { if (plotEm) listOf(it.emA, it.emB) else listOf(it.u0A, it.u0B) }
+        val min = values.minOrNull() ?: 0.0
+        val max = values.maxOrNull()?.coerceAtLeast(min + 0.001) ?: 1.0
+        listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)).forEachIndexed { index, color ->
+            val path = Path()
+            points.forEachIndexed { i, point ->
+                val v = if (plotEm) { if (index == 0) point.emA else point.emB } else { if (index == 0) point.u0A else point.u0B }
+                val x = if (points.size <= 1) 0f else size.width * i / (points.size - 1)
+                val y = size.height - ((v - min) / (max - min)).toFloat() * size.height
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, color, style = Stroke(2.dp.toPx()))
+        }
+    }
 }
 
 @Composable
