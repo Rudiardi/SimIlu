@@ -277,97 +277,12 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun PolarPhotometryChart(ies: Photometry) {
-        val chartText = MaterialTheme.colorScheme.onSurface
-        val chartMuted = MaterialTheme.colorScheme.onSurfaceVariant
-        val polarPlot = remember(ies) {
-            val flux = ies.effectiveFluxLumens().coerceAtLeast(1.0)
-            val planes = listOf(0.0, 180.0, 90.0, 270.0)
-            val curves = planes.map { c -> (0..180).map { g -> ies.intensity(c, g.toDouble()) * 1000.0 / flux } }
-            val peak = curves.flatten().maxOrNull() ?: 0.0
-            Pair(maxOf(1400.0, kotlin.math.ceil(peak / 200.0) * 200.0), curves)
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("CURVA FOTOMÉTRICA POLAR", color = chartText, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("Intensidade luminosa normalizada • cd/klm", color = chartMuted, fontSize = 10.sp)
-                Text("Fluxo por luminária: %.0f lm%s".format(java.util.Locale.US, ies.effectiveFluxLumens(), if (ies.lumensPerLamp < 0.0) " (integrado das candelas)" else ""), color = Color(0xFF526170), fontSize = 10.sp)
-                Canvas(Modifier.fillMaxWidth().height(330.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    val cx = w / 2f
-                    val cy = 24.dp.toPx()
-                    val radius = min(w / 2f - 38.dp.toPx(), h - 58.dp.toPx()).coerceAtLeast(1f)
-                    val scale = polarPlot.first
-                    val ringColor = Color(0xFFB8C1CC)
-                    val axisColor = Color(0xFF66717D)
-                    val native = drawContext.canvas.nativeCanvas
-                    val save = native.save()
-                    native.clipRect(0f, 0f, w, h)
-                    for (value in 200..scale.toInt() step 200) {
-                        val r = radius * (value / scale).toFloat()
-                        drawCircle(ringColor, r, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(0.8.dp.toPx()))
-                    }
-                    for (angle in 0..180 step 15) {
-                        val a = Math.toRadians(angle.toDouble())
-                        val x = cx + radius * kotlin.math.sin(a).toFloat()
-                        val y = cy + radius * kotlin.math.cos(a).toFloat()
-                        drawLine(axisColor.copy(alpha = 0.65f), androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(x, y), 0.75.dp.toPx())
-                    }
-                    drawCircle(Color(0xFF374151), 2.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
-                    fun plot(curveIndex: Int, left: Boolean, color: Color) {
-                        val path = Path()
-                        for (gamma in 0..180) {
-                            val cdKlm = polarPlot.second[curveIndex][gamma]
-                            val r = (cdKlm / scale).coerceIn(0.0, 1.0) * radius
-                            val a = Math.toRadians(gamma.toDouble())
-                            val sign = if (left) -1f else 1f
-                            val x = cx + sign * (r * kotlin.math.sin(a)).toFloat()
-                            val y = cy + (r * kotlin.math.cos(a)).toFloat()
-                            if (gamma == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        }
-                        drawPath(path, color, style = Stroke(2.2.dp.toPx()))
-                    }
-                    plot(0, false, Color(0xFFD32F2F))
-                    plot(1, true, Color(0xFFD32F2F))
-                    plot(2, false, Color(0xFF1565C0))
-                    plot(3, true, Color(0xFF1565C0))
-                    val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = chartText.toArgb()
-                        textSize = 9.dp.toPx()
-                        textAlign = android.graphics.Paint.Align.CENTER
-                    }
-                    val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.rgb(48, 57, 66)
-                        textSize = 9.dp.toPx()
-                        textAlign = android.graphics.Paint.Align.LEFT
-                    }
-                    for (angle in 15..105 step 15) {
-                        val a = Math.toRadians(angle.toDouble())
-                        val lx = cx + (radius + 13.dp.toPx()) * kotlin.math.sin(a).toFloat()
-                        val ly = cy + (radius + 13.dp.toPx()) * kotlin.math.cos(a).toFloat()
-                        native.drawText("$angle°", lx, ly + 3.dp.toPx(), labelPaint)
-                        native.drawText("$angle°", 2f * cx - lx, ly + 3.dp.toPx(), labelPaint)
-                    }
-                    for (value in 200..scale.toInt() step 200) {
-                        val r = radius * (value / scale).toFloat()
-                        native.drawText(value.toString(), cx + 4.dp.toPx(), cy - r + 10.dp.toPx(), ringPaint)
-                    }
-                    native.restoreToCount(save)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.width(22.dp).height(3.dp).background(Color(0xFFD32F2F)))
-                        Text("C0–C180", color = chartText, fontSize = 10.sp)
-                    }
-                    Spacer(Modifier.width(22.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.width(22.dp).height(3.dp).background(Color(0xFF1565C0)))
-                        Text("C90–C270", color = Color(0xFF263238), fontSize = 10.sp)
-                    }
-                }
-                Text("Escala radial: 200 cd/klm por círculo.", color = chartMuted, fontSize = 9.sp)
-            }
-        }
+        br.com.similu.photometry.ui.PolarPhotometryChart(
+            listOf(
+                br.com.similu.photometry.ui.PolarCurve("C0–C180", ies, 0.0, 180.0, Color(0xFFD32F2F)),
+                br.com.similu.photometry.ui.PolarCurve("C90–C270", ies, 90.0, 270.0, Color(0xFF1565C0), dashed = true)
+            )
+        )
     }
 
     @Composable private fun MatrixTable(m: Metrics) {
