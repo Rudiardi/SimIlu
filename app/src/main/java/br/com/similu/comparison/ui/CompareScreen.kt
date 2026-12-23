@@ -27,12 +27,15 @@ import br.com.similu.navigation.CompareViewModel
 import br.com.similu.navigation.CompareTabState
 import br.com.similu.photometry.Arrangement as PoleArrangement
 import br.com.similu.photometry.LuminaireComparisonEngine
+import br.com.similu.photometry.LightingEngine
 import br.com.similu.photometry.PolePlacement
 import br.com.similu.photometry.RoadConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,6 +59,7 @@ fun CompareScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var calculationJob by remember { mutableStateOf<Job?>(null) }
+    var spanSweepJob by remember { mutableStateOf<Job?>(null) }
     var lastRotation by remember { mutableStateOf(state.rotationA to state.rotationB) }
 
     LaunchedEffect(config) { vm.initializeGeometry(config) }
@@ -94,6 +98,50 @@ fun CompareScreen(
                 throw cancelled
             } catch (error: Exception) {
                 vm.failCalculation(token, error.message ?: "Falha na comparação.")
+            }
+        }
+    }
+
+    fun startSpanSweep(snapshot: CompareTabState = state) {
+        val a = snapshot.iesA
+        val b = snapshot.iesB
+        if (a == null || b == null) {
+            vm.update { it.copy(calculationError = "Selecione os dois arquivos IES antes da varredura.") }
+            return
+        }
+        val mfA = snapshot.mfA.toDecimalOrNull() ?: 0.8
+        val mfB = snapshot.mfB.toDecimalOrNull() ?: 0.8
+        val fluxA = snapshot.fluxA.toDecimalOrNull() ?: 1.0
+        val fluxB = snapshot.fluxB.toDecimalOrNull() ?: 1.0
+        val rotA = snapshot.rotationA.toDecimalOrNull() ?: 0.0
+        val rotB = snapshot.rotationB.toDecimalOrNull() ?: 0.0
+        spanSweepJob?.cancel()
+        vm.update { it.copy(spanSweep = emptyList(), spanSweepRunning = true, spanSweepProgress = 0, calculationError = null) }
+        spanSweepJob = scope.launch {
+            try {
+                val points = withContext(Dispatchers.Default) {
+                    val output = mutableListOf<br.com.similu.photometry.SpanSweepPoint>()
+                    for (span in 10..100) {
+                        currentCoroutineContext().ensureActive()
+                        val cfg = snapshot.roadConfig.copy(spacing = span.toDouble())
+                        val ma = LightingEngine.calculate(a, cfg, mfA, fluxA, tilt, rotA, refined)
+                        val mb = LightingEngine.calculate(b, cfg, mfB, fluxB, tilt, rotB, refined)
+                        output += br.com.similu.photometry.SpanSweepPoint(span.toDouble(),
+                            ma.average, ma.uniformity, mb.average, mb.uniformity,
+                            if (ma.maximum > 0.0) ma.minimum / ma.maximum else 0.0,
+                            if (mb.maximum > 0.0) mb.minimum / mb.maximum else 0.0)
+                        withContext(Dispatchers.Main) {
+                            vm.update { it.copy(spanSweep = output.toList(), spanSweepProgress = (span - 9) * 100 / 91) }
+                        }
+                    }
+                    output
+                }
+                vm.update { it.copy(spanSweep = points, spanSweepRunning = false, spanSweepProgress = 100) }
+            } catch (cancelled: CancellationException) {
+                vm.update { it.copy(spanSweepRunning = false) }
+                throw cancelled
+            } catch (error: Exception) {
+                vm.update { it.copy(spanSweepRunning = false, calculationError = error.message ?: "Falha na varredura de vão.") }
             }
         }
     }
@@ -198,7 +246,7 @@ fun CompareScreen(
                 CompareSection.MAPAS -> MapsSection(state)
                 CompareSection.CURVAS -> CurvesSection(state)
                 CompareSection.PERFIS -> ProfilesSection(state)
-                CompareSection.VAO_MAXIMO -> MaxSpanSection(state)
+                CompareSection.VAO_MAXIMO -> MaxSpanSection(state, { startSpanSweep(state) }, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
                 CompareSection.METAS -> TargetsSection(state, vm)
             }
         }
