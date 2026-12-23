@@ -46,7 +46,7 @@ fun PolarPhotometryChart(
 ) {
     val textColor = Color(0xFF202124)
     val mutedColor = Color(0xFF5F6368)
-    val plotData by produceState<Pair<List<Pair<List<Double>, List<Double>>>, Double>?>(null, curves) {
+    val plotDataState = produceState<Pair<List<Pair<List<Double>, List<Double>>>, Double>?>(null, curves) {
         value = withContext(Dispatchers.Default) {
             val sampled = curves.map { curve ->
                 val flux = curve.photometry.effectiveFluxLumens().coerceAtLeast(1.0)
@@ -59,11 +59,12 @@ fun PolarPhotometryChart(
             sampled to max(1400.0, ceil(peak / 200.0) * 200.0)
         }
     }
+    val plotData = plotDataState.value
     if (plotData == null) {
         Text("Calculando diagrama polar…", color = mutedColor, fontSize = 9.sp, modifier = modifier)
         return
     }
-    val data = plotData!!
+    val data = plotData
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, color = textColor, fontSize = 11.sp)
