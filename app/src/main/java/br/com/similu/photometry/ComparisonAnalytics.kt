@@ -11,7 +11,8 @@ data class ComparisonIndicators(
     val ulorPercent: Double, val dlorPercent: Double,
     val i70CdKlM: Double, val i80CdKlM: Double, val i90CdKlM: Double, val iMaxCdKlM: Double,
     val utilizationFactor: Double, val wattsPerSquareMeter: Double?, val dp: Double?,
-    val polesPerKm: Double, val kwPerKm: Double?, val lumensPerKm: Double
+    val polesPerKm: Double, val kwPerKm: Double?, val lumensPerKm: Double,
+    val roadSurface: SurfaceStats, val sidewalkSurface: SurfaceStats?
 )
 
 data class ProfileSeries(val longitudinal: List<Double>, val underPole: List<Double>, val midSpan: List<Double>)
@@ -44,7 +45,8 @@ object ComparisonAnalytics {
             if (metrics.maximum > 0.0) metrics.minimum / metrics.maximum else 0.0,
             if (metrics.average > 0.0) metrics.maximum / metrics.average else 0.0,
             flux, power, efficacy, ulor, dlor, imax(70.0), imax(80.0), imax(90.0), globalMax,
-            utilization, wattsPerArea, dp, polesKm, kwKm, lumensKm)
+            utilization, wattsPerArea, dp, polesKm, kwKm, lumensKm,
+            surfaceStats(metrics, config, false)!!, surfaceStats(metrics, config, true))
     }
 
     fun surfaceStats(metrics: Metrics, config: RoadConfig, sidewalk: Boolean): SurfaceStats? {
