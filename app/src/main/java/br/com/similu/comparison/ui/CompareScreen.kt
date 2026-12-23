@@ -390,29 +390,85 @@ private fun CurvesSection(state: CompareTabState) {
     val a = state.iesA
     val b = state.iesB
     if (a == null || b == null) { EmptySection("Curvas", "Importe as duas curvas IES."); return }
-    val samples = remember(a, b) {
+    var showA0 by remember { mutableStateOf(true) }
+    var showA90 by remember { mutableStateOf(true) }
+    var showB0 by remember { mutableStateOf(true) }
+    var showB90 by remember { mutableStateOf(true) }
+    var normalized by remember { mutableStateOf(true) }
+    val curves = remember(a, b, normalized) {
         (0..180).map { gamma ->
-            listOf(a.intensity(0.0, gamma.toDouble()), a.intensity(90.0, gamma.toDouble()),
-                b.intensity(0.0, gamma.toDouble()), b.intensity(90.0, gamma.toDouble()))
+            val scaleA = if (normalized && a.effectiveFluxLumens() > 0.0) 1000.0 / a.effectiveFluxLumens() else 1.0
+            val scaleB = if (normalized && b.effectiveFluxLumens() > 0.0) 1000.0 / b.effectiveFluxLumens() else 1.0
+            listOf(
+                (a.intensity(0.0, gamma.toDouble()) + a.intensity(180.0, gamma.toDouble())) * 0.5 * scaleA,
+                (a.intensity(90.0, gamma.toDouble()) + a.intensity(270.0, gamma.toDouble())) * 0.5 * scaleA,
+                (b.intensity(0.0, gamma.toDouble()) + b.intensity(180.0, gamma.toDouble())) * 0.5 * scaleB,
+                (b.intensity(90.0, gamma.toDouble()) + b.intensity(270.0, gamma.toDouble())) * 0.5 * scaleB
+            )
         }
     }
+    val colors = listOf(Color(0xFFFF3B30), Color(0xFFFFD60A), Color(0xFF0A84FF), Color(0xFF30D158))
+    val visible = listOf(showA0, showA90, showB0, showB90)
     Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("INTENSIDADE × ÂNGULO γ", color = Aqua, fontSize = 10.sp)
-            Canvas(Modifier.fillMaxWidth().height(220.dp)) {
-                val peak = samples.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
-                val colors = listOf(Color(0xFFFF3B30), Color(0xFFFFD60A), Color(0xFF0A84FF), Color(0xFF30D158))
-                samples.first().indices.forEach { curve ->
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("DIAGRAMA POLAR • PLANOS C", color = Aqua, fontSize = 10.sp)
+            Canvas(Modifier.fillMaxWidth().height(260.dp)) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val radius = minOf(size.width, size.height) * 0.43f
+                val peak = curves.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                for (ring in 1..4) drawCircle(Color.White.copy(alpha = 0.16f), radius * ring / 4f, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                drawLine(Color.White.copy(alpha = .25f), androidx.compose.ui.geometry.Offset(cx, cy-radius), androidx.compose.ui.geometry.Offset(cx, cy+radius), 1.dp.toPx())
+                drawLine(Color.White.copy(alpha = .25f), androidx.compose.ui.geometry.Offset(cx-radius, cy), androidx.compose.ui.geometry.Offset(cx+radius, cy), 1.dp.toPx())
+                fun drawPolar(index: Int, c: Double, side: Float, color: Color, dashed: Boolean) {
                     val path = Path()
-                    samples.forEachIndexed { index, values ->
-                        val x = size.width * index / 180f
-                        val y = size.height - (values[curve] / peak).toFloat() * size.height
-                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    for (gamma in 0..180) {
+                        val intensity = if (index == 0) a.intensity(c, gamma.toDouble()) else b.intensity(c, gamma.toDouble())
+                        val norm = if (normalized) 1000.0 / (if (index == 0) a.effectiveFluxLumens().coerceAtLeast(1e-9) else b.effectiveFluxLumens().coerceAtLeast(1e-9)) else 1.0
+                        val r = radius * (intensity * norm / peak).toFloat()
+                        val angle = Math.toRadians(gamma.toDouble())
+                        val x = cx + side * r * kotlin.math.sin(angle).toFloat()
+                        val y = cy + r * kotlin.math.cos(angle).toFloat()
+                        if (gamma == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
-                    drawPath(path, colors[curve], style = Stroke(2.dp.toPx()))
+                    drawPath(path, color, style = Stroke(2.dp.toPx(), pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 5f)) else null))
+                }
+                if (showA0) { drawPolar(0, 0.0, 1f, colors[0], false); drawPolar(0, 180.0, -1f, colors[0], false) }
+                if (showA90) { drawPolar(0, 90.0, 1f, colors[1], true); drawPolar(0, 270.0, -1f, colors[1], true) }
+                if (showB0) { drawPolar(1, 0.0, 1f, colors[2], false); drawPolar(1, 180.0, -1f, colors[2], false) }
+                if (showB90) { drawPolar(1, 90.0, 1f, colors[3], true); drawPolar(1, 270.0, -1f, colors[3], true) }
+            }
+            Text("γ = 0° para baixo • 90° horizontal • 180° para cima", color = Muted, fontSize = 9.sp)
+            Text("INTENSIDADE I × ÂNGULO γ", color = Aqua, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FilterChip(selected = normalized, onClick = { normalized = true }, label = { Text("cd/klm", fontSize = 10.sp) })
+                FilterChip(selected = !normalized, onClick = { normalized = false }, label = { Text("cd", fontSize = 10.sp) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterChip(selected = showA0, onClick = { showA0 = !showA0 }, label = { Text("A C0–180", color = colors[0], fontSize = 9.sp) })
+                FilterChip(selected = showA90, onClick = { showA90 = !showA90 }, label = { Text("A C90–270", color = colors[1], fontSize = 9.sp) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterChip(selected = showB0, onClick = { showB0 = !showB0 }, label = { Text("B C0–180", color = colors[2], fontSize = 9.sp) })
+                FilterChip(selected = showB90, onClick = { showB90 = !showB90 }, label = { Text("B C90–270", color = colors[3], fontSize = 9.sp) })
+            }
+            Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                val peak = curves.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                val flags = listOf(showA0, showA90, showB0, showB90)
+                curves.first().indices.forEach { curve ->
+                    if (flags[curve]) {
+                        val path = Path()
+                        curves.forEachIndexed { index, values ->
+                            val x = size.width * index / 180f
+                            val y = size.height - (values[curve] / peak).toFloat() * size.height
+                            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        }
+                        drawPath(path, colors[curve], style = Stroke(2.dp.toPx(), pathEffect = if (curve == 1 || curve == 3) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 5f)) else null))
+                    }
                 }
             }
-            Text("A C0–C180 • A C90–C270 • B C0–C180 • B C90–C270", color = Muted, fontSize = 9.sp)
+            Text("A C0–C180 • vermelho sólido   A C90–C270 • amarelo tracejado", color = Muted, fontSize = 9.sp)
+            Text("B C0–C180 • azul sólido   B C90–C270 • verde tracejado", color = Muted, fontSize = 9.sp)
         }
     }
 }
