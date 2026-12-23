@@ -56,6 +56,14 @@ private val Aqua = Color(0xFF42D9D0)
 private val Muted = Color(0xFF9AA9C2)
 private val Txt = Color(0xFFF3F6FF)
 
+private data class ProfilesDerived(
+    val a: br.com.similu.photometry.ProfileSeries,
+    val b: br.com.similu.photometry.ProfileSeries,
+    val distributionA: br.com.similu.photometry.DistributionData,
+    val distributionB: br.com.similu.photometry.DistributionData
+)
+
+
 @Composable
 fun CompareScreen(
     config: RoadConfig,
@@ -614,18 +622,25 @@ private fun CurvesSection(state: CompareTabState, vm: CompareViewModel) {
     val showB0 = state.curveB0Visible
     val showB90 = state.curveB90Visible
     val normalized = state.curvesNormalized
-    val curves = remember(a, b, normalized) {
-        (0..180).map { gamma ->
-            val scaleA = if (normalized && a.effectiveFluxLumens() > 0.0) 1000.0 / a.effectiveFluxLumens() else 1.0
-            val scaleB = if (normalized && b.effectiveFluxLumens() > 0.0) 1000.0 / b.effectiveFluxLumens() else 1.0
-            listOf(
-                (a.intensity(0.0, gamma.toDouble()) + a.intensity(180.0, gamma.toDouble())) * 0.5 * scaleA,
-                (a.intensity(90.0, gamma.toDouble()) + a.intensity(270.0, gamma.toDouble())) * 0.5 * scaleA,
-                (b.intensity(0.0, gamma.toDouble()) + b.intensity(180.0, gamma.toDouble())) * 0.5 * scaleB,
-                (b.intensity(90.0, gamma.toDouble()) + b.intensity(270.0, gamma.toDouble())) * 0.5 * scaleB
-            )
+    val curves by produceState<List<List<Double>>?>(null, a, b, normalized) {
+        value = withContext(Dispatchers.Default) {
+            (0..180).map { gamma ->
+                val scaleA = if (normalized && a.effectiveFluxLumens() > 0.0) 1000.0 / a.effectiveFluxLumens() else 1.0
+                val scaleB = if (normalized && b.effectiveFluxLumens() > 0.0) 1000.0 / b.effectiveFluxLumens() else 1.0
+                listOf(
+                    (a.intensity(0.0, gamma.toDouble()) + a.intensity(180.0, gamma.toDouble())) * 0.5 * scaleA,
+                    (a.intensity(90.0, gamma.toDouble()) + a.intensity(270.0, gamma.toDouble())) * 0.5 * scaleA,
+                    (b.intensity(0.0, gamma.toDouble()) + b.intensity(180.0, gamma.toDouble())) * 0.5 * scaleB,
+                    (b.intensity(90.0, gamma.toDouble()) + b.intensity(270.0, gamma.toDouble())) * 0.5 * scaleB
+                )
+            }
         }
     }
+    if (curves == null) {
+        Text("Calculando curvas fotométricas…", color = Muted, fontSize = 10.sp)
+        return
+    }
+    val curveValues = curves!!
     val colors = listOf(Color(0xFFFF3B30), Color(0xFFFFD60A), Color(0xFF0A84FF), Color(0xFF30D158))
     val visible = listOf(showA0, showA90, showB0, showB90)
     Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
@@ -654,12 +669,12 @@ private fun CurvesSection(state: CompareTabState, vm: CompareViewModel) {
                 FilterChip(selected = showB90, onClick = { vm.update { it.copy(curveB90Visible = !it.curveB90Visible) } }, label = { Text("B C90–270", color = colors[3], fontSize = 9.sp) })
             }
             Canvas(Modifier.fillMaxWidth().height(190.dp)) {
-                val peak = curves.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                val peak = curveValues.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
                 val flags = listOf(showA0, showA90, showB0, showB90)
-                curves.first().indices.forEach { curve ->
+                curveValues.first().indices.forEach { curve ->
                     if (flags[curve]) {
                         val path = Path()
-                        curves.forEachIndexed { index, values ->
+                        curveValues.forEachIndexed { index, values ->
                             val x = size.width * index / 180f
                             val y = size.height - (values[curve] / peak).toFloat() * size.height
                             if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
@@ -679,14 +694,24 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
     val r = state.result
     if (r == null) { EmptySection("Perfis", "Calcule A e B para gerar os perfis."); return }
     val selectedColumn = state.profileColumn.coerceIn(0, r.a.nx - 1)
-    val profilesA = remember(r.a, selectedColumn) { br.com.similu.photometry.ComparisonAnalytics.profiles(r.a, selectedColumn) }
-    val profilesB = remember(r.b, selectedColumn) { br.com.similu.photometry.ComparisonAnalytics.profiles(r.b, selectedColumn) }
-    val distributionA = remember(r.a.grid, r.b.grid) {
-        br.com.similu.photometry.ComparisonAnalytics.distribution(r.a.grid, maxOf(r.a.maximum, r.b.maximum))
+    val derived by produceState<ProfilesDerived?>(null, r.a, r.b, selectedColumn) {
+        value = withContext(Dispatchers.Default) {
+            ProfilesDerived(
+                br.com.similu.photometry.ComparisonAnalytics.profiles(r.a, selectedColumn),
+                br.com.similu.photometry.ComparisonAnalytics.profiles(r.b, selectedColumn),
+                br.com.similu.photometry.ComparisonAnalytics.distribution(r.a.grid, maxOf(r.a.maximum, r.b.maximum)),
+                br.com.similu.photometry.ComparisonAnalytics.distribution(r.b.grid, maxOf(r.a.maximum, r.b.maximum))
+            )
+        }
     }
-    val distributionB = remember(r.a.grid, r.b.grid) {
-        br.com.similu.photometry.ComparisonAnalytics.distribution(r.b.grid, maxOf(r.a.maximum, r.b.maximum))
+    if (derived == null) {
+        Text("Calculando perfis e distribuição…", color = Muted, fontSize = 10.sp)
+        return
     }
+    val profilesA = derived!!.a
+    val profilesB = derived!!.b
+    val distributionA = derived!!.distributionA
+    val distributionB = derived!!.distributionB
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
