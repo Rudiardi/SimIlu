@@ -430,6 +430,7 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
 
 @Composable
 private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
+    val context = LocalContext.current
     val result = state.result
     if (result == null) { EmptySection("Mapas", "Os mapas serão exibidos após a comparação."); return }
     val a = result.a
@@ -490,6 +491,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             FilterChip(state.mapMode == CompareMapMode.DIFERENCA, { vm.update { it.copy(mapMode = CompareMapMode.DIFERENCA) } }, label = { Text("Diferença", fontSize = 10.sp) })
             FilterChip(state.mapMode == CompareMapMode.RAZAO, { vm.update { it.copy(mapMode = CompareMapMode.RAZAO) } }, label = { Text("Razão A/B", fontSize = 10.sp) })
         }
+        if (!state.show3d) {
         when (state.mapMode) {
             CompareMapMode.LADO_A_LADO -> {
                 HeatmapPanel("A • ${state.nameA}", a.visualGrid, a.visualNx, a.visualNy, Modifier.fillMaxWidth(),
@@ -519,6 +521,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         }
         cursorText?.let { Text(it, color = Aqua, fontSize = 10.sp) }
         Text("Toque no mapa para consultar o mesmo ponto em A e B.", color = Muted, fontSize = 9.sp)
+        }
     }
 }
 
