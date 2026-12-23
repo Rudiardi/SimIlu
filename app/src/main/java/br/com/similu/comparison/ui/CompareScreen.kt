@@ -510,11 +510,13 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         if (!state.show3d) {
         when (state.mapMode) {
             CompareMapMode.LADO_A_LADO -> {
-                HeatmapPanel("A • ${state.nameA}", a.visualGrid, a.visualNx, a.visualNy, Modifier.fillMaxWidth(),
-                    state.roadConfig, selectedIndex = index, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
-                HeatmapPanel("B • ${state.nameB}", b.visualGrid, b.visualNx, b.visualNy, Modifier.fillMaxWidth(),
-                    state.roadConfig, selectedIndex = index, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
-                Text("Escala fixa 0–10 lx • paleta original do DIALux • isolinhas sobrepostas.", color = Muted, fontSize = 9.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeatmapPanel("A • " + state.nameA, a.visualGrid, a.visualNx, a.visualNy, Modifier.weight(1f),
+                        state.roadConfig, selectedIndex = index, dashedContours = false, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
+                    HeatmapPanel("B • " + state.nameB, b.visualGrid, b.visualNx, b.visualNy, Modifier.weight(1f),
+                        state.roadConfig, selectedIndex = index, dashedContours = true, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
+                }
+                Text("Escala fixa 0–10 lx • A isolinhas contínuas • B isolinhas tracejadas.", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.CORTINA -> {
                 Slider(value = state.curtainPosition, onValueChange = { value -> vm.update { it.copy(curtainPosition = value) } }, valueRange = 0.05f..0.95f)
@@ -847,7 +849,7 @@ private fun EmptySection(title: String, message: String) {
 @Composable
 private fun HeatmapPanel(
     label: String, values: List<Double>, nx: Int, ny: Int, modifier: Modifier,
-    config: RoadConfig, selectedIndex: Int?, onTap: (Int) -> Unit
+    config: RoadConfig, selectedIndex: Int?, dashedContours: Boolean, onTap: (Int) -> Unit
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp, maxLines = 1)
@@ -869,7 +871,7 @@ private fun HeatmapPanel(
                 }
             }) {
             drawPhotometricGrid(values, nx, ny, config, selectedIndex)
-            drawContours(values, nx, ny, config, Color.White, false)
+            drawContours(values, nx, ny, config, Color.White, dashedContours)
         }
     }
 }
