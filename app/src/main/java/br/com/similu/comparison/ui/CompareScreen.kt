@@ -1032,7 +1032,7 @@ private fun ComparisonMapCanvas(
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp)
         Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
-            .pointerInput(nx, ny, config, curtain) {
+            .pointerInput(nx, ny, config) {
                 detectTapGestures { tap ->
                     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
                     val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
@@ -1045,11 +1045,13 @@ private fun ComparisonMapCanvas(
                         onTap(iy * nx + ix)
                     }
                 }
+            }
+            .pointerInput(nx, ny, config) {
                 detectDragGestures { change, _ ->
                     change.consume()
                     onCurtainChange((change.position.x / size.width).coerceIn(0.05f, 0.95f))
                 }
-            }) {
+            }) { {
             val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
             val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
             val scale = minOf(size.width / worldW, size.height / worldL)
