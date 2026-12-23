@@ -185,7 +185,7 @@ fun CompareScreen(
         }
     }
     DisposableEffect(Unit) {
-        onDispose { calculationJob?.cancel(); vm.cancelCalculation() }
+        onDispose { calculationJob?.cancel(); spanSweepJob?.cancel(); vm.cancelCalculation(); vm.update { it.copy(spanSweepRunning = false) } }
     }
 
     val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
