@@ -246,7 +246,7 @@ fun CompareScreen(
         item(key = "section-content") {
             when (state.section) {
                 CompareSection.RESUMO -> SummarySection(state)
-                CompareSection.MAPAS -> MapsSection(state)
+                CompareSection.MAPAS -> MapsSection(state, vm)
                 CompareSection.CURVAS -> CurvesSection(state)
                 CompareSection.PERFIS -> ProfilesSection(state)
                 CompareSection.VAO_MAXIMO -> MaxSpanSection(state, { startSpanSweep(state) }, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
@@ -425,7 +425,7 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
 }
 
 @Composable
-private fun MapsSection(state: CompareTabState) {
+private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     val result = state.result
     if (result == null) { EmptySection("Mapas", "Os mapas serão exibidos após a comparação."); return }
     val a = result.a
@@ -444,23 +444,23 @@ private fun MapsSection(state: CompareTabState) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            FilterChip(state.mapMode == CompareMapMode.LADO_A_LADO, { /* state handled by parent */ }, label = { Text("Lado a lado", fontSize = 10.sp) })
-            FilterChip(state.mapMode == CompareMapMode.CORTINA, { /* state handled by parent */ }, label = { Text("Cortina", fontSize = 10.sp) })
-            FilterChip(state.mapMode == CompareMapMode.DIFERENCA, { /* state handled by parent */ }, label = { Text("Diferença", fontSize = 10.sp) })
-            FilterChip(state.mapMode == CompareMapMode.RAZAO, { /* state handled by parent */ }, label = { Text("Razão A/B", fontSize = 10.sp) })
+            FilterChip(state.mapMode == CompareMapMode.LADO_A_LADO, { vm.update { it.copy(mapMode = CompareMapMode.LADO_A_LADO) } }, label = { Text("Lado a lado", fontSize = 10.sp) })
+            FilterChip(state.mapMode == CompareMapMode.CORTINA, { vm.update { it.copy(mapMode = CompareMapMode.CORTINA) } }, label = { Text("Cortina", fontSize = 10.sp) })
+            FilterChip(state.mapMode == CompareMapMode.DIFERENCA, { vm.update { it.copy(mapMode = CompareMapMode.DIFERENCA) } }, label = { Text("Diferença", fontSize = 10.sp) })
+            FilterChip(state.mapMode == CompareMapMode.RAZAO, { vm.update { it.copy(mapMode = CompareMapMode.RAZAO) } }, label = { Text("Razão A/B", fontSize = 10.sp) })
         }
         when (state.mapMode) {
             CompareMapMode.LADO_A_LADO -> {
                 HeatmapPanel("A • ${state.nameA}", a.visualGrid, a.visualNx, a.visualNy, Modifier.fillMaxWidth(),
-                    state.roadConfig, selectedIndex = index, onTap = { })
+                    state.roadConfig, selectedIndex = index, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 HeatmapPanel("B • ${state.nameB}", b.visualGrid, b.visualNx, b.visualNy, Modifier.fillMaxWidth(),
                     state.roadConfig, selectedIndex = index, onTap = { })
                 Text("Escala fixa 0–10 lx • paleta original do DIALux • isolinhas sobrepostas.", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.CORTINA -> {
-                Slider(value = state.curtainPosition, onValueChange = { }, valueRange = 0.05f..0.95f)
+                Slider(value = state.curtainPosition, onValueChange = { value -> vm.update { it.copy(curtainPosition = value) } }, valueRange = 0.05f..0.95f)
                 ComparisonMapCanvas("Cortina A | B", a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig,
-                    selectedIndex = index, curtain = state.curtainPosition, onTap = { })
+                    selectedIndex = index, curtain = state.curtainPosition, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 Text("A à esquerda • B à direita", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.DIFERENCA, CompareMapMode.RAZAO -> {
@@ -468,8 +468,10 @@ private fun MapsSection(state: CompareTabState) {
                 val difference = if (state.mapMode == CompareMapMode.DIFERENCA)
                     a.visualGrid.indices.map { a.visualGrid[it] - b.visualGrid[it] }
                 else a.visualGrid.indices.map { if (b.visualGrid[it] > 1e-9) a.visualGrid[it] / b.visualGrid[it] else 0.0 }
-                HeatmapDifferenceCanvas(difference, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index, {})
-                CompactField(if (state.mapMode == CompareMapMode.DIFERENCA) "Limite ± lx" else "Limite razão", state.differenceLimitLux, { })
+                HeatmapDifferenceCanvas(difference, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index,
+                    { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
+                CompactField(if (state.mapMode == CompareMapMode.DIFERENCA) "Limite ± lx" else "Limite razão", state.differenceLimitLux,
+                    { value -> vm.update { it.copy(differenceLimitLux = value) } })
                 Text(if (state.mapMode == CompareMapMode.DIFERENCA) "Azul: A < B • branco: A = B • vermelho: A > B • escala ±${limit.toUi()} lx"
                     else "Azul: A/B < 1 • branco: A/B = 1 • vermelho: A/B > 1", color = Muted, fontSize = 9.sp)
             }
