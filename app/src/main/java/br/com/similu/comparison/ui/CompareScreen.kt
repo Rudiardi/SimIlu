@@ -130,17 +130,19 @@ fun CompareScreen(
             try {
                 val points = withContext(Dispatchers.Default) {
                     val output = mutableListOf<br.com.similu.photometry.SpanSweepPoint>()
-                    for (span in 10..100) {
+                    val sweepValues = if (snapshot.spanSweepByHeight) (4..20).toList() else (10..100).toList()
+                    sweepValues.forEachIndexed { index, axisValue ->
                         currentCoroutineContext().ensureActive()
-                        val cfg = snapshot.roadConfig.copy(spacing = span.toDouble())
+                        val cfg = if (snapshot.spanSweepByHeight) snapshot.roadConfig.copy(mountingHeight = axisValue.toDouble())
+                            else snapshot.roadConfig.copy(spacing = axisValue.toDouble())
                         val ma = LightingEngine.calculate(a, cfg, mfA, fluxA, tilt, rotA, refined)
                         val mb = LightingEngine.calculate(b, cfg, mfB, fluxB, tilt, rotB, refined)
-                        output += br.com.similu.photometry.SpanSweepPoint(span.toDouble(),
+                        output += br.com.similu.photometry.SpanSweepPoint(axisValue.toDouble(),
                             ma.average, ma.minimum, ma.uniformity, mb.average, mb.minimum, mb.uniformity,
                             if (ma.maximum > 0.0) ma.minimum / ma.maximum else 0.0,
                             if (mb.maximum > 0.0) mb.minimum / mb.maximum else 0.0)
                         withContext(Dispatchers.Main) {
-                            vm.update { it.copy(spanSweep = output.toList(), spanSweepProgress = (span - 9) * 100 / 91) }
+                            vm.update { it.copy(spanSweep = output.toList(), spanSweepProgress = (index + 1) * 100 / sweepValues.size) }
                         }
                     }
                     output
