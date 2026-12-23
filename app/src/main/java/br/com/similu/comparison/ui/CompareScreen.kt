@@ -277,58 +277,98 @@ private fun GeometrySlider(label: String, value: Double, range: ClosedFloatingPo
 @Composable
 private fun SummarySection(state: CompareTabState) {
     val result = state.result
-    if (result == null) {
+    val iesA = state.iesA
+    val iesB = state.iesB
+    if (result == null || iesA == null || iesB == null) {
         EmptySection("Resumo", "Importe dois arquivos IES e toque em Comparar para gerar os resultados.")
         return
     }
+    val indicatorsA = remember(result, iesA, state.roadConfig, state.fluxA, state.powerA) {
+        br.com.similu.photometry.ComparisonAnalytics.indicators(result.a, iesA, state.roadConfig,
+            state.fluxA.toDecimalOrNull() ?: 1.0, state.powerA.toDecimalOrNull())
+    }
+    val indicatorsB = remember(result, iesB, state.roadConfig, state.fluxB, state.powerB) {
+        br.com.similu.photometry.ComparisonAnalytics.indicators(result.b, iesB, state.roadConfig,
+            state.fluxB.toDecimalOrNull() ?: 1.0, state.powerB.toDecimalOrNull())
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MetricTable(result)
-        val a = result.a.average
-        val b = result.b.average
-        val powerA = state.powerA.toDecimalOrNull()
-        val powerB = state.powerB.toDecimalOrNull()
-        val sentences = buildList {
-            if (a > 0.0 && b > 0.0) add("A entrega ${percent(b, a)} de Em em relação a B.")
-            if (powerA != null && powerB != null && powerA > 0.0 && powerB > 0.0) {
-                val lower = minOf(powerA, powerB); val higher = maxOf(powerA, powerB)
-                add("${if (powerA < powerB) "A" else "B"} consome ${percent(higher - lower, higher)} menos potência.")
-                val efficacyA = (state.iesA?.effectiveFluxLumens() ?: 0.0) / powerA
-                val efficacyB = (state.iesB?.effectiveFluxLumens() ?: 0.0) / powerB
-                add("Eficácia luminosa: A ${efficacyA.toUi()} e B ${efficacyB.toUi()} lm/W.")
-            } else add("Eficácia lm/W indisponível: informe a potência de entrada de A e B.")
-            add("U₀: A ${result.a.uniformity.toUi()}; B ${result.b.uniformity.toUi()}.")
-        }
+        MetricTable(state, indicatorsA, indicatorsB)
+        val sentences = br.com.similu.photometry.ComparisonNarrative.sentences(
+            result.a.average, result.b.average,
+            indicatorsA.inputPowerW, indicatorsB.inputPowerW,
+            indicatorsA.efficacyLmW, indicatorsB.efficacyLmW,
+            result.a.uniformity, result.b.uniformity
+        )
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("LEITURA AUTOMÁTICA", color = Aqua, fontSize = 10.sp)
-                sentences.take(5).forEach { Text("• $it", color = Txt, fontSize = 11.sp) }
+                sentences.forEach { Text("• " + it, color = Txt, fontSize = 11.sp) }
             }
         }
-    }
-}
-
-@Composable
-private fun MetricTable(result: br.com.similu.photometry.LuminaireComparison) {
-    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row { listOf("Métrica", "A", "B", "Δ abs", "Δ %").forEachIndexed { i, s -> Text(s, color = Aqua, fontSize = 9.sp, modifier = Modifier.weight(if (i == 0) 1.3f else 1f)) } }
-            MetricLine("Em (lx)", result.a.average, result.b.average, true)
-            MetricLine("Emin (lx)", result.a.minimum, result.b.minimum, true)
-            MetricLine("Emax (lx)", result.a.maximum, result.b.maximum, null)
-            MetricLine("U₀", result.a.uniformity, result.b.uniformity, true)
+        if (indicatorsA.efficacyLmW == null || indicatorsB.efficacyLmW == null) {
+            Text("Informe a potência de entrada de A e B para calcular lm/W, W/m², Dp e kW/km.",
+                color = Color(0xFFFFC66D), fontSize = 10.sp)
         }
     }
 }
 
 @Composable
-private fun MetricLine(label: String, a: Double, b: Double, higherBetter: Boolean?) {
-    val winner = if (higherBetter == null || a == b) null else if ((a > b) == higherBetter) "A" else "B"
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Txt, fontSize = 9.sp, modifier = Modifier.weight(1.3f))
-        Text(a.toUi(), color = if (winner == "A") Aqua else Txt, fontSize = 9.sp, modifier = Modifier.weight(1f))
-        Text(b.toUi(), color = if (winner == "B") Aqua else Txt, fontSize = 9.sp, modifier = Modifier.weight(1f))
-        Text((a - b).toUi(), color = Txt, fontSize = 9.sp, modifier = Modifier.weight(1f))
-        Text(if (b != 0.0) String.format(Locale.US, "%.1f%%", (a - b) / kotlin.math.abs(b) * 100.0) else "—", color = Muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+private fun MetricTable(
+    state: CompareTabState,
+    a: br.com.similu.photometry.ComparisonIndicators,
+    b: br.com.similu.photometry.ComparisonIndicators
+) {
+    val roadA = br.com.similu.photometry.ComparisonAnalytics.surfaceStats(state.result!!.a, state.roadConfig, false)
+    val roadB = br.com.similu.photometry.ComparisonAnalytics.surfaceStats(state.result!!.b, state.roadConfig, false)
+    val walkA = br.com.similu.photometry.ComparisonAnalytics.surfaceStats(state.result!!.a, state.roadConfig, true)
+    val walkB = br.com.similu.photometry.ComparisonAnalytics.surfaceStats(state.result!!.b, state.roadConfig, true)
+    val rows = listOf(
+        br.com.similu.photometry.MetricComparisonRow("Em • pista (lx)", roadA?.average, roadB?.average, true),
+        br.com.similu.photometry.MetricComparisonRow("Emin • pista (lx)", roadA?.minimum, roadB?.minimum, true),
+        br.com.similu.photometry.MetricComparisonRow("Emax • pista (lx)", roadA?.maximum, roadB?.maximum, null),
+        br.com.similu.photometry.MetricComparisonRow("U₀ • pista", roadA?.u0, roadB?.u0, true),
+        br.com.similu.photometry.MetricComparisonRow("Ud • pista", roadA?.ud, roadB?.ud, true),
+        br.com.similu.photometry.MetricComparisonRow("Emax/Em • pista", roadA?.maxMean, roadB?.maxMean, null),
+        br.com.similu.photometry.MetricComparisonRow("Em • calçada (lx)", walkA?.average, walkB?.average, true),
+        br.com.similu.photometry.MetricComparisonRow("Emin • calçada (lx)", walkA?.minimum, walkB?.minimum, true),
+        br.com.similu.photometry.MetricComparisonRow("Emax • calçada (lx)", walkA?.maximum, walkB?.maximum, null),
+        br.com.similu.photometry.MetricComparisonRow("U₀ • calçada", walkA?.u0, walkB?.u0, true),
+        br.com.similu.photometry.MetricComparisonRow("Ud • calçada", walkA?.ud, walkB?.ud, true),
+        br.com.similu.photometry.MetricComparisonRow("Emax/Em • calçada", walkA?.maxMean, walkB?.maxMean, null),
+        br.com.similu.photometry.MetricComparisonRow("Fluxo efetivo (lm)", a.effectiveFluxLm, b.effectiveFluxLm, true),
+        br.com.similu.photometry.MetricComparisonRow("Potência (W)", a.inputPowerW, b.inputPowerW, false),
+        br.com.similu.photometry.MetricComparisonRow("Eficácia (lm/W)", a.efficacyLmW, b.efficacyLmW, true),
+        br.com.similu.photometry.MetricComparisonRow("ULOR (%)", a.ulorPercent, b.ulorPercent, false),
+        br.com.similu.photometry.MetricComparisonRow("DLOR (%)", a.dlorPercent, b.dlorPercent, true),
+        br.com.similu.photometry.MetricComparisonRow("Imax γ=70° (cd/klm)", a.i70CdKlM, b.i70CdKlM, false),
+        br.com.similu.photometry.MetricComparisonRow("Imax γ=80° (cd/klm)", a.i80CdKlM, b.i80CdKlM, false),
+        br.com.similu.photometry.MetricComparisonRow("Imax γ=90° (cd/klm)", a.i90CdKlM, b.i90CdKlM, false),
+        br.com.similu.photometry.MetricComparisonRow("Fator de utilização", a.utilizationFactor, b.utilizationFactor, true),
+        br.com.similu.photometry.MetricComparisonRow("Potência específica (W/m²)", a.wattsPerSquareMeter, b.wattsPerSquareMeter, false),
+        br.com.similu.photometry.MetricComparisonRow("Dp (W/(lx·m²))", a.dp, b.dp, false),
+        br.com.similu.photometry.MetricComparisonRow("Postes/km", a.polesPerKm, b.polesPerKm, false),
+        br.com.similu.photometry.MetricComparisonRow("Potência (kW/km)", a.kwPerKm, b.kwPerKm, false),
+        br.com.similu.photometry.MetricComparisonRow("Fluxo (lm/km)", a.lumensPerKm, b.lumensPerKm, true)
+    )
+    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+        Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                Text("Métrica", color = Aqua, fontSize = 9.sp, modifier = Modifier.width(148.dp))
+                listOf("A", "B", "Δ abs", "Δ %").forEach { Text(it, color = Aqua, fontSize = 9.sp, modifier = Modifier.width(66.dp)) }
+            }
+            rows.forEach { MetricRow(it) }
+        }
+    }
+}
+
+@Composable
+private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        Text(row.label, color = Txt, fontSize = 9.sp, modifier = Modifier.width(148.dp))
+        Text(row.valueA?.toUi() ?: "—", color = if (row.winner == "A") Aqua else Txt, fontSize = 9.sp, modifier = Modifier.width(66.dp))
+        Text(row.valueB?.toUi() ?: "—", color = if (row.winner == "B") Aqua else Txt, fontSize = 9.sp, modifier = Modifier.width(66.dp))
+        Text(row.deltaAbsolute?.toUi() ?: "—", color = Txt, fontSize = 9.sp, modifier = Modifier.width(66.dp))
+        Text(row.deltaPercent?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "—", color = Muted, fontSize = 9.sp, modifier = Modifier.width(66.dp))
     }
 }
 
