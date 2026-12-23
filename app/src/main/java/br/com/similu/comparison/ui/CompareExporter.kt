@@ -39,20 +39,20 @@ object CompareExporter {
             MetricComparisonRow("U0 calcada", walkA?.u0, walkB?.u0, true),
             MetricComparisonRow("Ud calcada", walkA?.ud, walkB?.ud, true),
             MetricComparisonRow("Emax/Em calcada", walkA?.maxMean, walkB?.maxMean, null),
-            MetricComparisonRow("Fluxo efetivo (lm)", a.effectiveFluxLm, b.effectiveFluxLm, true),
+            MetricComparisonRow("Fluxo efetivo (lm)", a.effectiveFluxLm, b.effectiveFluxLm, null),
             MetricComparisonRow("Potencia (W)", a.inputPowerW, b.inputPowerW, false),
             MetricComparisonRow("Eficacia (lm/W)", a.efficacyLmW, b.efficacyLmW, true),
             MetricComparisonRow("ULOR (%)", a.ulorPercent, b.ulorPercent, false),
-            MetricComparisonRow("DLOR (%)", a.dlorPercent, b.dlorPercent, true),
+            MetricComparisonRow("DLOR (%)", a.dlorPercent, b.dlorPercent, null),
             MetricComparisonRow("Imax 70 graus (cd/klm)", a.i70CdKlM, b.i70CdKlM, false),
             MetricComparisonRow("Imax 80 graus (cd/klm)", a.i80CdKlM, b.i80CdKlM, false),
             MetricComparisonRow("Imax 90 graus (cd/klm)", a.i90CdKlM, b.i90CdKlM, false),
             MetricComparisonRow("Fator de utilizacao", a.utilizationFactor, b.utilizationFactor, true),
             MetricComparisonRow("Potencia especifica (W/m2)", a.wattsPerSquareMeter, b.wattsPerSquareMeter, false),
             MetricComparisonRow("Dp (W/(lx.m2))", a.dp, b.dp, false),
-            MetricComparisonRow("Postes/km", a.polesPerKm, b.polesPerKm, false),
+            MetricComparisonRow("Postes/km", a.polesPerKm, b.polesPerKm, null),
             MetricComparisonRow("Potencia (kW/km)", a.kwPerKm, b.kwPerKm, false),
-            MetricComparisonRow("Fluxo (lm/km)", a.lumensPerKm, b.lumensPerKm, true)
+            MetricComparisonRow("Fluxo (lm/km)", a.lumensPerKm, b.lumensPerKm, null)
         )
     }
 
