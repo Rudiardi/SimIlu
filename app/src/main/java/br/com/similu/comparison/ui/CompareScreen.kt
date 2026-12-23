@@ -676,7 +676,7 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Faixa / posição transversal: coluna ${selectedColumn + 1} de ${r.a.nx}", color = Txt, fontSize = 9.sp)
-                Slider(value = selectedColumn.toFloat(), onValueChange = { vm.update { it.copy(profileColumn = it.toInt()) } }, valueRange = 0f..(r.a.nx - 1).toFloat(), steps = (r.a.nx - 2).coerceAtLeast(0))
+                Slider(value = selectedColumn.toFloat(), onValueChange = { value -> vm.update { current -> current.copy(profileColumn = value.toInt()) } }, valueRange = 0f..(r.a.nx - 1).toFloat(), steps = (r.a.nx - 2).coerceAtLeast(0))
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
