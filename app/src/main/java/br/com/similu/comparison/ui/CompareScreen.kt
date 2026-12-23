@@ -763,10 +763,10 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
         }
         if (state.spanSweepRunning) {
             LinearProgressIndicator(progress = { state.spanSweepProgress / 100f }, modifier = Modifier.fillMaxWidth())
-            Text("Calculando vãos: ${state.spanSweepProgress}%", color = Muted, fontSize = 10.sp)
+            Text(if (state.spanSweepByHeight) "Calculando alturas: ${state.spanSweepProgress}%" else "Calculando vãos: ${state.spanSweepProgress}%", color = Muted, fontSize = 10.sp)
         }
         if (state.spanSweep.isEmpty()) {
-            EmptySection("Vão máximo", "Varredura de 10 a 100 m, em passos de 1 m. É executada somente quando solicitada.")
+            EmptySection("Varredura paramétrica", if (state.spanSweepByHeight) "Varredura de 4 a 20 m de altura, em passos de 1 m." else "Varredura de 10 a 100 m de vão, em passos de 1 m. É executada somente quando solicitada.")
         } else {
             val emTarget = state.targetEm.toDecimalOrNull()
             val eminTarget = state.targetEmin.toDecimalOrNull()
@@ -786,7 +786,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                     SpanSweepChart(state.spanSweep, true, state.targetEm.toDecimalOrNull())
                     Text(if (state.spanSweepByHeight) "U₀ × ALTURA" else "U₀ × VÃO", color = Aqua, fontSize = 10.sp)
                     SpanSweepChart(state.spanSweep, false, state.targetU0.toDecimalOrNull())
-                    Text("Maior vão conforme metas preenchidas: A ${maxA?.toInt()?.toString() ?: "—"} m • B ${maxB?.toInt()?.toString() ?: "—"} m",
+                    Text((if (state.spanSweepByHeight) "Maior altura" else "Maior vão") + " conforme metas: A " + (maxA?.toInt()?.toString() ?: "—") + " m • B " + (maxB?.toInt()?.toString() ?: "—") + " m",
                         color = Txt, fontSize = 11.sp)
                     if (!state.spanSweepByHeight && maxA != null && maxB != null) {
                         val gain = (1000.0 / maxA - 1000.0 / maxB) / (1000.0 / maxB) * 100.0
