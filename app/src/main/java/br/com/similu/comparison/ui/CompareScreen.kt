@@ -752,6 +752,24 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
                 Text("Classes de lux com a mesma faixa para A e B.", color = Muted, fontSize = 9.sp)
             }
         }
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("MÉTRICAS NORMALIZADAS • A = 100%", color = Aqua, fontSize = 10.sp)
+                val aU0 = if (r.a.average > 0.0) r.a.minimum / r.a.average else 0.0
+                val bU0 = if (r.b.average > 0.0) r.b.minimum / r.b.average else 0.0
+                val aUd = if (r.a.maximum > 0.0) r.a.minimum / r.a.maximum else 0.0
+                val bUd = if (r.b.maximum > 0.0) r.b.minimum / r.b.maximum else 0.0
+                val normalized = listOf(
+                    "Em" to (r.a.average to r.b.average),
+                    "Emin" to (r.a.minimum to r.b.minimum),
+                    "Emax" to (r.a.maximum to r.b.maximum),
+                    "U₀" to (aU0 to bU0),
+                    "Ud" to (aUd to bUd)
+                )
+                NormalizedMetricsChart(normalized)
+                Text("Vermelho: A (100%) • azul: B em relação a A.", color = Muted, fontSize = 9.sp)
+            }
+        }
     }
 }
 
@@ -797,6 +815,26 @@ private fun CumulativeChart(a: List<Double>, b: List<Double>, targetLux: Double?
                 drawPath(path, color, style = Stroke(2.dp.toPx()))
             }
         }
+    }
+}
+
+@Composable
+private fun NormalizedMetricsChart(metrics: List<Pair<String, Pair<Double, Double>>>) {
+    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        val maxRatio = metrics.maxOfOrNull { if (it.second.first > 0.0) it.second.second / it.second.first * 100.0 else 0.0 }?.coerceAtLeast(100.0) ?: 100.0
+        val group = size.width / metrics.size.coerceAtLeast(1)
+        metrics.forEachIndexed { index, metric ->
+            val aHeight = size.height * (100.0 / maxRatio).toFloat()
+            val bRatio = if (metric.second.first > 0.0) metric.second.second / metric.second.first * 100.0 else 0.0
+            val bHeight = size.height * (bRatio / maxRatio).toFloat()
+            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(index * group + group * .08f, size.height - aHeight),
+                androidx.compose.ui.geometry.Size(group * .34f, aHeight))
+            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(index * group + group * .52f, size.height - bHeight),
+                androidx.compose.ui.geometry.Size(group * .34f, bHeight))
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        metrics.forEach { Text(it.first, color = Muted, fontSize = 8.sp) }
     }
 }
 
