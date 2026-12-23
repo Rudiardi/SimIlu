@@ -74,7 +74,7 @@ fun CompareScreen(
 
     LaunchedEffect(config) { vm.initializeGeometry(config) }
 
-    fun updateCalculationParameters(transform: (CompareTabState) -> CompareTabState, autoDelayMs: Long? = null) {
+    fun updateCalculationParameters(autoDelayMs: Long? = null, transform: (CompareTabState) -> CompareTabState) {
         autoRecalcAllowed = autoDelayMs != null
         if (autoDelayMs != null) autoRecalcDelayMs = autoDelayMs
         calculationJob?.cancel()
@@ -185,12 +185,12 @@ fun CompareScreen(
 
     val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { loadIes(it, context.contentResolver, scope, { p, n ->
-            updateCalculationParameters({ old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }, 2000L)
+            updateCalculationParameters(2000L) { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
     val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { loadIes(it, context.contentResolver, scope, { p, n ->
-            updateCalculationParameters({ old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }, 2000L)
+            updateCalculationParameters(2000L) { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
 
@@ -215,13 +215,13 @@ fun CompareScreen(
                     { v -> updateCalculationParameters { it.copy(powerA = v) } },
                     { v -> updateCalculationParameters { it.copy(mfA = v) } },
                     { v -> updateCalculationParameters { it.copy(fluxA = v) } },
-                    { updateCalculationParameters({ it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) }, 300L) })
+                    { updateCalculationParameters(300L) { it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
                 LuminairePickerCard("B", state.nameB, state.powerB, state.mfB, state.fluxB, state.rotationB,
                     Modifier.weight(1f), { pickerB.launch(arrayOf("*/*")) },
                     { v -> updateCalculationParameters { it.copy(powerB = v) } },
                     { v -> updateCalculationParameters { it.copy(mfB = v) } },
                     { v -> updateCalculationParameters { it.copy(fluxB = v) } },
-                    { updateCalculationParameters({ it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) }, 300L) })
+                    { updateCalculationParameters(300L) { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
             }
         }
         item {
@@ -237,8 +237,8 @@ fun CompareScreen(
             }
         }
         if (state.geometryExpanded) item {
-            GeometryPanel(state.roadConfig, onChange = { next -> updateCalculationParameters({ it.copy(roadConfig = next) }, 2000L) },
-                onUseSimulation = { updateCalculationParameters({ it.copy(roadConfig = config) }, 2000L) })
+            GeometryPanel(state.roadConfig, onChange = { next -> updateCalculationParameters(2000L) { it.copy(roadConfig = next) } },
+                onUseSimulation = { updateCalculationParameters(2000L) { it.copy(roadConfig = config) } })
         }
         if (state.calculationError != null) item { Text(state.calculationError!!, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
         if (state.stale && state.result != null) item {
