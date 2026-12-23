@@ -82,6 +82,12 @@ fun CompareScreen(
     var spanSweepJob by remember { mutableStateOf<Job?>(null) }
 
     LaunchedEffect(config) { vm.initializeGeometry(config) }
+    LaunchedEffect(state.section) {
+        if (state.section != CompareSection.VAO_MAXIMO && vm.state.value.spanSweepRunning) {
+            spanSweepJob?.cancel()
+            vm.update { it.copy(spanSweepRunning = false) }
+        }
+    }
 
     fun updateCalculationParameters(autoDelayMs: Long? = null, transform: (CompareTabState) -> CompareTabState) {
         calculationJob?.cancel()
