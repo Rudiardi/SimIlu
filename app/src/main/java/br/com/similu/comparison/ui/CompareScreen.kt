@@ -203,6 +203,7 @@ fun CompareScreen(
             }
         }
     }
+}
 
 @Composable
 private fun LuminairePickerCard(
