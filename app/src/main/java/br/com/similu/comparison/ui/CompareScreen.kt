@@ -309,12 +309,24 @@ private fun GeometryPanel(config: RoadConfig, onChange: (RoadConfig) -> Unit, on
             GeometrySlider("Recuo", config.curbOffset, 0f..3f, "m") { onChange(config.copy(curbOffset = it.toDouble())) }
             GeometrySlider("Calçada", config.sidewalkWidth, 0f..8f, "m") { onChange(config.copy(sidewalkWidth = it.toDouble())) }
             GeometrySlider("Faixas por sentido", config.lanesPerDirection.toDouble(), 1f..6f, "") { onChange(config.copy(lanesPerDirection = it.toInt().coerceAtLeast(1))) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Disposição", color = Txt, fontSize = 10.sp, modifier = Modifier.weight(1f))
                 PoleArrangement.values().forEach { item ->
                     FilterChip(selected = config.arrangement == item, onClick = { onChange(config.copy(arrangement = item)) },
                         label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 8.sp) })
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Posição dos postes", color = Txt, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                PolePlacement.values().forEach { item ->
+                    FilterChip(selected = config.polePlacement == item, onClick = { onChange(config.copy(polePlacement = item)) },
+                        label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 8.sp) })
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Sentidos de tráfego", color = Txt, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                FilterChip(selected = config.trafficDirections == 1, onClick = { onChange(config.copy(trafficDirections = 1)) }, label = { Text("Mão única", fontSize = 8.sp) })
+                FilterChip(selected = config.trafficDirections == 2, onClick = { onChange(config.copy(trafficDirections = 2)) }, label = { Text("Dupla", fontSize = 8.sp) })
             }
             Text(config.summary(), color = Aqua, fontSize = 10.sp)
         }
