@@ -16,13 +16,13 @@ object EulumdatParser {
         fun field(index: Int, name: String): String =
             lines.getOrNull(index)?.trim()?.takeIf { it.isNotEmpty() }
                 ?: throw IllegalArgumentException("Arquivo LDT incompleto: campo $name ausente (linha ${index + 1}).")
-        fun number(index: Int, name: String): Double = parseNumber(field(index, name), name)
         fun parseNumber(raw: String, name: String): Double {
             val value = raw.trim().replace(',', '.').toDoubleOrNull()
                 ?: throw IllegalArgumentException("Campo LDT inválido ($name): $raw.")
             require(value.isFinite()) { "Campo LDT não finito ($name)." }
             return value
         }
+        fun number(index: Int, name: String): Double = parseNumber(field(index, name), name)
         fun integer(index: Int, name: String): Int {
             val value = number(index, name)
             require(value == value.toInt().toDouble()) { "Campo LDT deve ser inteiro ($name)." }
