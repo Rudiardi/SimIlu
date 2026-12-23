@@ -251,7 +251,7 @@ fun CompareScreen(
             when (state.section) {
                 CompareSection.RESUMO -> SummarySection(state)
                 CompareSection.MAPAS -> MapsSection(state, vm)
-                CompareSection.CURVAS -> CurvesSection(state)
+                CompareSection.CURVAS -> CurvesSection(state, vm)
                 CompareSection.PERFIS -> ProfilesSection(state)
                 CompareSection.VAO_MAXIMO -> MaxSpanSection(state, { startSpanSweep(state) }, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
                 CompareSection.METAS -> TargetsSection(state, vm)
@@ -542,15 +542,15 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
 }
 
 @Composable
-private fun CurvesSection(state: CompareTabState) {
+private fun CurvesSection(state: CompareTabState, vm: CompareViewModel) {
     val a = state.iesA
     val b = state.iesB
     if (a == null || b == null) { EmptySection("Curvas", "Importe as duas curvas IES."); return }
-    var showA0 by remember { mutableStateOf(true) }
-    var showA90 by remember { mutableStateOf(true) }
-    var showB0 by remember { mutableStateOf(true) }
-    var showB90 by remember { mutableStateOf(true) }
-    var normalized by remember { mutableStateOf(true) }
+    val showA0 = state.curveA0Visible
+    val showA90 = state.curveA90Visible
+    val showB0 = state.curveB0Visible
+    val showB90 = state.curveB90Visible
+    val normalized = state.curvesNormalized
     val curves = remember(a, b, normalized) {
         (0..180).map { gamma ->
             val scaleA = if (normalized && a.effectiveFluxLumens() > 0.0) 1000.0 / a.effectiveFluxLumens() else 1.0
@@ -597,16 +597,16 @@ private fun CurvesSection(state: CompareTabState) {
             Text("γ = 0° para baixo • 90° horizontal • 180° para cima", color = Muted, fontSize = 9.sp)
             Text("INTENSIDADE I × ÂNGULO γ", color = Aqua, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                FilterChip(selected = normalized, onClick = { normalized = true }, label = { Text("cd/klm", fontSize = 10.sp) })
-                FilterChip(selected = !normalized, onClick = { normalized = false }, label = { Text("cd", fontSize = 10.sp) })
+                FilterChip(selected = normalized, onClick = { vm.update { it.copy(curvesNormalized = true) } }, label = { Text("cd/klm", fontSize = 10.sp) })
+                FilterChip(selected = !normalized, onClick = { vm.update { it.copy(curvesNormalized = false) } }, label = { Text("cd", fontSize = 10.sp) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(selected = showA0, onClick = { showA0 = !showA0 }, label = { Text("A C0–180", color = colors[0], fontSize = 9.sp) })
-                FilterChip(selected = showA90, onClick = { showA90 = !showA90 }, label = { Text("A C90–270", color = colors[1], fontSize = 9.sp) })
+                FilterChip(selected = showA0, onClick = { vm.update { it.copy(curveA0Visible = !it.curveA0Visible) } }, label = { Text("A C0–180", color = colors[0], fontSize = 9.sp) })
+                FilterChip(selected = showA90, onClick = { vm.update { it.copy(curveA90Visible = !it.curveA90Visible) } }, label = { Text("A C90–270", color = colors[1], fontSize = 9.sp) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(selected = showB0, onClick = { showB0 = !showB0 }, label = { Text("B C0–180", color = colors[2], fontSize = 9.sp) })
-                FilterChip(selected = showB90, onClick = { showB90 = !showB90 }, label = { Text("B C90–270", color = colors[3], fontSize = 9.sp) })
+                FilterChip(selected = showB0, onClick = { vm.update { it.copy(curveB0Visible = !it.curveB0Visible) } }, label = { Text("B C0–180", color = colors[2], fontSize = 9.sp) })
+                FilterChip(selected = showB90, onClick = { vm.update { it.copy(curveB90Visible = !it.curveB90Visible) } }, label = { Text("B C90–270", color = colors[3], fontSize = 9.sp) })
             }
             Canvas(Modifier.fillMaxWidth().height(190.dp)) {
                 val peak = curves.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
