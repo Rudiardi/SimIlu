@@ -8,7 +8,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.similu.ies.Photometry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.sin
@@ -44,17 +46,24 @@ fun PolarPhotometryChart(
 ) {
     val textColor = Color(0xFF202124)
     val mutedColor = Color(0xFF5F6368)
-    val plotData = remember(curves) {
-        val sampled = curves.map { curve ->
-            val flux = curve.photometry.effectiveFluxLumens().coerceAtLeast(1.0)
-            val factor = if (curve.normalizedCdPerKlm) 1000.0 / flux else 1.0
-            val forward = (0..180).map { g -> curve.photometry.intensity(curve.forwardPlane, g.toDouble()) * factor }
-            val reverse = (0..180).map { g -> curve.photometry.intensity(curve.reversePlane, g.toDouble()) * factor }
-            forward to reverse
+    val plotData by produceState<Pair<List<Pair<List<Double>, List<Double>>>, Double>?>(null, curves) {
+        value = withContext(Dispatchers.Default) {
+            val sampled = curves.map { curve ->
+                val flux = curve.photometry.effectiveFluxLumens().coerceAtLeast(1.0)
+                val factor = if (curve.normalizedCdPerKlm) 1000.0 / flux else 1.0
+                val forward = (0..180).map { g -> curve.photometry.intensity(curve.forwardPlane, g.toDouble()) * factor }
+                val reverse = (0..180).map { g -> curve.photometry.intensity(curve.reversePlane, g.toDouble()) * factor }
+                forward to reverse
+            }
+            val peak = sampled.flatMap { it.first + it.second }.maxOrNull() ?: 0.0
+            sampled to max(1400.0, ceil(peak / 200.0) * 200.0)
         }
-        val peak = sampled.flatMap { it.first + it.second }.maxOrNull() ?: 0.0
-        sampled to max(1400.0, ceil(peak / 200.0) * 200.0)
     }
+    if (plotData == null) {
+        Text("Calculando diagrama polar…", color = mutedColor, fontSize = 9.sp, modifier = modifier)
+        return
+    }
+    val data = plotData!!
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, color = textColor, fontSize = 11.sp)
@@ -65,7 +74,7 @@ fun PolarPhotometryChart(
                 val cx = w / 2f
                 val cy = 22.dp.toPx()
                 val radius = min(w / 2f - 36.dp.toPx(), h - 52.dp.toPx()).coerceAtLeast(1f)
-                val scale = plotData.second
+                val scale = data.second
                 val ringColor = Color(0xFFB8C1CC)
                 val axisColor = Color(0xFF66717D)
                 val native = drawContext.canvas.nativeCanvas
@@ -97,8 +106,8 @@ fun PolarPhotometryChart(
                         drawPath(path, curve.color, style = Stroke(2.2.dp.toPx(),
                             pathEffect = if (curve.dashed) PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 4.dp.toPx())) else null))
                     }
-                    drawCurve(plotData.first[index].first, false)
-                    drawCurve(plotData.first[index].second, true)
+                    drawCurve(data.first[index].first, false)
+                    drawCurve(data.first[index].second, true)
                 }
                 val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     color = textColor.toArgb(); textSize = 9.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER
