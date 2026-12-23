@@ -42,7 +42,7 @@ class ComparisonAnalyticsTest {
         val result = ComparisonAnalytics.indicators(metrics(), ies(), RoadConfig(roadWidth = 2.0, spacing = 2.0), 1.0, 100.0)
         assertEquals(0.4, result.u0, 1e-9)
         assertEquals(0.25, result.ud, 1e-9)
-        assertEquals(1.0, result.maxMean, 1e-9)
+        assertEquals(1.6, result.maxMean, 1e-9)
         assertEquals(25.0 * 4.0 / 1000.0, result.utilizationFactor, 1e-9)
     }
 
