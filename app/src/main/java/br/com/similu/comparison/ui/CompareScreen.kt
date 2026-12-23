@@ -704,7 +704,8 @@ private fun TargetsSection(state: CompareTabState, vm: CompareViewModel) {
         if (r != null) {
             listOf("Em" to (state.targetEm to (r.a.average to r.b.average)),
                 "Emin" to (state.targetEmin to (r.a.minimum to r.b.minimum)),
-                "U₀" to (state.targetU0 to (r.a.uniformity to r.b.uniformity))).forEach { (label, data) ->
+                "U₀" to (state.targetU0 to (r.a.uniformity to r.b.uniformity)),
+                "Ud" to (state.targetUd to ((if (r.a.maximum > 0.0) r.a.minimum / r.a.maximum else 0.0) to (if (r.b.maximum > 0.0) r.b.minimum / r.b.maximum else 0.0)))).forEach { (label, data) ->
                 val target = data.first.toDecimalOrNull()
                 if (target != null) Text("$label: A ${if (data.second.first >= target) "✓" else "✗"}   B ${if (data.second.second >= target) "✓" else "✗"}", color = Txt, fontSize = 11.sp)
             }
