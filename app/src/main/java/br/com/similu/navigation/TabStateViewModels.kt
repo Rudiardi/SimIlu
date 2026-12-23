@@ -44,7 +44,10 @@ data class CompareTabState(
     val curveA90Visible: Boolean = true,
     val curveB0Visible: Boolean = true,
     val curveB90Visible: Boolean = true,
-    val curvesNormalized: Boolean = true
+    val curvesNormalized: Boolean = true,
+    val cameraYaw: Float = 35f,
+    val cameraPitch: Float = 48f,
+    val cameraDistance: Float = 7.5f
 )
 
 class CompareViewModel : ViewModel() {
