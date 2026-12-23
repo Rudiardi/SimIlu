@@ -17,6 +17,7 @@ data class ComparisonIndicators(
 data class ProfileSeries(val longitudinal: List<Double>, val underPole: List<Double>, val midSpan: List<Double>)
 data class SurfaceStats(val average: Double, val minimum: Double, val maximum: Double, val u0: Double, val ud: Double, val maxMean: Double)
 data class DistributionData(val thresholds: List<Double>, val areaPercentAtOrAbove: List<Double>, val histogram: List<Int>)
+data class SpanSweepPoint(val spacing: Double, val emA: Double, val u0A: Double, val emB: Double, val u0B: Double, val udA: Double, val udB: Double)
 
 object ComparisonAnalytics {
     fun indicators(metrics: Metrics, ies: Photometry, config: RoadConfig, fluxFactor: Double, inputPowerW: Double?): ComparisonIndicators {
