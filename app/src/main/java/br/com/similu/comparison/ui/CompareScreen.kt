@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.lazy.LazyColumn
 import java.util.Locale
 
 private val Bg = Color(0xFF0A1020)
@@ -97,7 +99,7 @@ fun CompareScreen(
     }
 
     LaunchedEffect(state.roadConfig, state.iesA, state.iesB) {
-        if (state.iesA != null && state.iesB != null) {
+        if (state.iesA != null && state.iesB != null && (state.result == null || state.stale)) {
             delay(2000)
             calculate(state)
         }
@@ -125,78 +127,82 @@ fun CompareScreen(
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
 
-    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        // Cabeçalho fixo: não participa da rolagem das seções.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("COMPARAR", color = Txt, style = MaterialTheme.typography.titleLarge)
-                Text("${state.nameA}  ×  ${state.nameB}", color = Muted, fontSize = 10.sp, maxLines = 1)
-                Text(state.roadConfig.summary(), color = Aqua, fontSize = 10.sp)
-            }
-            TextButton(onClick = onEditSimulation) { Text("Simulação", color = Aqua) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-            LuminairePickerCard("A", state.nameA, state.powerA, state.mfA, state.fluxA, state.rotationA,
-                Modifier.weight(1f), { pickerA.launch(arrayOf("*/*")) },
-                { v -> vm.update { it.copy(powerA = v, stale = true) } },
-                { v -> vm.update { it.copy(mfA = v, stale = true) } },
-                { v -> vm.update { it.copy(fluxA = v, stale = true) } },
-                { vm.update { it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString(), stale = true) } })
-            LuminairePickerCard("B", state.nameB, state.powerB, state.mfB, state.fluxB, state.rotationB,
-                Modifier.weight(1f), { pickerB.launch(arrayOf("*/*")) },
-                { v -> vm.update { it.copy(powerB = v, stale = true) } },
-                { v -> vm.update { it.copy(mfB = v, stale = true) } },
-                { v -> vm.update { it.copy(fluxB = v, stale = true) } },
-                { vm.update { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString(), stale = true) } })
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { calculate(state) }, enabled = !state.calculationRunning,
-                modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Bg)) {
-                Text(if (state.calculationRunning) "Comparando…" else "Comparar")
-            }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { vm.update { it.copy(geometryExpanded = !it.geometryExpanded) } }) {
-                Text(if (state.geometryExpanded) "Geometria ▲" else "Geometria ▼")
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(Bg).imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("COMPARAR", color = Txt, style = MaterialTheme.typography.titleLarge)
+                    Text(state.nameA + "  ×  " + state.nameB, color = Muted, fontSize = 10.sp, maxLines = 1)
+                    Text(state.roadConfig.summary(), color = Aqua, fontSize = 10.sp)
+                }
+                TextButton(onClick = onEditSimulation) { Text("Simulação", color = Aqua) }
             }
         }
-        if (state.geometryExpanded) {
-            GeometryPanel(state.roadConfig, onChange = { next -> vm.update { it.copy(roadConfig = next, stale = true) } },
-                onUseSimulation = { vm.update { it.copy(roadConfig = config, stale = true) } })
-        }
-        state.calculationError?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
-        if (state.stale && state.result != null) Text("Parâmetros alterados — resultado anterior preservado. Compare para atualizar.", color = Color(0xFFFFC66D), fontSize = 10.sp)
-        Spacer(Modifier.height(6.dp))
-        val sections = CompareSection.values().toList()
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            sections.forEachIndexed { index, section ->
-                SegmentedButton(
-                    selected = state.section == section,
-                    onClick = { vm.update { it.copy(section = section) } },
-                    shape = SegmentedButtonDefaults.itemShape(index, sections.size),
-                    label = { Text(section.label(), fontSize = 9.sp, maxLines = 1) }
-                )
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                LuminairePickerCard("A", state.nameA, state.powerA, state.mfA, state.fluxA, state.rotationA,
+                    Modifier.weight(1f), { pickerA.launch(arrayOf("*/*")) },
+                    { v -> vm.update { it.copy(powerA = v, stale = true) } },
+                    { v -> vm.update { it.copy(mfA = v, stale = true) } },
+                    { v -> vm.update { it.copy(fluxA = v, stale = true) } },
+                    { vm.update { it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString(), stale = true) } })
+                LuminairePickerCard("B", state.nameB, state.powerB, state.mfB, state.fluxB, state.rotationB,
+                    Modifier.weight(1f), { pickerB.launch(arrayOf("*/*")) },
+                    { v -> vm.update { it.copy(powerB = v, stale = true) } },
+                    { v -> vm.update { it.copy(mfB = v, stale = true) } },
+                    { v -> vm.update { it.copy(fluxB = v, stale = true) } },
+                    { vm.update { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString(), stale = true) } })
             }
         }
-        Spacer(Modifier.height(6.dp))
-        // O conteúdo da seção é o único elemento rolável; o cabeçalho permanece fixo.
-        androidx.compose.foundation.lazy.LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item(key = "section-content") {
-                when (state.section) {
-                    CompareSection.RESUMO -> SummarySection(state)
-                    CompareSection.MAPAS -> MapsSection(state)
-                    CompareSection.CURVAS -> CurvesSection(state)
-                    CompareSection.PERFIS -> ProfilesSection(state)
-                    CompareSection.VAO_MAXIMO -> MaxSpanSection(state)
-                    CompareSection.METAS -> TargetsSection(state, vm)
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { calculate(state) }, enabled = !state.calculationRunning,
+                    modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Bg)) {
+                    Text(if (state.calculationRunning) "Comparando…" else "Comparar")
+                }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { vm.update { it.copy(geometryExpanded = !it.geometryExpanded) } }) {
+                    Text(if (state.geometryExpanded) "Geometria ▲" else "Geometria ▼")
                 }
             }
         }
+        if (state.geometryExpanded) item {
+            GeometryPanel(state.roadConfig, onChange = { next -> vm.update { it.copy(roadConfig = next, stale = true) } },
+                onUseSimulation = { vm.update { it.copy(roadConfig = config, stale = true) } })
+        }
+        if (state.calculationError != null) item { Text(state.calculationError!!, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
+        if (state.stale && state.result != null) item {
+            Text("Parâmetros alterados — resultado anterior preservado. Compare para atualizar.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+        }
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                val sections = CompareSection.values().toList()
+                SingleChoiceSegmentedButtonRow {
+                    sections.forEachIndexed { index, section ->
+                        SegmentedButton(
+                            selected = state.section == section,
+                            onClick = { vm.update { it.copy(section = section) } },
+                            shape = SegmentedButtonDefaults.itemShape(index, sections.size),
+                            label = { Text(section.label(), fontSize = 12.sp, maxLines = 1) }
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "section-content") {
+            when (state.section) {
+                CompareSection.RESUMO -> SummarySection(state)
+                CompareSection.MAPAS -> MapsSection(state)
+                CompareSection.CURVAS -> CurvesSection(state)
+                CompareSection.PERFIS -> ProfilesSection(state)
+                CompareSection.VAO_MAXIMO -> MaxSpanSection(state)
+                CompareSection.METAS -> TargetsSection(state, vm)
+            }
+        }
     }
-}
 
 @Composable
 private fun LuminairePickerCard(
