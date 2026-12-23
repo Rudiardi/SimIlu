@@ -165,7 +165,11 @@ object ComparisonNarrative {
         }
         if (powerA != null && powerB != null && powerB > 0.0) {
             val change = (powerA - powerB) / powerB * 100.0
-            result += "A consome " + String.format(java.util.Locale.US, "%+.0f%%", change) + " de potência em relação a B."
+            result += when {
+                change < 0.0 -> "A consome " + String.format(java.util.Locale.US, "%.0f%%", -change) + " menos potência que B."
+                change > 0.0 -> "A consome " + String.format(java.util.Locale.US, "%.0f%%", change) + " mais potência que B."
+                else -> "A e B consomem a mesma potência."
+            }
         } else result += "Eficácia lm/W indisponível: informe a potência de entrada de A e B."
         if (efficacyA != null && efficacyB != null) result += (if (efficacyA >= efficacyB) "A" else "B") + " apresenta maior eficácia luminosa (lm/W)."
         result += "U₀: A " + String.format(java.util.Locale.US, "%.3f", u0A) + "; B " + String.format(java.util.Locale.US, "%.3f", u0B) + "."
