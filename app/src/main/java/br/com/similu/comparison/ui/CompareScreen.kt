@@ -256,7 +256,7 @@ fun CompareScreen(
                 CompareSection.RESUMO -> SummarySection(state, vm)
                 CompareSection.MAPAS -> MapsSection(state, vm)
                 CompareSection.CURVAS -> CurvesSection(state, vm)
-                CompareSection.PERFIS -> ProfilesSection(state)
+                CompareSection.PERFIS -> ProfilesSection(state, vm)
                 CompareSection.VAO_MAXIMO -> MaxSpanSection(state, vm, { startSpanSweep(state) }, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
                 CompareSection.METAS -> TargetsSection(state, vm)
             }
@@ -660,11 +660,12 @@ private fun CurvesSection(state: CompareTabState, vm: CompareViewModel) {
 }
 
 @Composable
-private fun ProfilesSection(state: CompareTabState) {
+private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
     val r = state.result
     if (r == null) { EmptySection("Perfis", "Calcule A e B para gerar os perfis."); return }
-    val profilesA = remember(r.a) { br.com.similu.photometry.ComparisonAnalytics.profiles(r.a) }
-    val profilesB = remember(r.b) { br.com.similu.photometry.ComparisonAnalytics.profiles(r.b) }
+    val selectedColumn = state.profileColumn.coerceIn(0, r.a.nx - 1)
+    val profilesA = remember(r.a, selectedColumn) { br.com.similu.photometry.ComparisonAnalytics.profiles(r.a, selectedColumn) }
+    val profilesB = remember(r.b, selectedColumn) { br.com.similu.photometry.ComparisonAnalytics.profiles(r.b, selectedColumn) }
     val distributionA = remember(r.a.grid, r.b.grid) {
         br.com.similu.photometry.ComparisonAnalytics.distribution(r.a.grid, maxOf(r.a.maximum, r.b.maximum))
     }
@@ -672,6 +673,12 @@ private fun ProfilesSection(state: CompareTabState) {
         br.com.similu.photometry.ComparisonAnalytics.distribution(r.b.grid, maxOf(r.a.maximum, r.b.maximum))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Faixa / posição transversal: coluna ${selectedColumn + 1} de ${r.a.nx}", color = Txt, fontSize = 9.sp)
+                Slider(value = selectedColumn.toFloat(), onValueChange = { vm.update { it.copy(profileColumn = it.toInt()) } }, valueRange = 0f..(r.a.nx - 1).toFloat(), steps = (r.a.nx - 2).coerceAtLeast(0))
+            }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("PERFIL LONGITUDINAL • EIXO CENTRAL DA PISTA", color = Aqua, fontSize = 10.sp)
