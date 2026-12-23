@@ -47,10 +47,17 @@ class ComparisonAnalyticsTest {
     }
 
     @Test fun ulorAndDlorSplitFluxAtHorizontalPlane() {
-        val downOnly = ies("100 100 0")
+        val downOnly = ies("100 0 0")
         val result = ComparisonAnalytics.indicators(metrics(), downOnly, RoadConfig(), 1.0, 100.0)
         assertEquals(0.0, result.ulorPercent, 1e-6)
         assertEquals(100.0, result.dlorPercent, 1e-6)
+    }
+
+    @Test fun metricDeltaAndWinnerUseHigherIsBetterRule() {
+        val row = MetricComparisonRow("Eficácia", 120.0, 100.0, true)
+        assertEquals(20.0, row.deltaAbsolute!!, 1e-9)
+        assertEquals(20.0, row.deltaPercent!!, 1e-9)
+        assertEquals("A", row.winner)
     }
 
     @Test fun cumulativeDistributionAndHistogramCountArea() {
