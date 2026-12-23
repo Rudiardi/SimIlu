@@ -253,7 +253,7 @@ fun CompareScreen(
         }
         item(key = "section-content") {
             when (state.section) {
-                CompareSection.RESUMO -> SummarySection(state)
+                CompareSection.RESUMO -> SummarySection(state, vm)
                 CompareSection.MAPAS -> MapsSection(state, vm)
                 CompareSection.CURVAS -> CurvesSection(state, vm)
                 CompareSection.PERFIS -> ProfilesSection(state)
@@ -347,7 +347,7 @@ private fun GeometrySlider(label: String, value: Double, range: ClosedFloatingPo
 }
 
 @Composable
-private fun SummarySection(state: CompareTabState) {
+private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
     val result = state.result
     val iesA = state.iesA
     val iesB = state.iesB
@@ -355,16 +355,30 @@ private fun SummarySection(state: CompareTabState) {
         EmptySection("Resumo", "Importe dois arquivos IES e toque em Comparar para gerar os resultados.")
         return
     }
-    val indicatorsA = remember(result, iesA, state.roadConfig, state.fluxA, state.powerA) {
-        br.com.similu.photometry.ComparisonAnalytics.indicators(result.a, iesA, state.roadConfig,
-            state.fluxA.toDecimalOrNull() ?: 1.0, state.powerA.toDecimalOrNull())
+    LaunchedEffect(result, iesA, iesB, state.roadConfig, state.fluxA, state.fluxB, state.powerA, state.powerB, state.stale) {
+        if (!state.stale && result != null && iesA != null && iesB != null) {
+            val pair = withContext(Dispatchers.Default) {
+                val a = br.com.similu.photometry.ComparisonAnalytics.indicators(result.a, iesA, state.roadConfig,
+                    state.fluxA.toDecimalOrNull() ?: 1.0, state.powerA.toDecimalOrNull())
+                val b = br.com.similu.photometry.ComparisonAnalytics.indicators(result.b, iesB, state.roadConfig,
+                    state.fluxB.toDecimalOrNull() ?: 1.0, state.powerB.toDecimalOrNull())
+                a to b
+            }
+            vm.update { current ->
+                if (current.result === result && !current.stale) current.copy(indicatorsA = pair.first, indicatorsB = pair.second) else current
+            }
+        }
     }
-    val indicatorsB = remember(result, iesB, state.roadConfig, state.fluxB, state.powerB) {
-        br.com.similu.photometry.ComparisonAnalytics.indicators(result.b, iesB, state.roadConfig,
-            state.fluxB.toDecimalOrNull() ?: 1.0, state.powerB.toDecimalOrNull())
+    if (state.stale) {
+        EmptySection("Comparação desatualizada", "Os parâmetros mudaram. Toque em Comparar para atualizar a tabela e os indicadores.")
+        return
     }
-    val context = LocalContext.current
-    val exportScope = rememberCoroutineScope()
+    val indicatorsA = state.indicatorsA
+    val indicatorsB = state.indicatorsB
+    if (indicatorsA == null || indicatorsB == null) {
+        Text("Calculando indicadores do resumo…", color = Muted, fontSize = 10.sp)
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             OutlinedButton(onClick = {
