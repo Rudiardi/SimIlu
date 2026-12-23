@@ -51,7 +51,9 @@ data class CompareTabState(
     val spanSweepByHeight: Boolean = false,
     val indicatorsA: br.com.similu.photometry.ComparisonIndicators? = null,
     val indicatorsB: br.com.similu.photometry.ComparisonIndicators? = null,
-    val profileColumn: Int = 8
+    val profileColumn: Int = 8,
+    val autoRecalcPending: Boolean = false,
+    val autoRecalcDelayMs: Long = 2000L
 )
 
 class CompareViewModel : ViewModel() {
