@@ -356,7 +356,7 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
         return
     }
     LaunchedEffect(result, iesA, iesB, state.roadConfig, state.fluxA, state.fluxB, state.powerA, state.powerB, state.stale) {
-        if (!state.stale && result != null && iesA != null && iesB != null) {
+        if (!state.stale && result != null && iesA != null && iesB != null && (state.indicatorsA == null || state.indicatorsB == null)) {
             val pair = withContext(Dispatchers.Default) {
                 val a = br.com.similu.photometry.ComparisonAnalytics.indicators(result.a, iesA, state.roadConfig,
                     state.fluxA.toDecimalOrNull() ?: 1.0, state.powerA.toDecimalOrNull())
