@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,6 +36,7 @@ import br.com.similu.photometry.LuminaireComparisonEngine
 import br.com.similu.photometry.LightingEngine
 import br.com.similu.photometry.PolePlacement
 import br.com.similu.photometry.RoadConfig
+import br.com.similu.scene3d.RoadView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -435,6 +437,11 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     val sameGrid = a.visualNx == b.visualNx && a.visualNy == b.visualNy && a.visualGrid.size == b.visualGrid.size
     if (!sameGrid) { EmptySection("Mapas", "As grades de A e B não são compatíveis para sobreposição."); return }
     val index = state.selectedMapIndex?.coerceIn(0, a.visualGrid.lastIndex)
+    val roadView = remember(context) { RoadView(context) }
+    LaunchedEffect(state.show3d) {
+        if (state.show3d) roadView.onResume() else roadView.onPause()
+    }
+    DisposableEffect(roadView) { onDispose { roadView.onPause() } }
     val cursorText = index?.let {
         val xIndex = it % a.visualNx
         val yIndex = it / a.visualNx
@@ -445,7 +452,39 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         "x=${String.format(Locale.US, "%.2f", x)} m • y=${String.format(Locale.US, "%.2f", y)} m • A=${luxA.toUi()} lx • B=${luxB.toUi()} lx • Δ=${(luxA-luxB).toUi()} lx"
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            FilterChip(!state.show3d, { vm.update { it.copy(show3d = false) } }, label = { Text("2D", fontSize = 10.sp) })
+            FilterChip(state.show3d, { vm.update { it.copy(show3d = true) } }, label = { Text("3D", fontSize = 10.sp) })
+            if (state.show3d) {
+                FilterChip(state.selected3dA, { vm.update { it.copy(selected3dA = true) } }, label = { Text("A", fontSize = 10.sp) })
+                FilterChip(!state.selected3dA, { vm.update { it.copy(selected3dA = false) } }, label = { Text("B", fontSize = 10.sp) })
+                FilterChip(!state.heat3d, { vm.update { it.copy(heat3d = false) } }, label = { Text("Cena", fontSize = 10.sp) })
+                FilterChip(state.heat3d, { vm.update { it.copy(heat3d = true) } }, label = { Text("Lux", fontSize = 10.sp) })
+                TextButton(onClick = { vm.update { it.copy(map3dExpanded = !it.map3dExpanded) } }) {
+                    Text(if (state.map3dExpanded) "Reduzir" else "Expandir", color = Aqua, fontSize = 10.sp)
+                }
+            }
+        }
+        if (state.show3d) {
+            val selectedMetrics = if (state.selected3dA) a else b
+            val selectedName = if (state.selected3dA) state.nameA else state.nameB
+            Text("$selectedName • Em ${selectedMetrics.average.toUi()} lx • Emin ${selectedMetrics.minimum.toUi()} lx • Emax ${selectedMetrics.maximum.toUi()} lx • U₀ ${selectedMetrics.uniformity.toUi()}",
+                color = Aqua, fontSize = 10.sp)
+            AndroidView(
+                factory = { roadView },
+                modifier = Modifier.fillMaxWidth().height(if (state.map3dExpanded) 520.dp else 250.dp),
+                update = { view ->
+                    view.setMetrics(selectedMetrics)
+                    val cfg = state.roadConfig
+                    view.setGeometry(cfg.roadWidth.toFloat(), cfg.spacing.toFloat(), cfg.mountingHeight.toFloat(),
+                        cfg.armLength.toFloat(), cfg.poleHeight.toFloat(), cfg.outreach.toFloat(),
+                        cfg.sidewalkWidth.toFloat(), cfg.curbOffset.toFloat(), cfg.medianWidth.toFloat(),
+                        cfg.arrangement.ordinal, cfg.lanesPerDirection, cfg.trafficDirections, cfg.polePlacement.ordinal)
+                    view.setDisplayMode(false, state.heat3d)
+                }
+            )
+        }
+        if (!state.show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(state.mapMode == CompareMapMode.LADO_A_LADO, { vm.update { it.copy(mapMode = CompareMapMode.LADO_A_LADO) } }, label = { Text("Lado a lado", fontSize = 10.sp) })
             FilterChip(state.mapMode == CompareMapMode.CORTINA, { vm.update { it.copy(mapMode = CompareMapMode.CORTINA) } }, label = { Text("Cortina", fontSize = 10.sp) })
             FilterChip(state.mapMode == CompareMapMode.DIFERENCA, { vm.update { it.copy(mapMode = CompareMapMode.DIFERENCA) } }, label = { Text("Diferença", fontSize = 10.sp) })
