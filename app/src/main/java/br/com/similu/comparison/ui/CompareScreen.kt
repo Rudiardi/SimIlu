@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.imePadding
@@ -17,12 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.similu.ies.IesParser
 import br.com.similu.navigation.CompareSection
+import br.com.similu.navigation.CompareMapMode
 import br.com.similu.navigation.CompareViewModel
 import br.com.similu.navigation.CompareTabState
 import br.com.similu.photometry.Arrangement as PoleArrangement
@@ -425,12 +428,54 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
 private fun MapsSection(state: CompareTabState) {
     val result = state.result
     if (result == null) { EmptySection("Mapas", "Os mapas serão exibidos após a comparação."); return }
+    val a = result.a
+    val b = result.b
+    val sameGrid = a.visualNx == b.visualNx && a.visualNy == b.visualNy && a.visualGrid.size == b.visualGrid.size
+    if (!sameGrid) { EmptySection("Mapas", "As grades de A e B não são compatíveis para sobreposição."); return }
+    val index = state.selectedMapIndex?.coerceIn(0, a.visualGrid.lastIndex)
+    val cursorText = index?.let {
+        val xIndex = it % a.visualNx
+        val yIndex = it / a.visualNx
+        val x = a.visualX.getOrNull(xIndex) ?: 0.0
+        val y = a.visualY.getOrNull(yIndex) ?: 0.0
+        val luxA = a.visualGrid[it]
+        val luxB = b.visualGrid[it]
+        "x=${String.format(Locale.US, "%.2f", x)} m • y=${String.format(Locale.US, "%.2f", y)} m • A=${luxA.toUi()} lx • B=${luxB.toUi()} lx • Δ=${(luxA-luxB).toUi()} lx"
+    }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HeatmapPanel("A • ${state.nameA}", result.a.visualGrid, result.a.visualNx, result.a.visualNy, Modifier.weight(1f))
-            HeatmapPanel("B • ${state.nameB}", result.b.visualGrid, result.b.visualNx, result.b.visualNy, Modifier.weight(1f))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FilterChip(state.mapMode == CompareMapMode.LADO_A_LADO, { /* state handled by parent */ }, label = { Text("Lado a lado", fontSize = 10.sp) })
+            FilterChip(state.mapMode == CompareMapMode.CORTINA, { /* state handled by parent */ }, label = { Text("Cortina", fontSize = 10.sp) })
+            FilterChip(state.mapMode == CompareMapMode.DIFERENCA, { /* state handled by parent */ }, label = { Text("Diferença", fontSize = 10.sp) })
+            FilterChip(state.mapMode == CompareMapMode.RAZAO, { /* state handled by parent */ }, label = { Text("Razão A/B", fontSize = 10.sp) })
         }
-        Text("Escala fixa 0–10 lx • paleta original do SimIlu/DIALux preservada.", color = Muted, fontSize = 9.sp)
+        when (state.mapMode) {
+            CompareMapMode.LADO_A_LADO -> {
+                HeatmapPanel("A • ${state.nameA}", a.visualGrid, a.visualNx, a.visualNy, Modifier.fillMaxWidth(),
+                    state.roadConfig, selectedIndex = index, onTap = { })
+                HeatmapPanel("B • ${state.nameB}", b.visualGrid, b.visualNx, b.visualNy, Modifier.fillMaxWidth(),
+                    state.roadConfig, selectedIndex = index, onTap = { })
+                Text("Escala fixa 0–10 lx • paleta original do DIALux • isolinhas sobrepostas.", color = Muted, fontSize = 9.sp)
+            }
+            CompareMapMode.CORTINA -> {
+                Slider(value = state.curtainPosition, onValueChange = { }, valueRange = 0.05f..0.95f)
+                ComparisonMapCanvas("Cortina A | B", a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig,
+                    selectedIndex = index, curtain = state.curtainPosition, onTap = { })
+                Text("A à esquerda • B à direita", color = Muted, fontSize = 9.sp)
+            }
+            CompareMapMode.DIFERENCA, CompareMapMode.RAZAO -> {
+                val limit = state.differenceLimitLux.toDecimalOrNull()?.coerceAtLeast(0.1) ?: 5.0
+                val difference = if (state.mapMode == CompareMapMode.DIFERENCA)
+                    a.visualGrid.indices.map { a.visualGrid[it] - b.visualGrid[it] }
+                else a.visualGrid.indices.map { if (b.visualGrid[it] > 1e-9) a.visualGrid[it] / b.visualGrid[it] else 0.0 }
+                HeatmapDifferenceCanvas(difference, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index, {})
+                CompactField(if (state.mapMode == CompareMapMode.DIFERENCA) "Limite ± lx" else "Limite razão", state.differenceLimitLux, { })
+                Text(if (state.mapMode == CompareMapMode.DIFERENCA) "Azul: A < B • branco: A = B • vermelho: A > B • escala ±${limit.toUi()} lx"
+                    else "Azul: A/B < 1 • branco: A/B = 1 • vermelho: A/B > 1", color = Muted, fontSize = 9.sp)
+            }
+        }
+        cursorText?.let { Text(it, color = Aqua, fontSize = 10.sp) }
+        Text("Toque no mapa para consultar o mesmo ponto em A e B.", color = Muted, fontSize = 9.sp)
     }
 }
 
