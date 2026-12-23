@@ -47,6 +47,7 @@ object CompareExporter {
             MetricComparisonRow("Imax 70 graus (cd/klm)", a.i70CdKlM, b.i70CdKlM, false),
             MetricComparisonRow("Imax 80 graus (cd/klm)", a.i80CdKlM, b.i80CdKlM, false),
             MetricComparisonRow("Imax 90 graus (cd/klm)", a.i90CdKlM, b.i90CdKlM, false),
+            MetricComparisonRow("Imax global (cd/klm)", a.iMaxCdKlM, b.iMaxCdKlM, false),
             MetricComparisonRow("Fator de utilizacao", a.utilizationFactor, b.utilizationFactor, true),
             MetricComparisonRow("Potencia especifica (W/m2)", a.wattsPerSquareMeter, b.wattsPerSquareMeter, false),
             MetricComparisonRow("Dp (W/(lx.m2))", a.dp, b.dp, false),
