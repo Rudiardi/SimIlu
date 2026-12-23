@@ -141,8 +141,10 @@ object CompareExporter {
         val a = state.iesA ?: return
         val b = state.iesB ?: return
         val samples = (0..180).map { g ->
-            listOf(a.intensity(0.0,g.toDouble()), a.intensity(90.0,g.toDouble()),
-                b.intensity(0.0,g.toDouble()), b.intensity(90.0,g.toDouble()))
+            listOf((a.intensity(0.0,g.toDouble()) + a.intensity(180.0,g.toDouble())) * 0.5,
+                (a.intensity(90.0,g.toDouble()) + a.intensity(270.0,g.toDouble())) * 0.5,
+                (b.intensity(0.0,g.toDouble()) + b.intensity(180.0,g.toDouble())) * 0.5,
+                (b.intensity(90.0,g.toDouble()) + b.intensity(270.0,g.toDouble())) * 0.5)
         }
         val peak = samples.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
         val colors = intArrayOf(0xFFFF3B30.toInt(), 0xFFFFD60A.toInt(), 0xFF0A84FF.toInt(), 0xFF30D158.toInt())
