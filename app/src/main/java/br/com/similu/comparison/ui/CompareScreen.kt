@@ -456,11 +456,20 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     val sameGrid = a.visualNx == b.visualNx && a.visualNy == b.visualNy && a.visualGrid.size == b.visualGrid.size
     if (!sameGrid) { EmptySection("Mapas", "As grades de A e B não são compatíveis para sobreposição."); return }
     val index = state.selectedMapIndex?.coerceIn(0, a.visualGrid.lastIndex)
-    val roadView = remember(context) { RoadView(context) }
+    val roadView = remember(context) { RoadView(context).apply { setCameraState(state.cameraYaw, state.cameraPitch, state.cameraDistance) } }
+    LaunchedEffect(state.cameraYaw, state.cameraPitch, state.cameraDistance) {
+        roadView.setCameraState(state.cameraYaw, state.cameraPitch, state.cameraDistance)
+    }
     LaunchedEffect(state.show3d) {
         if (state.show3d) roadView.onResume() else roadView.onPause()
     }
-    DisposableEffect(roadView) { onDispose { roadView.onPause() } }
+    DisposableEffect(roadView) {
+        onDispose {
+            val camera = roadView.getCameraState()
+            vm.update { it.copy(cameraYaw = camera.first, cameraPitch = camera.second, cameraDistance = camera.third) }
+            roadView.onPause()
+        }
+    }
     val cursorText = index?.let {
         val xIndex = it % a.visualNx
         val yIndex = it / a.visualNx
