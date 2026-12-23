@@ -891,9 +891,9 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
             Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(if (state.spanSweepByHeight) "EM MÉDIA × ALTURA" else "EM MÉDIA × VÃO", color = Aqua, fontSize = 10.sp)
-                    SpanSweepChart(state.spanSweep, true, state.targetEm.toDecimalOrNull())
+                    SpanSweepChart(state.spanSweep, true, state.targetEm.toDecimalOrNull(), maxA, maxB)
                     Text(if (state.spanSweepByHeight) "U₀ × ALTURA" else "U₀ × VÃO", color = Aqua, fontSize = 10.sp)
-                    SpanSweepChart(state.spanSweep, false, state.targetU0.toDecimalOrNull())
+                    SpanSweepChart(state.spanSweep, false, state.targetU0.toDecimalOrNull(), maxA, maxB)
                     Text((if (state.spanSweepByHeight) "Maior altura" else "Maior vão") + " conforme metas: A " + (maxA?.toInt()?.toString() ?: "—") + " m • B " + (maxB?.toInt()?.toString() ?: "—") + " m",
                         color = Txt, fontSize = 11.sp)
                     if (!state.spanSweepByHeight && maxA != null && maxB != null) {
@@ -908,7 +908,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
 }
 
 @Composable
-private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>, plotEm: Boolean, target: Double?) {
+private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>, plotEm: Boolean, target: Double?, maxA: Double?, maxB: Double?) {
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
         val values = points.flatMap { if (plotEm) listOf(it.emA, it.emB) else listOf(it.u0A, it.u0B) }
         val min = values.minOrNull() ?: 0.0
@@ -916,6 +916,13 @@ private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>
         if (target != null && max > min) {
             val y = size.height - ((target - min) / (max - min)).toFloat() * size.height
             drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+        }
+        listOf(maxA to Color(0xFFFF3B30), maxB to Color(0xFF0A84FF)).forEach { (limit, color) ->
+            val index = limit?.let { value -> points.indexOfLast { it.spacing <= value } } ?: -1
+            if (index >= 0 && points.size > 1) {
+                val x = size.width * index / (points.size - 1)
+                drawLine(color, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1.2.dp.toPx())
+            }
         }
         listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)).forEachIndexed { index, color ->
             val path = Path()
