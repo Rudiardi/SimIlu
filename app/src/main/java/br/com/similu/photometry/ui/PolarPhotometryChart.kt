@@ -44,7 +44,7 @@ fun PolarPhotometryChart(
 ) {
     val textColor = MaterialTheme.colorScheme.onSurface
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val plot = remember(curves) {
+    val plotData = remember(curves) {
         val sampled = curves.map { curve ->
             val flux = curve.photometry.effectiveFluxLumens().coerceAtLeast(1.0)
             val factor = if (curve.normalizedCdPerKlm) 1000.0 / flux else 1.0
@@ -65,7 +65,7 @@ fun PolarPhotometryChart(
                 val cx = w / 2f
                 val cy = 22.dp.toPx()
                 val radius = min(w / 2f - 36.dp.toPx(), h - 52.dp.toPx()).coerceAtLeast(1f)
-                val scale = plot.second
+                val scale = plotData.second
                 val ringColor = Color(0xFFB8C1CC)
                 val axisColor = Color(0xFF66717D)
                 val native = drawContext.canvas.nativeCanvas
@@ -84,7 +84,7 @@ fun PolarPhotometryChart(
                 }
                 drawCircle(Color(0xFF374151), 2.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
                 curves.forEachIndexed { index, curve ->
-                    fun plot(values: List<Double>, left: Boolean) {
+                    fun drawCurve(values: List<Double>, left: Boolean) {
                         val path = Path()
                         values.forEachIndexed { gamma, cdKlm ->
                             val r = (cdKlm / scale).coerceIn(0.0, 1.0) * radius
@@ -97,8 +97,8 @@ fun PolarPhotometryChart(
                         drawPath(path, curve.color, style = Stroke(2.2.dp.toPx(),
                             pathEffect = if (curve.dashed) PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 4.dp.toPx())) else null))
                     }
-                    plot(plot.first[index].first, false)
-                    plot(plot.first[index].second, true)
+                    drawCurve(plotData.first[index].first, false)
+                    drawCurve(plotData.first[index].second, true)
                 }
                 val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     color = textColor.toArgb(); textSize = 9.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER
