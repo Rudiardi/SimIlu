@@ -76,8 +76,9 @@ fun CompareScreen(
     fun updateCalculationParameters(transform: (CompareTabState) -> CompareTabState) {
         calculationJob?.cancel()
         calculationJob = null
+        spanSweepJob?.cancel()
         vm.cancelCalculation()
-        vm.update { transform(it).copy(stale = true) }
+        vm.update { transform(it).copy(stale = true, spanSweepRunning = false) }
     }
 
     fun calculate(snapshot: CompareTabState = state) {
