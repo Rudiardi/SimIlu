@@ -1051,7 +1051,7 @@ private fun ComparisonMapCanvas(
                     change.consume()
                     onCurtainChange((change.position.x / size.width).coerceIn(0.05f, 0.95f))
                 }
-            }) { {
+            }) {
             val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
             val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
             val scale = minOf(size.width / worldW, size.height / worldL)
