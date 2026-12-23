@@ -590,7 +590,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 val difference = if (state.mapMode == CompareMapMode.DIFERENCA)
                     a.visualGrid.indices.map { a.visualGrid[it] - b.visualGrid[it] }
                 else a.visualGrid.indices.map { if (b.visualGrid[it] > 1e-9) a.visualGrid[it] / b.visualGrid[it] else 0.0 }
-                HeatmapDifferenceCanvas(difference, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index,
+                HeatmapDifferenceCanvas(difference, a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index,
                     { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 if (state.mapMode == CompareMapMode.DIFERENCA) CompactField("Limite ± lx", state.differenceLimitLux,
                     { value -> vm.update { it.copy(differenceLimitLux = value) } })
@@ -1065,7 +1065,7 @@ private fun ComparisonMapCanvas(
 
 @Composable
 private fun HeatmapDifferenceCanvas(
-    values: List<Double>, nx: Int, ny: Int, config: RoadConfig, limit: Double, ratio: Boolean,
+    values: List<Double>, contourA: List<Double>, contourB: List<Double>, nx: Int, ny: Int, config: RoadConfig, limit: Double, ratio: Boolean,
     selectedIndex: Int?, onTap: (Int) -> Unit
 ) {
     Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
@@ -1098,6 +1098,8 @@ private fun HeatmapDifferenceCanvas(
             drawRect(color, androidx.compose.ui.geometry.Offset(left + (index % nx) * cw, top + (index / nx) * ch),
                 androidx.compose.ui.geometry.Size(cw + 0.5f, ch + 0.5f))
         }
+        drawContours(contourA, nx, ny, config, Color.White, false)
+        drawContours(contourB, nx, ny, config, Color.White, true)
         selectedIndex?.let { idx ->
             val x = left + ((idx % nx) + .5f) * cw
             val y = top + ((idx / nx) + .5f) * ch
