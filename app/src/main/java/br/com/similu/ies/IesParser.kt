@@ -2,12 +2,29 @@ package br.com.similu.ies
 
 import kotlin.math.*
 
+data class PhotometryInfo(
+    val sourceFile: String? = null,
+    val test: String? = null,
+    val testLab: String? = null,
+    val manufacturer: String? = null,
+    val catalog: String? = null,
+    val luminaire: String? = null,
+    val lamp: String? = null,
+    val other: String? = null,
+    val units: Int? = null,
+    val apertureWidthM: Double? = null,
+    val apertureLengthM: Double? = null,
+    val apertureHeightM: Double? = null
+)
+
 data class Photometry(
     val label: String, val lamps: Int, val lumensPerLamp: Double,
     val candelaMultiplier: Double, val verticalAngles: DoubleArray,
     val horizontalAngles: DoubleArray, val candela: Array<DoubleArray>,
     val tilt: String, val photometricType: Int = 1, val ballastFactor: Double = 1.0,
-    val inputWatts: Double = 0.0
+    val inputWatts: Double = 0.0,
+    val info: PhotometryInfo = PhotometryInfo(),
+    val warnings: List<String> = emptyList()
 ) {
     fun intensity(c: Double, gamma: Double): Double {
         val h = mapHorizontal(c)
@@ -87,9 +104,12 @@ data class Photometry(
 }
 
 object IesParser {
+    private val tagPattern = Regex("(?im)^\\[([^]\\r\\n]+)]\\s*(.*?)\\s*$")
+
     fun parse(text:String):Photometry {
         require(text.isNotBlank()) { "Arquivo IES vazio." }
         val clean=text.replace("\r","")
+        val tags = tagPattern.findAll(clean).associate { it.groupValues[1].trim().uppercase() to it.groupValues[2].trim() }
         val tiltMatch=Regex("(?im)^TILT\\s*=\\s*([^\\n]+)").find(clean)
             ?:throw IllegalArgumentException("Cabeçalho LM-63 inválido: TILT não encontrado.")
         val tilt=tiltMatch.groupValues[1].trim()
@@ -105,15 +125,39 @@ object IesParser {
         val nv=next("ângulos verticais").toInt()
         val nh=next("ângulos horizontais").toInt()
         val type=next("tipo fotométrico").toInt()
-        next("unidades"); next("largura"); next("comprimento"); next("altura")
+        val units=next("unidades").toInt()
+        val rawWidth=next("largura")
+        val rawLength=next("comprimento")
+        val rawHeight=next("altura")
         val ballast=next("ballast factor")
         next("future use"); val inputWatts = next("input watts")
+        require(units in 1..2) { "Unidade de dimensão IES desconhecida: $units." }
         require(type==1) { "Tipo fotométrico IES não suportado: encontrado tipo $type. Importe um arquivo LM-63 tipo C (valor 1)." }
         require(lamps>0&&nv in 2..721&&nh in 1..361) { "Dimensões IES fora do intervalo suportado." }
         val vertical=DoubleArray(nv){next("ângulo vertical")}
         val horizontal=DoubleArray(nh){next("ângulo horizontal")}
         require(vertical.asList().zipWithNext().all{(a,b)->a<b}&&horizontal.asList().zipWithNext().all{(a,b)->a<b}) { "Sequência de ângulos IES inválida ou não ordenada." }
         val cd=Array(nh){DoubleArray(nv){next("candela")}}
-        return Photometry(clean.substringBefore('\n').take(100),lamps,lumens,multiplier,vertical,horizontal,cd,tilt,type,ballast,inputWatts)
+        val scale = if (units == 1) 0.3048 else 1.0
+        val info = PhotometryInfo(
+            test = tags["TEST"], testLab = tags["TESTLAB"], manufacturer = tags["MANUFAC"],
+            catalog = tags["LUMCAT"], luminaire = tags["LUMINAIRE"], lamp = tags["LAMP"],
+            other = tags["OTHER"], units = units,
+            apertureWidthM = rawWidth * scale, apertureLengthM = rawLength * scale,
+            apertureHeightM = rawHeight * scale
+        )
+        val provisional = Photometry(clean.substringBefore('\n').take(100),lamps,lumens,multiplier,vertical,horizontal,cd,tilt,type,ballast,inputWatts,info)
+        val integrated = provisional.integratedFluxLumens()
+        val declared = lamps * lumens
+        val warnings = buildList {
+            if (inputWatts <= 0.0) add("Potência de entrada ausente ou igual a zero.")
+            if (cd.any { row -> row.any { it < 0.0 } }) add("O arquivo contém valores de candela negativos.")
+            if (lumens >= 0.0 && declared > 0.0 && abs(integrated - declared) / declared > 0.05)
+                add("Fluxo declarado (" + declared.toInt() + " lm) difere mais de 5% do fluxo integrado (" + integrated.toInt() + " lm).")
+            if (vertical.first() > 0.0 || vertical.last() < 180.0)
+                add("Distribuição vertical não cobre todo o intervalo de 0° a 180°.")
+            if (abs(ballast - 1.0) > 1e-6) add("Ballast factor diferente de 1,0 (" + ballast + ").")
+        }
+        return provisional.copy(warnings = warnings)
     }
 }
