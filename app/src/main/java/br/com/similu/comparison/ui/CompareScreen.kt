@@ -86,6 +86,8 @@ fun CompareScreen(
 
     fun calculate(snapshot: CompareTabState = state) {
         autoRecalcAllowed = false
+        spanSweepJob?.cancel()
+        vm.update { it.copy(spanSweepRunning = false) }
         val a = snapshot.iesA
         val b = snapshot.iesB
         if (a == null || b == null) {
@@ -136,6 +138,8 @@ fun CompareScreen(
         val fluxB = snapshot.fluxB.toDecimalOrNull() ?: 1.0
         val rotA = snapshot.rotationA.toDecimalOrNull() ?: 0.0
         val rotB = snapshot.rotationB.toDecimalOrNull() ?: 0.0
+        calculationJob?.cancel()
+        vm.cancelCalculation()
         spanSweepJob?.cancel()
         vm.update { it.copy(spanSweep = emptyList(), spanSweepRunning = true, spanSweepProgress = 0, calculationError = null) }
         spanSweepJob = scope.launch {
@@ -794,7 +798,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
             FilterChip(selected = state.spanSweepByHeight, onClick = { vm.update { it.copy(spanSweepByHeight = true, spanSweep = emptyList()) } }, label = { Text("Variar altura", fontSize = 10.sp) })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onStart, enabled = !state.spanSweepRunning && state.iesA != null && state.iesB != null) {
+            Button(onClick = onStart, enabled = !state.spanSweepRunning && !state.calculationRunning && state.iesA != null && state.iesB != null) {
                 Text("Executar varredura")
             }
             Spacer(Modifier.width(8.dp))
