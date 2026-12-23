@@ -48,9 +48,11 @@ object ComparisonAnalytics {
         if (metrics.nx <= 0 || metrics.ny <= 0 || metrics.grid.size < metrics.nx * metrics.ny)
             return ProfileSeries(emptyList(), emptyList(), emptyList())
         val nx = metrics.nx
-        val rowsPerDirection = (metrics.ny / metrics.directionLabels.size.coerceAtLeast(1)).coerceAtLeast(1)
+        val firstLabel = metrics.directionLabels.firstOrNull()
+        val firstChange = if (firstLabel == null) -1 else metrics.directionLabels.indexOfFirst { it != firstLabel }
+        val rowsPerDirection = (if (firstChange < 0) metrics.ny else firstChange).coerceIn(1, metrics.ny)
         val col = (selectedColumn ?: nx / 2).coerceIn(0, nx - 1)
-        val longitudinal = (0 until rowsPerDirection).map { metrics.grid[it * nx + col] }
+        val longitudinal = (0 until rowsPerDirection).map { row -> metrics.grid[row * nx + col] }
         val midRow = (rowsPerDirection / 2).coerceIn(0, rowsPerDirection - 1)
         val underPole = (0 until nx).map { metrics.grid[it] }
         val midSpan = (0 until nx).map { metrics.grid[midRow * nx + it] }
