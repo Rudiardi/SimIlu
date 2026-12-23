@@ -41,7 +41,7 @@ fun SimIluNavigationLayout(
     content: @Composable () -> Unit
 ) {
     val stateHolder = rememberSaveableStateHolder()
-    BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(modifier.fillMaxSize().statusBarsPadding().background(MaterialTheme.colorScheme.background)) {
         val wide = maxWidth >= 840.dp
         if (wide) {
             Row(Modifier.fillMaxSize()) {
