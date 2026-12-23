@@ -42,8 +42,8 @@ fun PolarPhotometryChart(
     modifier: Modifier = Modifier,
     title: String = "CURVA FOTOMÉTRICA POLAR"
 ) {
-    val textColor = MaterialTheme.colorScheme.onSurface
-    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val textColor = Color(0xFF202124)
+    val mutedColor = Color(0xFF5F6368)
     val plotData = remember(curves) {
         val sampled = curves.map { curve ->
             val flux = curve.photometry.effectiveFluxLumens().coerceAtLeast(1.0)
@@ -55,7 +55,7 @@ fun PolarPhotometryChart(
         val peak = sampled.flatMap { it.first + it.second }.maxOrNull() ?: 0.0
         sampled to max(1400.0, ceil(peak / 200.0) * 200.0)
     }
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, color = textColor, fontSize = 11.sp)
             Text(if (curves.all { it.normalizedCdPerKlm }) "Intensidade luminosa • cd/klm" else "Intensidade luminosa • cd", color = mutedColor, fontSize = 9.sp)
