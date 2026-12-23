@@ -576,6 +576,11 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                     else "Azul: A/B < 1 • branco: A/B = 1 • vermelho: A/B > 1", color = Muted, fontSize = 9.sp)
             }
         }
+        if (state.mapMode == CompareMapMode.DIFERENCA || state.mapMode == CompareMapMode.RAZAO) {
+            DifferenceLegend()
+        } else {
+            DialuxLegend()
+        }
         cursorText?.let { Text(it, color = Aqua, fontSize = 10.sp) }
         Text("Toque no mapa para consultar o mesmo ponto em A e B.", color = Muted, fontSize = 9.sp)
         }
@@ -868,6 +873,32 @@ private fun TargetField(label: String, value: String, change: (String) -> Unit) 
 private fun EmptySection(title: String, message: String) {
     Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) { Text(title, color = Aqua, fontSize = 12.sp); Text(message, color = Muted, fontSize = 11.sp) }
+    }
+}
+
+@Composable
+private fun DialuxLegend() {
+    val colors = listOf(Color.Black, Color(0xFF7A00B8), Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color(0xFFFF6B00), Color.Red, Color.White)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        colors.forEachIndexed { index, color ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(8.dp).background(color))
+                Text((index * 10 / (colors.size - 1)).toString(), color = Muted, fontSize = 8.sp)
+            }
+        }
+        Text("lx", color = Muted, fontSize = 8.sp)
+    }
+}
+
+@Composable
+private fun DifferenceLegend() {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(12.dp).background(Color(0xFF1769D2)))
+        Text("A menor", color = Muted, fontSize = 8.sp)
+        Box(Modifier.size(12.dp).background(Color.White))
+        Text("Igual", color = Muted, fontSize = 8.sp)
+        Box(Modifier.size(12.dp).background(Color(0xFFD62828)))
+        Text("A maior", color = Muted, fontSize = 8.sp)
     }
 }
 
