@@ -409,6 +409,7 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
             }, modifier = Modifier.weight(1f)) { Text("Exportar PDF", fontSize = 10.sp) }
         }
         MetricTable(state, indicatorsA, indicatorsB)
+        Text("Pista: grade de análise. Calçada: estimativa adicional pela grade visual; não substitui a avaliação normativa.", color = Muted, fontSize = 9.sp)
         val sentences = br.com.similu.photometry.ComparisonNarrative.sentences(
             result.a.average, result.b.average,
             indicatorsA.inputPowerW, indicatorsB.inputPowerW,
