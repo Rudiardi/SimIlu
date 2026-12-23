@@ -544,7 +544,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 view.setDisplayMode(false, state.heat3d)
             }
             if (state.map3dExpanded) {
-                Dialog(onDismissRequest = { vm.update { it.copy(map3dExpanded = false) } }) {
+                Dialog(onDismissRequest = { vm.update { it.copy(map3dExpanded = false) } }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Surface(Modifier.fillMaxSize(), color = Color(0xFF080D17)) {
                         AndroidView(factory = { roadView }, modifier = Modifier.fillMaxSize(), update = updateRoadView)
                     }
