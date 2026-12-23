@@ -523,13 +523,13 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 Text("A à esquerda • B à direita", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.DIFERENCA, CompareMapMode.RAZAO -> {
-                val limit = state.differenceLimitLux.toDecimalOrNull()?.coerceAtLeast(0.1) ?: 5.0
+                val limit = if (state.mapMode == CompareMapMode.RAZAO) 1.0 else state.differenceLimitLux.toDecimalOrNull()?.coerceAtLeast(0.1) ?: 5.0
                 val difference = if (state.mapMode == CompareMapMode.DIFERENCA)
                     a.visualGrid.indices.map { a.visualGrid[it] - b.visualGrid[it] }
                 else a.visualGrid.indices.map { if (b.visualGrid[it] > 1e-9) a.visualGrid[it] / b.visualGrid[it] else 0.0 }
                 HeatmapDifferenceCanvas(difference, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index,
                     { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
-                CompactField(if (state.mapMode == CompareMapMode.DIFERENCA) "Limite ± lx" else "Limite razão", state.differenceLimitLux,
+                if (state.mapMode == CompareMapMode.DIFERENCA) CompactField("Limite ± lx", state.differenceLimitLux,
                     { value -> vm.update { it.copy(differenceLimitLux = value) } })
                 Text(if (state.mapMode == CompareMapMode.DIFERENCA) "Azul: A < B • branco: A = B • vermelho: A > B • escala ±${limit.toUi()} lx"
                     else "Azul: A/B < 1 • branco: A/B = 1 • vermelho: A/B > 1", color = Muted, fontSize = 9.sp)
