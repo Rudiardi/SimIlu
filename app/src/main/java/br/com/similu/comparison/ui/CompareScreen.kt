@@ -534,19 +534,24 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             val selectedName = if (state.selected3dA) state.nameA else state.nameB
             Text("$selectedName • Em ${selectedMetrics.average.toUi()} lx • Emin ${selectedMetrics.minimum.toUi()} lx • Emax ${selectedMetrics.maximum.toUi()} lx • U₀ ${selectedMetrics.uniformity.toUi()}",
                 color = Aqua, fontSize = 10.sp)
-            AndroidView(
-                factory = { roadView },
-                modifier = Modifier.fillMaxWidth().height(if (state.map3dExpanded) 520.dp else 250.dp),
-                update = { view ->
-                    view.setMetrics(selectedMetrics)
-                    val cfg = state.roadConfig
-                    view.setGeometry(cfg.roadWidth.toFloat(), cfg.spacing.toFloat(), cfg.mountingHeight.toFloat(),
-                        cfg.armLength.toFloat(), cfg.poleHeight.toFloat(), cfg.outreach.toFloat(),
-                        cfg.sidewalkWidth.toFloat(), cfg.curbOffset.toFloat(), cfg.medianWidth.toFloat(),
-                        cfg.arrangement.ordinal, cfg.lanesPerDirection, cfg.trafficDirections, cfg.polePlacement.ordinal)
-                    view.setDisplayMode(false, state.heat3d)
+            val updateRoadView: (RoadView) -> Unit = { view ->
+                view.setMetrics(selectedMetrics)
+                val cfg = state.roadConfig
+                view.setGeometry(cfg.roadWidth.toFloat(), cfg.spacing.toFloat(), cfg.mountingHeight.toFloat(),
+                    cfg.armLength.toFloat(), cfg.poleHeight.toFloat(), cfg.outreach.toFloat(),
+                    cfg.sidewalkWidth.toFloat(), cfg.curbOffset.toFloat(), cfg.medianWidth.toFloat(),
+                    cfg.arrangement.ordinal, cfg.lanesPerDirection, cfg.trafficDirections, cfg.polePlacement.ordinal)
+                view.setDisplayMode(false, state.heat3d)
+            }
+            if (state.map3dExpanded) {
+                Dialog(onDismissRequest = { vm.update { it.copy(map3dExpanded = false) } }) {
+                    Surface(Modifier.fillMaxSize(), color = Color(0xFF080D17)) {
+                        AndroidView(factory = { roadView }, modifier = Modifier.fillMaxSize(), update = updateRoadView)
+                    }
                 }
-            )
+            } else {
+                AndroidView(factory = { roadView }, modifier = Modifier.fillMaxWidth().height(250.dp), update = updateRoadView)
+            }
         }
         if (!state.show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(state.mapMode == CompareMapMode.LADO_A_LADO, { vm.update { it.copy(mapMode = CompareMapMode.LADO_A_LADO) } }, label = { Text("Lado a lado", fontSize = 10.sp) })
