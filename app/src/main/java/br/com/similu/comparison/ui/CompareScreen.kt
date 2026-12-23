@@ -456,7 +456,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 HeatmapPanel("A • ${state.nameA}", a.visualGrid, a.visualNx, a.visualNy, Modifier.fillMaxWidth(),
                     state.roadConfig, selectedIndex = index, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 HeatmapPanel("B • ${state.nameB}", b.visualGrid, b.visualNx, b.visualNy, Modifier.fillMaxWidth(),
-                    state.roadConfig, selectedIndex = index, onTap = { })
+                    state.roadConfig, selectedIndex = index, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 Text("Escala fixa 0–10 lx • paleta original do DIALux • isolinhas sobrepostas.", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.CORTINA -> {
@@ -801,6 +801,7 @@ private fun HeatmapPanel(
                 }
             }) {
             drawPhotometricGrid(values, nx, ny, config, selectedIndex)
+            drawContours(values, nx, ny, config, Color.White, false)
         }
     }
 }
