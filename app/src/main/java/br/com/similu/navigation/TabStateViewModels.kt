@@ -27,7 +27,10 @@ data class CompareTabState(
     val stale: Boolean = true,
     val calculationRunning: Boolean = false,
     val calculationError: String? = null,
-    val generation: Long = 0L
+    val generation: Long = 0L,
+    val spanSweep: List<br.com.similu.photometry.SpanSweepPoint> = emptyList(),
+    val spanSweepRunning: Boolean = false,
+    val spanSweepProgress: Int = 0
 )
 
 class CompareViewModel : ViewModel() {
