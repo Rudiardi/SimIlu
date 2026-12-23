@@ -197,12 +197,12 @@ fun CompareScreen(
     }
 
     val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri?.let { loadIes(it, context.contentResolver, scope, { p, n ->
+        uri?.let { loadPhotometry(it, context.contentResolver, scope, { p, n ->
             updateCalculationParameters(2000L) { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
     val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri?.let { loadIes(it, context.contentResolver, scope, { p, n ->
+        uri?.let { loadPhotometry(it, context.contentResolver, scope, { p, n ->
             updateCalculationParameters(2000L) { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
@@ -1185,14 +1185,26 @@ private fun DrawScope.drawContours(values: List<Double>, nx: Int, ny: Int, confi
     }
 }
 
-private fun loadIes(uri: Uri, resolver: android.content.ContentResolver, scope: kotlinx.coroutines.CoroutineScope,
+private fun loadPhotometry(uri: Uri, resolver: android.content.ContentResolver, scope: kotlinx.coroutines.CoroutineScope,
     onLoaded: (br.com.similu.ies.Photometry, String) -> Unit, onError: (String) -> Unit) {
     scope.launch {
         try {
-            val raw = withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Não foi possível ler o IES.") }
-            val parsed = withContext(Dispatchers.Default) { IesParser.parse(raw) }
-            onLoaded(parsed, uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies")
-        } catch (e: Exception) { onError(e.message ?: "Falha ao importar IES.") }
+            val raw = withContext(Dispatchers.IO) {
+                resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Não foi possível ler o arquivo fotométrico.")
+            }
+            val name = uri.lastPathSegment?.substringAfterLast("/")?.substringAfterLast(":")
+                ?.takeIf { it.isNotBlank() } ?: "curva"
+            val parsed = withContext(Dispatchers.Default) {
+                val normalized = raw.trimStart('\uFEFF', ' ', '\n', '\r')
+                if (normalized.startsWith("IESNA", ignoreCase = true) ||
+                    Regex("(?im)^TILT\\s*=").containsMatchIn(raw)
+                ) IesParser.parse(raw) else EulumdatParser.parse(raw, name)
+            }
+            onLoaded(parsed, name)
+        } catch (e: Exception) {
+            onError(e.message ?: "Falha ao importar arquivo IES/LDT.")
+        }
     }
 }
 
