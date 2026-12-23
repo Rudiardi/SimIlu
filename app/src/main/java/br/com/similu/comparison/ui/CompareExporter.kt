@@ -77,6 +77,7 @@ object CompareExporter {
             appendLine("Largura pista (m);Vao (m);Altura (m);Braco (m);Avanco (m);Recuo (m);Calcada (m)")
             val c = state.roadConfig
             appendLine(listOf(c.roadWidth,c.spacing,c.mountingHeight,c.armLength,c.outreach,c.curbOffset,c.sidewalkWidth).joinToString(";"))
+            appendLine("Observacao;Metricas da pista usam a grade de analise; calcada e estimativa adicional pela grade visual.")
         }, Charsets.UTF_8)
         return file
     }
@@ -101,10 +102,11 @@ object CompareExporter {
         drawMap(canvas, result.a.visualGrid, result.a.visualNx, result.a.visualNy, 28f, 88f, 250f, 45f, paint)
         drawMap(canvas, result.b.visualGrid, result.b.visualNx, result.b.visualNy, 315f, 88f, 250f, 45f, paint)
         text("Mapa A", 28f, 146f, 8f, true); text("Mapa B", 315f, 146f, 8f, true)
-        text("METRICAS", 28f, 168f, 11f, true)
-        text("Metrica", 28f, 185f, 8f, true); text("A", 270f, 185f, 8f, true); text("B", 340f, 185f, 8f, true); text("Delta", 410f, 185f, 8f, true); text("Delta %", 490f, 185f, 8f, true)
+        text("Calcada: estimativa adicional pela grade visual; nao substitui avaliacao normativa.", 28f, 160f, 7f)
+        text("METRICAS", 28f, 178f, 11f, true)
+        text("Metrica", 28f, 195f, 8f, true); text("A", 270f, 195f, 8f, true); text("B", 340f, 195f, 8f, true); text("Delta", 410f, 195f, 8f, true); text("Delta %", 490f, 195f, 8f, true)
         rows(state).forEachIndexed { index, row ->
-            val y = 201f + index * 12f
+            val y = 211f + index * 12f
             if (y < 540f) {
                 text(row.label, 28f, y, 7.5f)
                 text(row.valueA?.let { String.format(Locale.US, "%.2f", it) } ?: "—", 270f, y, 7.5f)
