@@ -48,6 +48,11 @@ object ComparisonAnalytics {
     }
 
     fun surfaceStats(metrics: Metrics, config: RoadConfig, sidewalk: Boolean): SurfaceStats? {
+        if (!sidewalk) {
+            return SurfaceStats(metrics.average, metrics.minimum, metrics.maximum,
+                metrics.uniformity, if (metrics.maximum > 0.0) metrics.minimum / metrics.maximum else 0.0,
+                if (metrics.average > 0.0) metrics.maximum / metrics.average else 0.0)
+        }
         if (metrics.visualNx <= 0 || metrics.visualNy <= 0 || metrics.visualGrid.size < metrics.visualNx * metrics.visualNy) return null
         val halfRoad = config.roadWidth / 2.0
         val indices = metrics.visualX.indices.filter { index ->
