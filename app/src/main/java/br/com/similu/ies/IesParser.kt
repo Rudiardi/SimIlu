@@ -104,7 +104,7 @@ data class Photometry(
 }
 
 object IesParser {
-    private val tagPattern = Regex("(?im)^\\[([^]\\r\\n]+)]\\s*(.*?)\\s*$")
+    private val tagPattern = Regex("(?im)^\\[([^\\r\\n\\]]+)]\\s*(.*?)\\s*$")
 
     fun parse(text:String):Photometry {
         require(text.isNotBlank()) { "Arquivo IES vazio." }
