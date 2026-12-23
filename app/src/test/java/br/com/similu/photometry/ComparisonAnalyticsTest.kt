@@ -80,6 +80,18 @@ class ComparisonAnalyticsTest {
         assertEquals(listOf(1, 1, 1, 1), distribution.histogram)
     }
 
+    @Test fun roadSummaryUsesAnalysisGridNotVisualizationGrid() {
+        val m = Metrics(20.0, 5.0, 40.0, 0.25, listOf(5.0, 15.0, 25.0, 35.0), 2, 2,
+            directionLabels = listOf("Via", "Via"),
+            visualGrid = listOf(100.0, 200.0, 300.0, 400.0), visualNx = 2, visualNy = 2,
+            visualX = listOf(-1.0, 1.0), visualY = listOf(0.0, 1.0))
+        val road = ComparisonAnalytics.surfaceStats(m, RoadConfig(), sidewalk = false)!!
+        assertEquals(20.0, road.average, 1e-9)
+        assertEquals(5.0, road.minimum, 1e-9)
+        assertEquals(40.0, road.maximum, 1e-9)
+        assertEquals(0.25, road.u0, 1e-9)
+    }
+
     @Test fun longitudinalProfileUsesCentralColumnAndTransverseUsesRows() {
         val m = Metrics(0.0, 0.0, 0.0, 0.0,
             listOf(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0), 3, 3,
