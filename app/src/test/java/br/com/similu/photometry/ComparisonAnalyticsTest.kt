@@ -27,7 +27,7 @@ class ComparisonAnalyticsTest {
         val lines = ComparisonNarrative.sentences(40.0, 30.0, 80.0, 100.0, 12.5, 10.0, 0.4, 0.3)
         assertTrue(lines.first().contains("+33%"))
         assertTrue(lines.first().contains("em relação a B"))
-        assertTrue(lines[1].contains("-20%"))
+        assertTrue(lines[1].contains("20% menos potência"))
     }
 
     @Test fun efficacyUsesEffectiveFluxTimesFluxFactorOverPower() {
