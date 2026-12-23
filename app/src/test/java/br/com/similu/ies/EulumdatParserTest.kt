@@ -43,7 +43,7 @@ class EulumdatParserTest {
         lines += (0 until mc).joinToString(" ") { (it * 45).toString() }
         lines += "0 90 180"
         sourceIndices.forEach { cIndex ->
-            lines += List(3) { (cIndex * 10).toString() }.joinToString(" ")
+            lines += List(3) { (100 + cIndex * 10).toString() }.joinToString(" ")
         }
         return lines.joinToString("\n")
     }
