@@ -431,10 +431,10 @@ private fun MetricTable(
     a: br.com.similu.photometry.ComparisonIndicators,
     b: br.com.similu.photometry.ComparisonIndicators
 ) {
-    val roadA = br.com.similu.photometry.ComparisonAnalytics.surfaceStats(state.result!!.a, state.roadConfig, false)
-    val roadB = br.com.similu.photometry.ComparisonAnalytics.surfaceStats(state.result!!.b, state.roadConfig, false)
-    val walkA = br.com.similu.photometry.ComparisonAnalytics.surfaceStats(state.result!!.a, state.roadConfig, true)
-    val walkB = br.com.similu.photometry.ComparisonAnalytics.surfaceStats(state.result!!.b, state.roadConfig, true)
+    val roadA = a.roadSurface
+    val roadB = b.roadSurface
+    val walkA = a.sidewalkSurface
+    val walkB = b.sidewalkSurface
     val rows = listOf(
         br.com.similu.photometry.MetricComparisonRow("Em • pista (lx)", roadA?.average, roadB?.average, true),
         br.com.similu.photometry.MetricComparisonRow("Emin • pista (lx)", roadA?.minimum, roadB?.minimum, true),
