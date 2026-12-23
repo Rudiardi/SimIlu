@@ -48,7 +48,9 @@ data class CompareTabState(
     val cameraYaw: Float = 35f,
     val cameraPitch: Float = 48f,
     val cameraDistance: Float = 7.5f,
-    val spanSweepByHeight: Boolean = false
+    val spanSweepByHeight: Boolean = false,
+    val indicatorsA: br.com.similu.photometry.ComparisonIndicators? = null,
+    val indicatorsB: br.com.similu.photometry.ComparisonIndicators? = null
 )
 
 class CompareViewModel : ViewModel() {
@@ -70,7 +72,7 @@ class CompareViewModel : ViewModel() {
 
     fun finishCalculation(token: Long, result: br.com.similu.photometry.LuminaireComparison) {
         if (mutable.value.generation == token) {
-            mutable.value = mutable.value.copy(result = result, stale = false, calculationRunning = false)
+            mutable.value = mutable.value.copy(result = result, stale = false, calculationRunning = false, indicatorsA = null, indicatorsB = null)
         }
     }
 
