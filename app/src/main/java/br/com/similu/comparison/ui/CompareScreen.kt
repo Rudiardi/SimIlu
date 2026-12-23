@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.similu.ies.IesParser
+import br.com.similu.ies.EulumdatParser
 import br.com.similu.navigation.CompareSection
 import br.com.similu.navigation.CompareMapMode
 import br.com.similu.navigation.CompareViewModel
