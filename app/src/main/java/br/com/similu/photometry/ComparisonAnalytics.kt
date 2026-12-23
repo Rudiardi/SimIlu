@@ -122,7 +122,7 @@ object ComparisonAnalytics {
             else -> 1.0
         }
         fun integrate(from: Double, to: Double): Double {
-            val gs = (gamma.filter { it in from..to } + from + to).distinct().sorted()
+            val gs = ((0..180).map { it.toDouble() }.filter { it in from..to } + gamma.filter { it in from..to } + from + to).distinct().sorted()
             var total = 0.0
             horizontal.forEachIndexed { ci, c ->
                 var verticalIntegral = 0.0
