@@ -662,7 +662,7 @@ private fun ProfilesSection(state: CompareTabState) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("DISTRIBUIÇÃO ACUMULADA", color = Aqua, fontSize = 10.sp)
                 Text("% da área da pista com iluminância ≥ x lx", color = Muted, fontSize = 9.sp)
-                CumulativeChart(distributionA.areaPercentAtOrAbove, distributionB.areaPercentAtOrAbove, state.targetEm.toDecimalOrNull())
+                CumulativeChart(distributionA.areaPercentAtOrAbove, distributionB.areaPercentAtOrAbove, state.targetEm.toDecimalOrNull(), distributionA.thresholds.lastOrNull() ?: 1.0)
                 Text("A • vermelho     B • azul", color = Muted, fontSize = 9.sp)
             }
         }
@@ -701,11 +701,10 @@ private fun ProfileChart(a: List<Double>, b: List<Double>, markPosts: Boolean) {
 }
 
 @Composable
-private fun CumulativeChart(a: List<Double>, b: List<Double>, targetLux: Double?) {
+private fun CumulativeChart(a: List<Double>, b: List<Double>, targetLux: Double?, maxLux: Double) {
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
         if (targetLux != null && targetLux >= 0.0) {
-            val maxLux = targetLux.coerceAtLeast(1.0)
-            val x = size.width * (targetLux / (maxLux * 2.0)).toFloat()
+            val x = size.width * (targetLux / maxLux.coerceAtLeast(1e-9)).toFloat().coerceIn(0f, 1f)
             drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
         }
         listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
