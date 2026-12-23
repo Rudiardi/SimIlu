@@ -723,8 +723,8 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
         }
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("PERFIL LONGITUDINAL • EIXO CENTRAL DA PISTA", color = Aqua, fontSize = 10.sp)
-                Text("Coluna central da grade; eixo Y percorre o vão.", color = Muted, fontSize = 9.sp)
+                Text("PERFIL LONGITUDINAL • FAIXA SELECIONADA", color = Aqua, fontSize = 10.sp)
+                Text("Coluna selecionada da grade; eixo Y percorre o vão.", color = Muted, fontSize = 9.sp)
                 ProfileChart(profilesA.longitudinal, profilesB.longitudinal, true)
                 Text("A • vermelho     B • azul     |     postes nas extremidades do vão", color = Muted, fontSize = 9.sp)
             }
