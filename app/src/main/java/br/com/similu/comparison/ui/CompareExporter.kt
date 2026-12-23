@@ -32,10 +32,13 @@ object CompareExporter {
             MetricComparisonRow("Emax pista (lx)", roadA?.maximum, roadB?.maximum, null),
             MetricComparisonRow("U0 pista", roadA?.u0, roadB?.u0, true),
             MetricComparisonRow("Ud pista", roadA?.ud, roadB?.ud, true),
+            MetricComparisonRow("Emax/Em pista", roadA?.maxMean, roadB?.maxMean, null),
             MetricComparisonRow("Em calcada (lx)", walkA?.average, walkB?.average, true),
             MetricComparisonRow("Emin calcada (lx)", walkA?.minimum, walkB?.minimum, true),
             MetricComparisonRow("Emax calcada (lx)", walkA?.maximum, walkB?.maximum, null),
+            MetricComparisonRow("U0 calcada", walkA?.u0, walkB?.u0, true),
             MetricComparisonRow("Ud calcada", walkA?.ud, walkB?.ud, true),
+            MetricComparisonRow("Emax/Em calcada", walkA?.maxMean, walkB?.maxMean, null),
             MetricComparisonRow("Fluxo efetivo (lm)", a.effectiveFluxLm, b.effectiveFluxLm, true),
             MetricComparisonRow("Potencia (W)", a.inputPowerW, b.inputPowerW, false),
             MetricComparisonRow("Eficacia (lm/W)", a.efficacyLmW, b.efficacyLmW, true),
@@ -100,7 +103,7 @@ object CompareExporter {
         text("METRICAS", 28f, 168f, 11f, true)
         text("Metrica", 28f, 185f, 8f, true); text("A", 270f, 185f, 8f, true); text("B", 340f, 185f, 8f, true); text("Delta", 410f, 185f, 8f, true); text("Delta %", 490f, 185f, 8f, true)
         rows(state).forEachIndexed { index, row ->
-            val y = 201f + index * 14f
+            val y = 201f + index * 12f
             if (y < 540f) {
                 text(row.label, 28f, y, 7.5f)
                 text(row.valueA?.let { String.format(Locale.US, "%.2f", it) } ?: "—", 270f, y, 7.5f)
