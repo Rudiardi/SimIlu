@@ -379,6 +379,8 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
         Text("Calculando indicadores do resumo…", color = Muted, fontSize = 10.sp)
         return
     }
+    val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             OutlinedButton(onClick = {
