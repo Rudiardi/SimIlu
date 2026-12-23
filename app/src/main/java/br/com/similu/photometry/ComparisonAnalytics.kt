@@ -9,7 +9,7 @@ data class ComparisonIndicators(
     val u0: Double, val ud: Double, val maxMean: Double,
     val effectiveFluxLm: Double, val inputPowerW: Double?, val efficacyLmW: Double?,
     val ulorPercent: Double, val dlorPercent: Double,
-    val i70CdKlM: Double, val i80CdKlM: Double, val i90CdKlM: Double,
+    val i70CdKlM: Double, val i80CdKlM: Double, val i90CdKlM: Double, val iMaxCdKlM: Double,
     val utilizationFactor: Double, val wattsPerSquareMeter: Double?, val dp: Double?,
     val polesPerKm: Double, val kwPerKm: Double?, val lumensPerKm: Double
 )
@@ -38,11 +38,12 @@ object ComparisonAnalytics {
         val dlor = if (total > 0.0) 100.0 * down / total else 0.0
         val norm = if (ies.effectiveFluxLumens() > 0.0) 1000.0 / ies.effectiveFluxLumens() else 0.0
         fun imax(gamma: Double) = ies.horizontalAngles.maxOfOrNull { ies.intensity(it, gamma) }?.times(norm) ?: 0.0
+        val globalMax = ies.horizontalAngles.maxOfOrNull { c -> ies.verticalAngles.maxOfOrNull { g -> ies.intensity(c, g) } ?: 0.0 }?.times(norm) ?: 0.0
         return ComparisonIndicators(metrics.average, metrics.minimum, metrics.maximum,
             if (metrics.average > 0.0) metrics.minimum / metrics.average else 0.0,
             if (metrics.maximum > 0.0) metrics.minimum / metrics.maximum else 0.0,
             if (metrics.average > 0.0) metrics.maximum / metrics.average else 0.0,
-            flux, power, efficacy, ulor, dlor, imax(70.0), imax(80.0), imax(90.0),
+            flux, power, efficacy, ulor, dlor, imax(70.0), imax(80.0), imax(90.0), globalMax,
             utilization, wattsPerArea, dp, polesKm, kwKm, lumensKm)
     }
 
