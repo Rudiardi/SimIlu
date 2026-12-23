@@ -15,6 +15,7 @@ data class ComparisonIndicators(
 )
 
 data class ProfileSeries(val longitudinal: List<Double>, val underPole: List<Double>, val midSpan: List<Double>)
+data class SurfaceStats(val average: Double, val minimum: Double, val maximum: Double, val u0: Double, val ud: Double, val maxMean: Double)
 data class DistributionData(val thresholds: List<Double>, val areaPercentAtOrAbove: List<Double>, val histogram: List<Int>)
 
 object ComparisonAnalytics {
@@ -42,6 +43,24 @@ object ComparisonAnalytics {
             if (metrics.average > 0.0) metrics.maximum / metrics.average else 0.0,
             flux, power, efficacy, ulor, dlor, imax(70.0), imax(80.0), imax(90.0),
             utilization, wattsPerArea, dp, polesKm, kwKm, lumensKm)
+    }
+
+    fun surfaceStats(metrics: Metrics, config: RoadConfig, sidewalk: Boolean): SurfaceStats? {
+        if (metrics.visualNx <= 0 || metrics.visualNy <= 0 || metrics.visualGrid.size < metrics.visualNx * metrics.visualNy) return null
+        val halfRoad = config.roadWidth / 2.0
+        val indices = metrics.visualX.indices.filter { index ->
+            val x = metrics.visualX[index]
+            if (sidewalk) x < -halfRoad || x > halfRoad else x in -halfRoad..halfRoad
+        }
+        if (indices.isEmpty()) return null
+        val values = buildList {
+            for (y in 0 until metrics.visualNy) for (x in indices) add(metrics.visualGrid[y * metrics.visualNx + x])
+        }
+        if (values.isEmpty()) return null
+        val avg = values.average()
+        val min = values.minOrNull() ?: 0.0
+        val max = values.maxOrNull() ?: 0.0
+        return SurfaceStats(avg, min, max, if (avg > 0.0) min / avg else 0.0, if (max > 0.0) min / max else 0.0, if (avg > 0.0) max / avg else 0.0)
     }
 
     fun profiles(metrics: Metrics, selectedColumn: Int? = null): ProfileSeries {
