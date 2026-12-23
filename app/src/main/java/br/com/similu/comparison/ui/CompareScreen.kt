@@ -257,7 +257,7 @@ fun CompareScreen(
                 CompareSection.MAPAS -> MapsSection(state, vm)
                 CompareSection.CURVAS -> CurvesSection(state, vm)
                 CompareSection.PERFIS -> ProfilesSection(state)
-                CompareSection.VAO_MAXIMO -> MaxSpanSection(state, { startSpanSweep(state) }, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
+                CompareSection.VAO_MAXIMO -> MaxSpanSection(state, vm, { startSpanSweep(state) }, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
                 CompareSection.METAS -> TargetsSection(state, vm)
             }
         }
@@ -748,8 +748,12 @@ private fun HistogramChart(a: List<Int>, b: List<Int>) {
 }
 
 @Composable
-private fun MaxSpanSection(state: CompareTabState, onStart: () -> Unit, onCancel: () -> Unit) {
+private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart: () -> Unit, onCancel: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            FilterChip(selected = !state.spanSweepByHeight, onClick = { vm.update { it.copy(spanSweepByHeight = false, spanSweep = emptyList()) } }, label = { Text("Variar vão", fontSize = 10.sp) })
+            FilterChip(selected = state.spanSweepByHeight, onClick = { vm.update { it.copy(spanSweepByHeight = true, spanSweep = emptyList()) } }, label = { Text("Variar altura", fontSize = 10.sp) })
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = onStart, enabled = !state.spanSweepRunning && state.iesA != null && state.iesB != null) {
                 Text("Executar varredura")
@@ -778,13 +782,13 @@ private fun MaxSpanSection(state: CompareTabState, onStart: () -> Unit, onCancel
             val maxB = state.spanSweep.filter { passes(it.emB, it.eminB, it.u0B, it.udB) }.maxOfOrNull { it.spacing }
             Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("EM MÉDIA × VÃO", color = Aqua, fontSize = 10.sp)
+                    Text(if (state.spanSweepByHeight) "EM MÉDIA × ALTURA" else "EM MÉDIA × VÃO", color = Aqua, fontSize = 10.sp)
                     SpanSweepChart(state.spanSweep, true, state.targetEm.toDecimalOrNull())
-                    Text("U₀ × VÃO", color = Aqua, fontSize = 10.sp)
+                    Text(if (state.spanSweepByHeight) "U₀ × ALTURA" else "U₀ × VÃO", color = Aqua, fontSize = 10.sp)
                     SpanSweepChart(state.spanSweep, false, state.targetU0.toDecimalOrNull())
                     Text("Maior vão conforme metas preenchidas: A ${maxA?.toInt()?.toString() ?: "—"} m • B ${maxB?.toInt()?.toString() ?: "—"} m",
                         color = Txt, fontSize = 11.sp)
-                    if (maxA != null && maxB != null) {
+                    if (!state.spanSweepByHeight && maxA != null && maxB != null) {
                         val gain = (1000.0 / maxA - 1000.0 / maxB) / (1000.0 / maxB) * 100.0
                         Text("Variação de postes/km de A em relação a B: ${String.format(Locale.US, "%+.1f%%", gain)}",
                             color = Aqua, fontSize = 10.sp)
