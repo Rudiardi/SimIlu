@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -501,6 +502,7 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
 @Composable
 private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     val context = LocalContext.current
+    val map3dExpandedHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.4f).coerceAtLeast(260.dp)
     val result = state.result
     if (result == null) { EmptySection("Mapas", "Os mapas serão exibidos após a comparação."); return }
     val a = result.a
@@ -540,8 +542,11 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 FilterChip(!state.selected3dA, { vm.update { it.copy(selected3dA = false) } }, label = { Text("B", fontSize = 10.sp) })
                 FilterChip(!state.heat3d, { vm.update { it.copy(heat3d = false) } }, label = { Text("Cena", fontSize = 10.sp) })
                 FilterChip(state.heat3d, { vm.update { it.copy(heat3d = true) } }, label = { Text("Lux", fontSize = 10.sp) })
+                TextButton(onClick = { vm.update { it.copy(map3dCompact = !it.map3dCompact) } }) {
+                    Text(if (state.map3dCompact) "Ampliar painel" else "Compactar", color = Aqua, fontSize = 10.sp)
+                }
                 TextButton(onClick = { vm.update { it.copy(map3dExpanded = !it.map3dExpanded) } }) {
-                    Text(if (state.map3dExpanded) "Reduzir" else "Expandir", color = Aqua, fontSize = 10.sp)
+                    Text(if (state.map3dExpanded) "Fechar tela cheia" else "Tela cheia", color = Aqua, fontSize = 10.sp)
                 }
             }
         }
@@ -566,7 +571,8 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                     }
                 }
             } else {
-                AndroidView(factory = { roadView }, modifier = Modifier.fillMaxWidth().height(250.dp), update = updateRoadView)
+                AndroidView(factory = { roadView }, modifier = Modifier.fillMaxWidth()
+                    .height(if (state.map3dCompact) 250.dp else map3dExpandedHeight), update = updateRoadView)
             }
         }
         if (!state.show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
