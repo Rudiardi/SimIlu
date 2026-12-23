@@ -53,6 +53,16 @@ class RoadView(context: Context) : GLSurfaceView(context) {
             requestRender()
         }
     }
+    fun getCameraState(): Triple<Float, Float, Float> =
+        Triple(renderer3d.yaw, renderer3d.pitch, renderer3d.distance)
+
+    fun setCameraState(yaw: Float, pitch: Float, distance: Float) {
+        renderer3d.yaw = ((yaw % 360f) + 360f) % 360f
+        renderer3d.pitch = pitch.coerceIn(8f, 88f)
+        renderer3d.distance = distance.coerceIn(3f, 22f)
+        requestRender()
+    }
+
     fun setThemeDark(dark: Boolean) { if (renderer3d.darkTheme != dark) { renderer3d.darkTheme = dark; requestRender() } }
     fun setDisplayMode(top: Boolean, heat: Boolean) {
         if (renderer3d.topView != top || renderer3d.heatMode != heat) {
