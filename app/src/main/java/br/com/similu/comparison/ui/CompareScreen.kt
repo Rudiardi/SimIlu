@@ -37,6 +37,8 @@ import br.com.similu.photometry.LightingEngine
 import br.com.similu.photometry.PolePlacement
 import br.com.similu.photometry.RoadConfig
 import br.com.similu.scene3d.RoadView
+import br.com.similu.photometry.ui.PolarCurve
+import br.com.similu.photometry.ui.PolarPhotometryChart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -569,34 +571,16 @@ private fun CurvesSection(state: CompareTabState, vm: CompareViewModel) {
     val visible = listOf(showA0, showA90, showB0, showB90)
     Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("DIAGRAMA POLAR • PLANOS C", color = Aqua, fontSize = 10.sp)
-            Canvas(Modifier.fillMaxWidth().height(260.dp)) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val radius = minOf(size.width, size.height) * 0.43f
-                val peak = curves.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
-                for (ring in 1..4) drawCircle(Color.White.copy(alpha = 0.16f), radius * ring / 4f, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(1.dp.toPx()))
-                drawLine(Color.White.copy(alpha = .25f), androidx.compose.ui.geometry.Offset(cx, cy-radius), androidx.compose.ui.geometry.Offset(cx, cy+radius), 1.dp.toPx())
-                drawLine(Color.White.copy(alpha = .25f), androidx.compose.ui.geometry.Offset(cx-radius, cy), androidx.compose.ui.geometry.Offset(cx+radius, cy), 1.dp.toPx())
-                fun drawPolar(index: Int, c: Double, side: Float, color: Color, dashed: Boolean) {
-                    val path = Path()
-                    for (gamma in 0..180) {
-                        val intensity = if (index == 0) a.intensity(c, gamma.toDouble()) else b.intensity(c, gamma.toDouble())
-                        val norm = if (normalized) 1000.0 / (if (index == 0) a.effectiveFluxLumens().coerceAtLeast(1e-9) else b.effectiveFluxLumens().coerceAtLeast(1e-9)) else 1.0
-                        val r = radius * (intensity * norm / peak).toFloat()
-                        val angle = Math.toRadians(gamma.toDouble())
-                        val x = cx + side * r * kotlin.math.sin(angle).toFloat()
-                        val y = cy + r * kotlin.math.cos(angle).toFloat()
-                        if (gamma == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                    }
-                    drawPath(path, color, style = Stroke(2.dp.toPx(), pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 5f)) else null))
-                }
-                if (showA0) { drawPolar(0, 0.0, 1f, colors[0], false); drawPolar(0, 180.0, -1f, colors[0], false) }
-                if (showA90) { drawPolar(0, 90.0, 1f, colors[1], true); drawPolar(0, 270.0, -1f, colors[1], true) }
-                if (showB0) { drawPolar(1, 0.0, 1f, colors[2], false); drawPolar(1, 180.0, -1f, colors[2], false) }
-                if (showB90) { drawPolar(1, 90.0, 1f, colors[3], true); drawPolar(1, 270.0, -1f, colors[3], true) }
-            }
-            Text("γ = 0° para baixo • 90° horizontal • 180° para cima", color = Muted, fontSize = 9.sp)
+            PolarPhotometryChart(
+                listOf(
+                    PolarCurve("A C0–C180", a, 0.0, 180.0, Color(0xFFFF3B30), normalizedCdPerKlm = true),
+                    PolarCurve("A C90–C270", a, 90.0, 270.0, Color(0xFFFFD60A), dashed = true, normalizedCdPerKlm = true),
+                    PolarCurve("B C0–C180", b, 0.0, 180.0, Color(0xFF0A84FF), normalizedCdPerKlm = true),
+                    PolarCurve("B C90–C270", b, 90.0, 270.0, Color(0xFF30D158), dashed = true, normalizedCdPerKlm = true)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Text("INTENSIDADE I × ÂNGULO γ", color = Aqua, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 FilterChip(selected = normalized, onClick = { vm.update { it.copy(curvesNormalized = true) } }, label = { Text("cd/klm", fontSize = 10.sp) })
