@@ -423,20 +423,20 @@ private fun MetricTable(
         br.com.similu.photometry.MetricComparisonRow("U₀ • calçada", walkA?.u0, walkB?.u0, true),
         br.com.similu.photometry.MetricComparisonRow("Ud • calçada", walkA?.ud, walkB?.ud, true),
         br.com.similu.photometry.MetricComparisonRow("Emax/Em • calçada", walkA?.maxMean, walkB?.maxMean, null),
-        br.com.similu.photometry.MetricComparisonRow("Fluxo efetivo (lm)", a.effectiveFluxLm, b.effectiveFluxLm, true),
+        br.com.similu.photometry.MetricComparisonRow("Fluxo efetivo (lm)", a.effectiveFluxLm, b.effectiveFluxLm, null),
         br.com.similu.photometry.MetricComparisonRow("Potência (W)", a.inputPowerW, b.inputPowerW, false),
         br.com.similu.photometry.MetricComparisonRow("Eficácia (lm/W)", a.efficacyLmW, b.efficacyLmW, true),
         br.com.similu.photometry.MetricComparisonRow("ULOR (%)", a.ulorPercent, b.ulorPercent, false),
-        br.com.similu.photometry.MetricComparisonRow("DLOR (%)", a.dlorPercent, b.dlorPercent, true),
+        br.com.similu.photometry.MetricComparisonRow("DLOR (%)", a.dlorPercent, b.dlorPercent, null),
         br.com.similu.photometry.MetricComparisonRow("Imax γ=70° (cd/klm)", a.i70CdKlM, b.i70CdKlM, false),
         br.com.similu.photometry.MetricComparisonRow("Imax γ=80° (cd/klm)", a.i80CdKlM, b.i80CdKlM, false),
         br.com.similu.photometry.MetricComparisonRow("Imax γ=90° (cd/klm)", a.i90CdKlM, b.i90CdKlM, false),
         br.com.similu.photometry.MetricComparisonRow("Fator de utilização", a.utilizationFactor, b.utilizationFactor, true),
         br.com.similu.photometry.MetricComparisonRow("Potência específica (W/m²)", a.wattsPerSquareMeter, b.wattsPerSquareMeter, false),
         br.com.similu.photometry.MetricComparisonRow("Dp (W/(lx·m²))", a.dp, b.dp, false),
-        br.com.similu.photometry.MetricComparisonRow("Postes/km", a.polesPerKm, b.polesPerKm, false),
+        br.com.similu.photometry.MetricComparisonRow("Postes/km", a.polesPerKm, b.polesPerKm, null),
         br.com.similu.photometry.MetricComparisonRow("Potência (kW/km)", a.kwPerKm, b.kwPerKm, false),
-        br.com.similu.photometry.MetricComparisonRow("Fluxo (lm/km)", a.lumensPerKm, b.lumensPerKm, true)
+        br.com.similu.photometry.MetricComparisonRow("Fluxo (lm/km)", a.lumensPerKm, b.lumensPerKm, null)
     )
     Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
         Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
