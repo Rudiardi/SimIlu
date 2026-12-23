@@ -662,7 +662,7 @@ private fun ProfilesSection(state: CompareTabState) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("DISTRIBUIÇÃO ACUMULADA", color = Aqua, fontSize = 10.sp)
                 Text("% da área da pista com iluminância ≥ x lx", color = Muted, fontSize = 9.sp)
-                CumulativeChart(distributionA.areaPercentAtOrAbove, distributionB.areaPercentAtOrAbove)
+                CumulativeChart(distributionA.areaPercentAtOrAbove, distributionB.areaPercentAtOrAbove, state.targetEm.toDecimalOrNull())
                 Text("A • vermelho     B • azul", color = Muted, fontSize = 9.sp)
             }
         }
@@ -701,8 +701,13 @@ private fun ProfileChart(a: List<Double>, b: List<Double>, markPosts: Boolean) {
 }
 
 @Composable
-private fun CumulativeChart(a: List<Double>, b: List<Double>) {
+private fun CumulativeChart(a: List<Double>, b: List<Double>, targetLux: Double?) {
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        if (targetLux != null && targetLux >= 0.0) {
+            val maxLux = targetLux.coerceAtLeast(1.0)
+            val x = size.width * (targetLux / (maxLux * 2.0)).toFloat()
+            drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+        }
         listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
             if (values.isNotEmpty()) {
                 val path = Path()
@@ -766,9 +771,9 @@ private fun MaxSpanSection(state: CompareTabState, onStart: () -> Unit, onCancel
             Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("EM MÉDIA × VÃO", color = Aqua, fontSize = 10.sp)
-                    SpanSweepChart(state.spanSweep, true)
+                    SpanSweepChart(state.spanSweep, true, state.targetEm.toDecimalOrNull())
                     Text("U₀ × VÃO", color = Aqua, fontSize = 10.sp)
-                    SpanSweepChart(state.spanSweep, false)
+                    SpanSweepChart(state.spanSweep, false, state.targetU0.toDecimalOrNull())
                     Text("Maior vão conforme metas preenchidas: A ${maxA?.toInt()?.toString() ?: "—"} m • B ${maxB?.toInt()?.toString() ?: "—"} m",
                         color = Txt, fontSize = 11.sp)
                     if (maxA != null && maxB != null) {
@@ -783,11 +788,15 @@ private fun MaxSpanSection(state: CompareTabState, onStart: () -> Unit, onCancel
 }
 
 @Composable
-private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>, plotEm: Boolean) {
+private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>, plotEm: Boolean, target: Double?) {
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
         val values = points.flatMap { if (plotEm) listOf(it.emA, it.emB) else listOf(it.u0A, it.u0B) }
         val min = values.minOrNull() ?: 0.0
         val max = values.maxOrNull()?.coerceAtLeast(min + 0.001) ?: 1.0
+        if (target != null && max > min) {
+            val y = size.height - ((target - min) / (max - min)).toFloat() * size.height
+            drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+        }
         listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)).forEachIndexed { index, color ->
             val path = Path()
             points.forEachIndexed { i, point ->
