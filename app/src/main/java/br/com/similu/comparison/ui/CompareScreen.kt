@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -775,21 +777,170 @@ private fun EmptySection(title: String, message: String) {
 }
 
 @Composable
-private fun HeatmapPanel(label: String, values: List<Double>, nx: Int, ny: Int, modifier: Modifier) {
+private fun HeatmapPanel(
+    label: String, values: List<Double>, nx: Int, ny: Int, modifier: Modifier,
+    config: RoadConfig, selectedIndex: Int?, onTap: (Int) -> Unit
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp, maxLines = 1)
-        Canvas(Modifier.fillMaxWidth().height(175.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))) {
-            if (nx > 1 && ny > 1 && values.size >= nx * ny) {
-                val cw = size.width / nx
-                val ch = size.height / ny
-                val stops = listOf(Color.Black, Color(0xFF7A00B8), Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color(0xFFFF6B00), Color.Red, Color.White)
-                for (y in 0 until ny) for (x in 0 until nx) {
-                    val v = values[y * nx + x].coerceIn(0.0, 10.0)
-                    val t = (v / 10.0 * (stops.size - 1)).toFloat()
-                    val i = t.toInt().coerceIn(0, stops.lastIndex - 1)
-                    drawRect(androidx.compose.ui.graphics.lerp(stops[i], stops[i + 1], t - i),
-                        androidx.compose.ui.geometry.Offset(x * cw, y * ch), androidx.compose.ui.geometry.Size(cw + 0.5f, ch + 0.5f))
+        Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
+            .pointerInput(nx, ny, config) {
+                detectTapGestures { tap ->
+                    val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
+                    val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
+                    val scale = minOf(size.width / worldW, size.height / worldL)
+                    val drawW = worldW * scale
+                    val drawH = worldL * scale
+                    val left = (size.width - drawW) / 2f
+                    val top = (size.height - drawH) / 2f
+                    if (tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
+                        val ix = (((tap.x - left) / drawW) * (nx - 1)).toInt().coerceIn(0, nx - 1)
+                        val iy = (((tap.y - top) / drawH) * (ny - 1)).toInt().coerceIn(0, ny - 1)
+                        onTap(iy * nx + ix)
+                    }
                 }
+            }) {
+            drawPhotometricGrid(values, nx, ny, config, selectedIndex)
+        }
+    }
+}
+
+@Composable
+private fun ComparisonMapCanvas(
+    label: String, a: List<Double>, b: List<Double>, nx: Int, ny: Int, config: RoadConfig,
+    selectedIndex: Int?, curtain: Float, onTap: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Txt, fontSize = 9.sp)
+        Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
+            .pointerInput(nx, ny, config) {
+                detectTapGestures { tap ->
+                    val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
+                    val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
+                    val scale = minOf(size.width / worldW, size.height / worldL)
+                    val drawW = worldW * scale; val drawH = worldL * scale
+                    val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
+                    if (tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
+                        val ix = (((tap.x - left) / drawW) * (nx - 1)).toInt().coerceIn(0, nx - 1)
+                        val iy = (((tap.y - top) / drawH) * (ny - 1)).toInt().coerceIn(0, ny - 1)
+                        onTap(iy * nx + ix)
+                    }
+                }
+            }) {
+            val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
+            val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
+            val scale = minOf(size.width / worldW, size.height / worldL)
+            val drawW = worldW * scale; val drawH = worldL * scale
+            val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
+            drawPhotometricGrid(a, nx, ny, config, selectedIndex)
+            val divider = left + drawW * curtain
+            clipRect(divider, top, left + drawW, top + drawH) {
+                drawPhotometricGrid(b, nx, ny, config, selectedIndex)
+            }
+            drawLine(Color.White, androidx.compose.ui.geometry.Offset(divider, top),
+                androidx.compose.ui.geometry.Offset(divider, top + drawH), 2.dp.toPx())
+            drawContours(a, nx, ny, config, Color.White, false)
+            drawContours(b, nx, ny, config, Color.White, true)
+        }
+    }
+}
+
+@Composable
+private fun HeatmapDifferenceCanvas(
+    values: List<Double>, nx: Int, ny: Int, config: RoadConfig, limit: Double, ratio: Boolean,
+    selectedIndex: Int?, onTap: (Int) -> Unit
+) {
+    Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
+        .pointerInput(nx, ny, config) {
+            detectTapGestures { tap ->
+                val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
+                val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
+                val scale = minOf(size.width / worldW, size.height / worldL)
+                val drawW = worldW * scale; val drawH = worldL * scale
+                val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
+                if (tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
+                    val ix = (((tap.x - left) / drawW) * (nx - 1)).toInt().coerceIn(0, nx - 1)
+                    val iy = (((tap.y - top) / drawH) * (ny - 1)).toInt().coerceIn(0, ny - 1)
+                    onTap(iy * nx + ix)
+                }
+            }
+        }) {
+        val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
+        val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
+        val scale = minOf(size.width / worldW, size.height / worldL)
+        val drawW = worldW * scale; val drawH = worldL * scale
+        val cw = drawW / nx; val ch = drawH / ny
+        val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
+        values.take(nx * ny).forEachIndexed { index, value ->
+            val normalized = if (ratio) ((value - 1.0) / (limit.coerceAtLeast(0.01))).coerceIn(-1.0, 1.0)
+                else (value / limit.coerceAtLeast(0.01)).coerceIn(-1.0, 1.0)
+            val color = if (normalized < 0.0)
+                androidx.compose.ui.graphics.lerp(Color(0xFF1769D2), Color.White, (normalized + 1.0).toFloat())
+            else androidx.compose.ui.graphics.lerp(Color.White, Color(0xFFD62828), normalized.toFloat())
+            drawRect(color, androidx.compose.ui.geometry.Offset(left + (index % nx) * cw, top + (index / nx) * ch),
+                androidx.compose.ui.geometry.Size(cw + 0.5f, ch + 0.5f))
+        }
+        selectedIndex?.let { idx ->
+            val x = left + ((idx % nx) + .5f) * cw
+            val y = top + ((idx / nx) + .5f) * ch
+            drawCircle(Color.Black, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y), style = Stroke(2.dp.toPx()))
+        }
+    }
+}
+
+private fun DrawScope.drawPhotometricGrid(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, selectedIndex: Int?) {
+    if (nx <= 1 || ny <= 1 || values.size < nx * ny) return
+    val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
+    val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
+    val scale = minOf(size.width / worldW, size.height / worldL)
+    val drawW = worldW * scale; val drawH = worldL * scale
+    val cw = drawW / nx; val ch = drawH / ny
+    val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
+    val stops = listOf(Color.Black, Color(0xFF7A00B8), Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color(0xFFFF6B00), Color.Red, Color.White)
+    for (y in 0 until ny) for (x in 0 until nx) {
+        val v = values[y * nx + x].coerceIn(0.0, 10.0)
+        val t = (v / 10.0 * (stops.size - 1)).toFloat()
+        val i = t.toInt().coerceIn(0, stops.lastIndex - 1)
+        drawRect(androidx.compose.ui.graphics.lerp(stops[i], stops[i + 1], t - i),
+            androidx.compose.ui.geometry.Offset(left + x * cw, top + y * ch),
+            androidx.compose.ui.geometry.Size(cw + 0.5f, ch + 0.5f))
+    }
+    selectedIndex?.takeIf { it in values.indices }?.let { idx ->
+        drawCircle(Color.White, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(left + ((idx % nx) + .5f) * cw, top + ((idx / nx) + .5f) * ch), style = Stroke(2.dp.toPx()))
+    }
+}
+
+private fun DrawScope.drawContours(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, color: Color, dashed: Boolean) {
+    if (nx < 2 || ny < 2 || values.size < nx * ny) return
+    val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
+    val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
+    val scale = minOf(size.width / worldW, size.height / worldL)
+    val drawW = worldW * scale; val drawH = worldL * scale
+    val cw = drawW / (nx - 1); val ch = drawH / (ny - 1)
+    val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
+    val effect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5f, 4f)) else null
+    for (threshold in listOf(1.0, 2.0, 3.0, 5.0, 7.0, 10.0)) {
+        for (y in 0 until ny - 1) for (x in 0 until nx - 1) {
+            val v = listOf(values[y*nx+x], values[y*nx+x+1], values[(y+1)*nx+x+1], values[(y+1)*nx+x])
+            val p = listOf(
+                androidx.compose.ui.geometry.Offset(left + x*cw, top + y*ch),
+                androidx.compose.ui.geometry.Offset(left + (x+1)*cw, top + y*ch),
+                androidx.compose.ui.geometry.Offset(left + (x+1)*cw, top + (y+1)*ch),
+                androidx.compose.ui.geometry.Offset(left + x*cw, top + (y+1)*ch)
+            )
+            val intersections = mutableListOf<androidx.compose.ui.geometry.Offset>()
+            for (edge in 0..3) {
+                val next = (edge + 1) % 4
+                if ((v[edge] < threshold && v[next] >= threshold) || (v[edge] >= threshold && v[next] < threshold)) {
+                    val t = ((threshold - v[edge]) / (v[next] - v[edge])).toFloat()
+                    intersections += androidx.compose.ui.geometry.Offset(
+                        p[edge].x + (p[next].x - p[edge].x) * t,
+                        p[edge].y + (p[next].y - p[edge].y) * t)
+                }
+            }
+            if (intersections.size >= 2) {
+                drawLine(color.copy(alpha = .75f), intersections[0], intersections[1], 0.8.dp.toPx(), pathEffect = effect)
+                if (intersections.size == 4) drawLine(color.copy(alpha = .75f), intersections[2], intersections[3], 0.8.dp.toPx(), pathEffect = effect)
             }
         }
     }
