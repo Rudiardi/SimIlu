@@ -503,7 +503,7 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
 @Composable
 private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     val context = LocalContext.current
-    val map3dExpandedHeight = LocalConfiguration.current.screenHeightDp.dp * 0.40f
+    val map3dExpandedHeight = LocalConfiguration.current.screenHeightDp.dp * 0.60f
     val result = state.result
     if (result == null) { EmptySection("Mapas", "Os mapas serão exibidos após a comparação."); return }
     val a = result.a
