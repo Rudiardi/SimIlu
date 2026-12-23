@@ -22,10 +22,10 @@ object CompareExporter {
         val iesB = requireNotNull(state.iesB)
         val a = ComparisonAnalytics.indicators(result.a, iesA, state.roadConfig, state.fluxA.replace(",", ".").toDoubleOrNull() ?: 1.0, state.powerA.replace(",", ".").toDoubleOrNull())
         val b = ComparisonAnalytics.indicators(result.b, iesB, state.roadConfig, state.fluxB.replace(",", ".").toDoubleOrNull() ?: 1.0, state.powerB.replace(",", ".").toDoubleOrNull())
-        val roadA = ComparisonAnalytics.surfaceStats(result.a, state.roadConfig, false)
-        val roadB = ComparisonAnalytics.surfaceStats(result.b, state.roadConfig, false)
-        val walkA = ComparisonAnalytics.surfaceStats(result.a, state.roadConfig, true)
-        val walkB = ComparisonAnalytics.surfaceStats(result.b, state.roadConfig, true)
+        val roadA = a.roadSurface
+        val roadB = b.roadSurface
+        val walkA = a.sidewalkSurface
+        val walkB = b.sidewalkSurface
         return listOf(
             MetricComparisonRow("Em pista (lx)", roadA?.average, roadB?.average, true),
             MetricComparisonRow("Emin pista (lx)", roadA?.minimum, roadB?.minimum, true),
