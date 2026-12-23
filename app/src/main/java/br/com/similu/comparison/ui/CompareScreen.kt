@@ -347,7 +347,23 @@ private fun SummarySection(state: CompareTabState) {
         br.com.similu.photometry.ComparisonAnalytics.indicators(result.b, iesB, state.roadConfig,
             state.fluxB.toDecimalOrNull() ?: 1.0, state.powerB.toDecimalOrNull())
     }
+    val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            OutlinedButton(onClick = {
+                exportScope.launch {
+                    val file = withContext(Dispatchers.IO) { CompareExporter.createCsv(context, state) }
+                    CompareExporter.share(context, file, "text/csv")
+                }
+            }, modifier = Modifier.weight(1f)) { Text("Exportar CSV", fontSize = 10.sp) }
+            OutlinedButton(onClick = {
+                exportScope.launch {
+                    val file = withContext(Dispatchers.IO) { CompareExporter.createPdf(context, state) }
+                    CompareExporter.share(context, file, "application/pdf")
+                }
+            }, modifier = Modifier.weight(1f)) { Text("Exportar PDF", fontSize = 10.sp) }
+        }
         MetricTable(state, indicatorsA, indicatorsB)
         val sentences = br.com.similu.photometry.ComparisonNarrative.sentences(
             result.a.average, result.b.average,
