@@ -60,6 +60,20 @@ class ComparisonAnalyticsTest {
         assertEquals("A", row.winner)
     }
 
+    @Test fun narrativeUsesNegativeEmAndPowerChangesRelativeToB() {
+        val lines = ComparisonNarrative.sentences(20.0, 30.0, 120.0, 100.0, 8.0, 10.0, 0.2, 0.3)
+        assertTrue(lines.first().contains("-33%"))
+        assertTrue(lines[1].contains("20% mais potência"))
+        assertTrue(lines[2].contains("B apresenta maior eficácia"))
+    }
+
+    @Test fun lowerIsBetterAndNeutralRowsAreHandled() {
+        val power = MetricComparisonRow("Potência", 80.0, 100.0, false)
+        val maximum = MetricComparisonRow("Emax", 80.0, 100.0, null)
+        assertEquals("A", power.winner)
+        assertNull(maximum.winner)
+    }
+
     @Test fun cumulativeDistributionAndHistogramCountArea() {
         val distribution = ComparisonAnalytics.distribution(listOf(0.0, 1.0, 2.0, 3.0), maxLux = 4.0, bins = 4)
         assertEquals(listOf(100.0, 75.0, 50.0, 25.0, 0.0), distribution.areaPercentAtOrAbove)
