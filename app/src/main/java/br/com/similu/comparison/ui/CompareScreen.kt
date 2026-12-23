@@ -73,6 +73,13 @@ fun CompareScreen(
 
     LaunchedEffect(config) { vm.initializeGeometry(config) }
 
+    fun updateCalculationParameters(transform: (CompareTabState) -> CompareTabState) {
+        calculationJob?.cancel()
+        calculationJob = null
+        vm.cancelCalculation()
+        vm.update { transform(it).copy(stale = true) }
+    }
+
     fun calculate(snapshot: CompareTabState = state) {
         val a = snapshot.iesA
         val b = snapshot.iesB
@@ -159,6 +166,8 @@ fun CompareScreen(
 
     LaunchedEffect(state.roadConfig, state.iesA, state.iesB) {
         if (state.iesA != null && state.iesB != null && (state.result == null || state.stale)) {
+            calculationJob?.cancel()
+            vm.cancelCalculation()
             delay(2000)
             calculate(state)
         }
@@ -167,6 +176,8 @@ fun CompareScreen(
         val changed = lastRotation != (state.rotationA to state.rotationB)
         lastRotation = state.rotationA to state.rotationB
         if (changed && state.iesA != null && state.iesB != null) {
+            calculationJob?.cancel()
+            vm.cancelCalculation()
             delay(300)
             calculate(state)
         }
@@ -177,12 +188,12 @@ fun CompareScreen(
 
     val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { loadIes(it, context.contentResolver, scope, { p, n ->
-            vm.update { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), stale = true) }
+            updateCalculationParameters { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
     val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { loadIes(it, context.contentResolver, scope, { p, n ->
-            vm.update { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), stale = true) }
+            updateCalculationParameters { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
 
@@ -204,16 +215,16 @@ fun CompareScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                 LuminairePickerCard("A", state.nameA, state.powerA, state.mfA, state.fluxA, state.rotationA,
                     Modifier.weight(1f), { pickerA.launch(arrayOf("*/*")) },
-                    { v -> vm.update { it.copy(powerA = v, stale = true) } },
-                    { v -> vm.update { it.copy(mfA = v, stale = true) } },
-                    { v -> vm.update { it.copy(fluxA = v, stale = true) } },
-                    { vm.update { it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString(), stale = true) } })
+                    { v -> updateCalculationParameters { it.copy(powerA = v) } },
+                    { v -> updateCalculationParameters { it.copy(mfA = v) } },
+                    { v -> updateCalculationParameters { it.copy(fluxA = v) } },
+                    { updateCalculationParameters { it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
                 LuminairePickerCard("B", state.nameB, state.powerB, state.mfB, state.fluxB, state.rotationB,
                     Modifier.weight(1f), { pickerB.launch(arrayOf("*/*")) },
-                    { v -> vm.update { it.copy(powerB = v, stale = true) } },
-                    { v -> vm.update { it.copy(mfB = v, stale = true) } },
-                    { v -> vm.update { it.copy(fluxB = v, stale = true) } },
-                    { vm.update { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString(), stale = true) } })
+                    { v -> updateCalculationParameters { it.copy(powerB = v) } },
+                    { v -> updateCalculationParameters { it.copy(mfB = v) } },
+                    { v -> updateCalculationParameters { it.copy(fluxB = v) } },
+                    { updateCalculationParameters { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
             }
         }
         item {
@@ -229,8 +240,8 @@ fun CompareScreen(
             }
         }
         if (state.geometryExpanded) item {
-            GeometryPanel(state.roadConfig, onChange = { next -> vm.update { it.copy(roadConfig = next, stale = true) } },
-                onUseSimulation = { vm.update { it.copy(roadConfig = config, stale = true) } })
+            GeometryPanel(state.roadConfig, onChange = { next -> updateCalculationParameters { it.copy(roadConfig = next) } },
+                onUseSimulation = { updateCalculationParameters { it.copy(roadConfig = config) } })
         }
         if (state.calculationError != null) item { Text(state.calculationError!!, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
         if (state.stale && state.result != null) item {
