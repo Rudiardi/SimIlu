@@ -72,7 +72,12 @@ object Phase9ReportExporter {
         val photometryA: br.com.similu.photometry.analysis.PhotometricSummary,
         val photometryB: br.com.similu.photometry.analysis.PhotometricSummary,
         val profilesA: br.com.similu.photometry.ProfileSeries,
-        val profilesB: br.com.similu.photometry.ProfileSeries
+        val profilesB: br.com.similu.photometry.ProfileSeries,
+        val energyA: Double?,
+        val energyB: Double?,
+        val costA: Double?,
+        val costB: Double?,
+        val costStatusText: String
     )
 
     /** Snapshot único consumido pelos exportadores PDF, CSV e HTML. */
@@ -94,9 +99,16 @@ object Phase9ReportExporter {
         val rotationB = s.rotationB.replace(",", ".").toDoubleOrNull() ?: 0.0
         val photoA = PhotometricAnalysis.analyze(requireNotNull(s.iesA), factorA, s.roadConfig.mountingHeight, rotationA)
         val photoB = PhotometricAnalysis.analyze(requireNotNull(s.iesB), factorB, s.roadConfig.mountingHeight, rotationB)
+        val meta = metadata(state, o)
+        val energyA = meta.annualHours?.let { a.kwPerKm?.times(it) }?.takeIf { it.isFinite() }
+        val energyB = meta.annualHours?.let { b.kwPerKm?.times(it) }?.takeIf { it.isFinite() }
+        val costA = if (meta.missingCostInputs) null else energyA?.times(requireNotNull(meta.tariffPerKwh))?.takeIf { it.isFinite() }
+        val costB = if (meta.missingCostInputs) null else energyB?.times(requireNotNull(meta.tariffPerKwh))?.takeIf { it.isFinite() }
+        val costStatus = if (costA != null && costB != null) "ESTIMADO" else "PENDENTE"
         return ReportPayload(
-            state, o, a, b, rowsFrom(a, b, state), metadata(state, o), photoA, photoB,
-            ComparisonAnalytics.profiles(result.a), ComparisonAnalytics.profiles(result.b)
+            state, o, a, b, rowsFrom(a, b, state), meta, photoA, photoB,
+            ComparisonAnalytics.profiles(result.a), ComparisonAnalytics.profiles(result.b),
+            energyA, energyB, costA, costB, costStatus
         )
     }
     private val palette = intArrayOf(Color.BLACK,0xFF7A00B8.toInt(),Color.BLUE,Color.CYAN,Color.GREEN,Color.YELLOW,0xFFFF6B00.toInt(),Color.RED,Color.WHITE)
@@ -210,12 +222,10 @@ object Phase9ReportExporter {
             appendLine(); appendLine("ENERGIA E CUSTO"); appendLine("Indicador;Luminária A;Luminária B")
             appendLine("Horas anuais (h/ano);"+(m.annualHours?.let{n(it)}?:"NÃO INFORMADO")+";"+(m.annualHours?.let{n(it)}?:"NÃO INFORMADO"))
             appendLine("Potência (kW/km);"+shown(a.kwPerKm)+";"+shown(b.kwPerKm))
-            appendLine("Energia (kWh/km.ano);"+(m.annualHours?.let{shown(a.kwPerKm?.times(it))}?:"PENDENTE")+";"+(m.annualHours?.let{shown(b.kwPerKm?.times(it))}?:"PENDENTE"))
+            appendLine("Energia (kWh/km.ano);"+(payload.energyA?.let{shown(it)}?:"PENDENTE")+";"+(payload.energyB?.let{shown(it)}?:"PENDENTE"))
             appendLine("Tarifa (R$/kWh);"+(m.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO")+";"+(m.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO"))
-            val costA=if(m.missingCostInputs)null else a.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
-            val costB=if(m.missingCostInputs)null else b.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
-            appendLine("Custo (R$/km.ano);"+(costA?.takeIf{it.isFinite()}?.let{n(it)}?:"PENDENTE")+";"+(costB?.takeIf{it.isFinite()}?.let{n(it)}?:"PENDENTE"))
-            appendLine("Status de custo;"+q(if(m.missingCostInputs || costA?.isFinite()!=true || costB?.isFinite()!=true)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "ESTIMADO com os parâmetros informados."))
+            appendLine("Custo (R$/km.ano);"+(payload.costA?.let{n(it)}?:"PENDENTE")+";"+(payload.costB?.let{n(it)}?:"PENDENTE"))
+            appendLine("Status de custo;"+q(if(payload.costStatusText=="PENDENTE")"PENDENTE — confira MF, horas, tarifa e potência disponível." else "ESTIMADO com os parâmetros informados."))
             appendLine("Status MF A;"+m.maintenanceAStatus.name); appendLine("Status MF B;"+m.maintenanceBStatus.name)
             appendLine("Status tarifa;"+m.tariffStatus.name); appendLine("Status horas;"+m.hoursStatus.name)
             appendLine(); appendLine("INTERPRETAÇÃO E LIMITAÇÕES")
@@ -258,11 +268,10 @@ object Phase9ReportExporter {
             rows(s).forEach{r->append("<tr><td>"+esc(cleanLabel(r.label))+"</td><td>"+esc(unit(r.label))+"</td><td>"+esc(shown(r.valueA))+"</td><td>"+esc(shown(r.valueB))+"</td><td>"+esc(delta(r,o.deltaConvention)?.takeIf { it.isFinite() }?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO")+"</td><td>"+esc(winner(r))+"</td></tr>")}
             append("</tbody></table><p class=\"muted\">Sinal positivo: A maior que B. Sinal negativo: B maior que A. Melhor depende do critério da métrica; máximos e indicadores sem critério único não recebem vencedor.</p>")
             append("<h2>Energia e custo</h2><table><tr><th>Indicador</th><th>Luminária A</th><th>Luminária B</th></tr>")
-            val h=m.annualHours
-            val costA=if(m.missingCostInputs)null else indA.kwPerKm?.times(h!!)?.times(m.tariffPerKwh!!)
-            val costB=if(m.missingCostInputs)null else indB.kwPerKm?.times(h!!)?.times(m.tariffPerKwh!!)
-            val energyRows=listOf("Potência (kW/km)" to shown(indA.kwPerKm) to shown(indB.kwPerKm),"Energia (kWh/km.ano)" to (h?.let{shown(indA.kwPerKm?.times(it))}?:"PENDENTE") to (h?.let{shown(indB.kwPerKm?.times(it))}?:"PENDENTE"),"Custo (R$/km.ano)" to (costA?.let{n(it)}?:"PENDENTE") to (costB?.let{n(it)}?:"PENDENTE"))
+            val energyRows=listOf("Potência (kW/km)" to shown(indA.kwPerKm) to shown(indB.kwPerKm),"Energia (kWh/km.ano)" to (payload.energyA?.let{shown(it)}?:"PENDENTE") to (payload.energyB?.let{shown(it)}?:"PENDENTE"),"Custo (R$/km.ano)" to (payload.costA?.let{n(it)}?:"PENDENTE") to (payload.costB?.let{n(it)}?:"PENDENTE"))
             energyRows.forEach{append("<tr><td>"+esc(it.first.first)+"</td><td>"+esc(it.first.second)+"</td><td>"+esc(it.second)+"</td></tr>")}
+            energyRows.forEach { row -> append("<tr><td>"+esc(row.first.first)+"</td><td>"+esc(row.first.second)+"</td><td>"+esc(row.second)+"</td></tr>") }
+            append("<tr><td>Status de custo</td><td colspan=\"2\">"+esc(payload.costStatusText)+"</td></tr>")
             append("</table>")
             append("<h2>Como ler este relatório</h2><p>Em: iluminância média; Emin/Emax: menor/maior iluminância; U0: Emin/Em; Ud: Emin/Emax; Emax/Em: relação entre pico e média. ULOR: fluxo emitido para o hemisfério superior. LCS: classificação de distribuição luminosa por zonas. Cutoff: classificação de controle da luz em altos ângulos. CIE N1–N3: frações do fluxo descendente em cones de 41,4°, 60° e 75,5°; N4: fluxo descendente/fluxo total; N5: fluxo total/fluxo das lâmpadas, conforme as definições implementadas no SimIlu.</p>")
             chartImages.forEach{append(it)}
@@ -393,12 +402,10 @@ object Phase9ReportExporter {
             txt(c,p,"Estimativa baseada em Em e eficácia constante; exige nova simulação para validar.",38f,150f,8f)
             txt(c,p,"Indicador",38f,220f,9f,true);txt(c,p,"Luminária A",300f,220f,9f,true);txt(c,p,"Luminária B",430f,220f,9f,true)
             val h=meta.annualHours
-            val costA=if(meta.missingCostInputs)null else a.kwPerKm?.times(h!!)?.times(meta.tariffPerKwh!!)
-            val costB=if(meta.missingCostInputs)null else b.kwPerKm?.times(h!!)?.times(meta.tariffPerKwh!!)
-            val data=listOf("Postes/km" to n(a.polesPerKm) to n(b.polesPerKm),"Potência (kW/km)" to shown(a.kwPerKm) to shown(b.kwPerKm),"Horas/ano" to (h?.let{n(it)}?:"NÃO INFORMADO") to (h?.let{n(it)}?:"NÃO INFORMADO"),"Energia (kWh/km.ano)" to (h?.let{shown(a.kwPerKm?.times(it))}?:"PENDENTE") to (h?.let{shown(b.kwPerKm?.times(it))}?:"PENDENTE"),"Tarifa (R$/kWh)" to (meta.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO") to (meta.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO"),"Custo (R$/km.ano)" to (costA?.let{n(it)}?:"PENDENTE") to (costB?.let{n(it)}?:"PENDENTE"))
+            val data=listOf("Postes/km" to n(a.polesPerKm) to n(b.polesPerKm),"Potência (kW/km)" to shown(a.kwPerKm) to shown(b.kwPerKm),"Horas/ano" to (h?.let{n(it)}?:"NÃO INFORMADO") to (h?.let{n(it)}?:"NÃO INFORMADO"),"Energia (kWh/km.ano)" to (payload.energyA?.let{shown(it)}?:"PENDENTE") to (payload.energyB?.let{shown(it)}?:"PENDENTE"),"Tarifa (R$/kWh)" to (meta.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO") to (meta.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO"),"Custo (R$/km.ano)" to (payload.costA?.let{n(it)}?:"PENDENTE") to (payload.costB?.let{n(it)}?:"PENDENTE"))
             data.forEachIndexed{i,v->txt(c,p,v.first.first,38f,245f+i*28f,8f);txt(c,p,v.first.second,300f,245f+i*28f,8f);txt(c,p,v.second,430f,245f+i*28f,8f)}
             txt(c,p,"Norma/classe: "+meta.normLabel,38f,455f,8f,true)
-            if(meta.missingCostInputs || costA==null || costB==null)txt(c,p,"CUSTO PENDENTE — confira MF A/B, horas, tarifa e potência disponível.",38f,480f,8f,true)
+            if(payload.costStatusText=="PENDENTE")txt(c,p,"CUSTO PENDENTE — confira MF A/B, horas, tarifa e potência disponível.",38f,480f,8f,true)
             txt(c,p,"A indicação de norma/classe não representa certificação automática de conformidade.",38f,510f,7.5f)
         }
         if(o.includeCandelaAppendix){
