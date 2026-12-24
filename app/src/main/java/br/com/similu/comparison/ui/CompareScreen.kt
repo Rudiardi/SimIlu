@@ -24,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntSize
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -1289,6 +1292,18 @@ private fun HeatmapPanel(
     label: String, values: List<Double>, nx: Int, ny: Int, modifier: Modifier,
     config: RoadConfig, selectedIndex: Int?, dashedContours: Boolean, logarithmic: Boolean = false, onTap: (Int) -> Unit
 ) {
+    val signature = remember(values, nx, ny, config, selectedIndex, logarithmic, dashedContours) {
+        mapRenderSignature(nx, ny, values.size, values.hashCode(), roadWidth = config.roadWidth,
+            spacing = config.spacing, mountingHeight = config.mountingHeight,
+            mapMode = if (dashedContours) "AUXILIAR_TRACEJADA" else "MAPA",
+            logarithmic = logarithmic, selectedIndex = selectedIndex)
+    }
+    val bitmap by produceState<Bitmap?>(null, signature) {
+        value = withContext(Dispatchers.Default) {
+            MapBitmapRenderer.heatmap(values, nx, ny, config, selectedIndex, logarithmic, dashedContours)
+        }
+    }
+    DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp, maxLines = 1)
         Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
@@ -1297,10 +1312,8 @@ private fun HeatmapPanel(
                     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
                     val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
                     val scale = minOf(size.width / worldW, size.height / worldL)
-                    val drawW = worldW * scale
-                    val drawH = worldL * scale
-                    val left = (size.width - drawW) / 2f
-                    val top = (size.height - drawH) / 2f
+                    val drawW = worldW * scale; val drawH = worldL * scale
+                    val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
                     if (tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
                         val ix = (((tap.x - left) / drawW) * (nx - 1)).toInt().coerceIn(0, nx - 1)
                         val iy = (((tap.y - top) / drawH) * (ny - 1)).toInt().coerceIn(0, ny - 1)
@@ -1308,17 +1321,29 @@ private fun HeatmapPanel(
                     }
                 }
             }) {
-            drawPhotometricGrid(values, nx, ny, config, selectedIndex, logarithmic)
-            drawContours(values, nx, ny, config, Color.White, dashedContours, logarithmic)
+            bitmap?.takeIf { !it.isRecycled }?.let {
+                drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
+            }
         }
     }
 }
-
+@Composable
+private fun ComparisonMapCanvas
 @Composable
 private fun ComparisonMapCanvas(
     label: String, a: List<Double>, b: List<Double>, nx: Int, ny: Int, config: RoadConfig,
     selectedIndex: Int?, curtain: Float, logarithmic: Boolean = false, onTap: (Int) -> Unit, onCurtainChange: (Float) -> Unit
 ) {
+    val signature = remember(a, b, nx, ny, config, selectedIndex, curtain, logarithmic) {
+        mapRenderSignature(nx, ny, a.size, a.hashCode(), b.hashCode(), curtain,
+            config.roadWidth, config.spacing, config.mountingHeight, "CORTINA", logarithmic, selectedIndex)
+    }
+    val bitmap by produceState<Bitmap?>(null, signature) {
+        value = withContext(Dispatchers.Default) {
+            MapBitmapRenderer.curtain(a, b, nx, ny, config, selectedIndex, curtain, logarithmic)
+        }
+    }
+    DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp)
         Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
@@ -1342,29 +1367,30 @@ private fun ComparisonMapCanvas(
                     onCurtainChange((change.position.x / size.width).coerceIn(0.05f, 0.95f))
                 }
             }) {
-            val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
-            val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
-            val scale = minOf(size.width / worldW, size.height / worldL)
-            val drawW = worldW * scale; val drawH = worldL * scale
-            val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
-            drawPhotometricGrid(a, nx, ny, config, selectedIndex, logarithmic)
-            val divider = left + drawW * curtain
-            clipRect(divider, top, left + drawW, top + drawH) {
-                drawPhotometricGrid(b, nx, ny, config, selectedIndex, logarithmic)
+            bitmap?.takeIf { !it.isRecycled }?.let {
+                drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
             }
-            drawLine(Color.White, androidx.compose.ui.geometry.Offset(divider, top),
-                androidx.compose.ui.geometry.Offset(divider, top + drawH), 2.dp.toPx())
-            drawContours(a, nx, ny, config, Color.White, false, logarithmic)
-            drawContours(b, nx, ny, config, Color.White, true, logarithmic)
         }
     }
 }
-
+@Composable
+private fun HeatmapDifferenceCanvas
 @Composable
 private fun HeatmapDifferenceCanvas(
     values: List<Double>, contourA: List<Double>, contourB: List<Double>, nx: Int, ny: Int, config: RoadConfig, limit: Double, ratio: Boolean,
     selectedIndex: Int?, logarithmic: Boolean = false, onTap: (Int) -> Unit
 ) {
+    val signature = remember(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic) {
+        mapRenderSignature(nx, ny, values.size, values.hashCode(), 31 * contourA.hashCode() + contourB.hashCode(),
+            limit.toFloat(), config.roadWidth, config.spacing, config.mountingHeight,
+            if (ratio) "RAZAO" else "DIFERENCA", logarithmic, selectedIndex)
+    }
+    val bitmap by produceState<Bitmap?>(null, signature) {
+        value = withContext(Dispatchers.Default) {
+            MapBitmapRenderer.difference(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic)
+        }
+    }
+    DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
     Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
         .pointerInput(nx, ny, config) {
             detectTapGestures { tap ->
@@ -1380,31 +1406,12 @@ private fun HeatmapDifferenceCanvas(
                 }
             }
         }) {
-        val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
-        val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
-        val scale = minOf(size.width / worldW, size.height / worldL)
-        val drawW = worldW * scale; val drawH = worldL * scale
-        val cw = drawW / nx; val ch = drawH / ny
-        val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
-        values.take(nx * ny).forEachIndexed { index, value ->
-            val normalized = if (ratio) ((value - 1.0) / (limit.coerceAtLeast(0.01))).coerceIn(-1.0, 1.0)
-                else (value / limit.coerceAtLeast(0.01)).coerceIn(-1.0, 1.0)
-            val color = if (normalized < 0.0)
-                androidx.compose.ui.graphics.lerp(Color(0xFF1769D2), Color.White, (normalized + 1.0).toFloat())
-            else androidx.compose.ui.graphics.lerp(Color.White, Color(0xFFD62828), normalized.toFloat())
-            drawRect(color, androidx.compose.ui.geometry.Offset(left + (index % nx) * cw, top + (index / nx) * ch),
-                androidx.compose.ui.geometry.Size(cw + 0.5f, ch + 0.5f))
-        }
-        drawContours(contourA, nx, ny, config, Color.White, false, logarithmic)
-        drawContours(contourB, nx, ny, config, Color.White, true, logarithmic)
-        selectedIndex?.let { idx ->
-            val x = left + ((idx % nx) + .5f) * cw
-            val y = top + ((idx / nx) + .5f) * ch
-            drawCircle(Color.Black, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y), style = Stroke(2.dp.toPx()))
+        bitmap?.takeIf { !it.isRecycled }?.let {
+            drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
         }
     }
 }
-
+private fun DrawScope.drawPhotometricGrid
 private fun DrawScope.drawPhotometricGrid(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, selectedIndex: Int?, logarithmic: Boolean = false) {
     if (nx <= 1 || ny <= 1 || values.size < nx * ny) return
     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()

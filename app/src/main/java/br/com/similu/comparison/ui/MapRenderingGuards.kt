@@ -11,6 +11,9 @@ internal fun mapRenderSignature(
     nx: Int,
     ny: Int,
     gridSize: Int,
+    gridContentHash: Int,
+    secondaryContentHash: Int = 0,
+    modeParameter: Float = 0f,
     roadWidth: Double,
     spacing: Double,
     mountingHeight: Double,
@@ -18,7 +21,7 @@ internal fun mapRenderSignature(
     logarithmic: Boolean,
     selectedIndex: Int?
 ): String = listOf(
-    nx, ny, gridSize,
+    nx, ny, gridSize, gridContentHash, secondaryContentHash, modeParameter.toBits(),
     roadWidth.toBits(), spacing.toBits(), mountingHeight.toBits(),
     mapMode, logarithmic, selectedIndex ?: -1
 ).joinToString("|")
