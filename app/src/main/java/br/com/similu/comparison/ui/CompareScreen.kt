@@ -728,6 +728,21 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
 }
 
 @Composable
+private fun PhotometricSolidSection(state: CompareTabState) {
+    val a = state.iesA
+    val b = state.iesB
+    if (a == null || b == null) {
+        EmptySection("Sólido 3D", "Importe as duas fotometrias para visualizar a distribuição espacial.")
+        return
+    }
+    br.com.similu.photometry.ui.PhotometricSolid3D(
+        a = a,
+        b = b,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
 private fun CurvesSection(state: CompareTabState, vm: CompareViewModel) {
     val a = state.iesA
     val b = state.iesB
@@ -1027,7 +1042,7 @@ private fun CompareSectionContent(
     when (state.section) {
         CompareSection.RESUMO -> SummarySection(state, vm)
         CompareSection.CURVAS -> CurvesSection(state, vm)
-        CompareSection.SOLIDO_3D -> MapsSection(state, vm, forced3d = true)
+        CompareSection.SOLIDO_3D -> PhotometricSolidSection(state)
         CompareSection.VIA -> MapsSection(state, vm, forced3d = false)
         CompareSection.RENDER -> MapsSection(state, vm, forced3d = false)
         CompareSection.CLASSIFICACAO -> PhotometricClassificationSection(state)
