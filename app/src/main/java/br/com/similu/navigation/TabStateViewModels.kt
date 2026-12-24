@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class CompareSection { RESUMO, MAPAS, CURVAS, PERFIS, VAO_MAXIMO, METAS }
+enum class CompareSection { RESUMO, CURVAS, SOLIDO_3D, VIA, RENDER, CLASSIFICACAO, UTILIZACAO, EQUIVALENCIA, RELATORIO, PERFIS, VAO_MAXIMO, METAS }
 enum class CompareMapMode { LADO_A_LADO, CORTINA, DIFERENCA, RAZAO }
 
 data class CompareTabState(

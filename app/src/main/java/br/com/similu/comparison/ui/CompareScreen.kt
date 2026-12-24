@@ -245,12 +245,22 @@ fun CompareScreen(
             }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 SimIluActionButton(1, if (state.calculationRunning) "Comparando…" else "Comparar", { calculate(state) }, SimIluEmphasis.Primary, Modifier.weight(1f), !state.calculationRunning)
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { vm.update { it.copy(geometryExpanded = !it.geometryExpanded) } }) {
-                    Text(if (state.geometryExpanded) "Geometria ▲" else "Geometria ▼")
-                }
+                SimIluActionButton(19, "Trocar A↔B", {
+                    updateCalculationParameters(2000L) { old ->
+                        old.copy(
+                            iesA = old.iesB, iesB = old.iesA,
+                            nameA = old.nameB, nameB = old.nameA,
+                            powerA = old.powerB, powerB = old.powerA,
+                            mfA = old.mfB, mfB = old.mfA,
+                            fluxA = old.fluxB, fluxB = old.fluxA,
+                            rotationA = old.rotationB, rotationB = old.rotationA
+                        )
+                    }
+                }, SimIluEmphasis.Secondary)
+                SimIluIconButton(11, if (state.geometryExpanded) "Recolher geometria" else "Expandir geometria",
+                    { vm.update { it.copy(geometryExpanded = !it.geometryExpanded) } }, state.geometryExpanded)
             }
         }
         if (state.geometryExpanded) item {
@@ -262,16 +272,36 @@ fun CompareScreen(
             Text("Parâmetros alterados — resultado anterior preservado. Compare para atualizar.", color = Color(0xFFFFC66D), fontSize = 10.sp)
         }
         item {
-            SimIluSegmentedBar(CompareSection.values().map { section -> SimIluSegmentOption(when(section){CompareSection.RESUMO->4;CompareSection.MAPAS->5;CompareSection.CURVAS->6;CompareSection.PERFIS->7;CompareSection.VAO_MAXIMO->10;CompareSection.METAS->11},section.label(),section.name)},state.section.name,{value->CompareSection.values().firstOrNull{it.name==value}?.let{vm.update{old->old.copy(section=it)}}},true,Modifier.fillMaxWidth())
+            val sections = CompareSection.values()
+            if (LocalConfiguration.current.screenWidthDp >= 840) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NavigationRail(containerColor = CardBg) {
+                        sections.forEach { section ->
+                            NavigationRailItem(
+                                selected = state.section == section,
+                                onClick = { vm.update { it.copy(section = section) } },
+                                icon = { Text(section.shortLabel(), fontSize = 10.sp) },
+                                label = { Text(section.label(), fontSize = 10.sp, maxLines = 2) },
+                                alwaysShowLabel = true
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CompareSectionContent(state, vm, ::startSpanSweep, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
+                    }
+                }
+            } else {
+                SimIluSegmentedBar(
+                    sections.map { section -> SimIluSegmentOption(section.glyph(), section.label(), section.name) },
+                    state.section.name,
+                    { value -> sections.firstOrNull { it.name == value }?.let { selected -> vm.update { old -> old.copy(section = selected) } } },
+                    true, Modifier.fillMaxWidth()
+                )
+            }
         }
-        item(key = "section-content") {
-            when (state.section) {
-                CompareSection.RESUMO -> SummarySection(state, vm)
-                CompareSection.MAPAS -> MapsSection(state, vm)
-                CompareSection.CURVAS -> CurvesSection(state, vm)
-                CompareSection.PERFIS -> ProfilesSection(state, vm)
-                CompareSection.VAO_MAXIMO -> MaxSpanSection(state, vm, { startSpanSweep(state) }, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
-                CompareSection.METAS -> TargetsSection(state, vm)
+        if (LocalConfiguration.current.screenWidthDp < 840) {
+            item(key = "section-content") {
+                CompareSectionContent(state, vm, ::startSpanSweep, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
             }
         }
     }
@@ -410,6 +440,8 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
             }, modifier = Modifier.weight(1f)) { Text("Exportar PDF", fontSize = 10.sp) }
         }
         MetricTable(state, indicatorsA, indicatorsB)
+        PerformanceRadar(indicatorsA, indicatorsB)
+        PhotometricFileInfoPanel(iesA, iesB, state.fluxA, state.fluxB)
         Text("Pista: grade de análise. Calçada: estimativa adicional pela grade visual; não substitui a avaliação normativa.", color = Muted, fontSize = 9.sp)
         val sentences = br.com.similu.photometry.ComparisonNarrative.sentences(
             result.a.average, result.b.average,
@@ -426,6 +458,81 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
         if (indicatorsA.efficacyLmW == null || indicatorsB.efficacyLmW == null) {
             Text("Informe a potência de entrada de A e B para calcular lm/W, W/m², Dp e kW/km.",
                 color = Color(0xFFFFC66D), fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun PerformanceRadar(a: br.com.similu.photometry.ComparisonIndicators, b: br.com.similu.photometry.ComparisonIndicators) {
+    val rawA = listOf(a.mean, a.u0, a.ud, a.efficacyLmW ?: 0.0, a.utilizationFactor, 1.0 / (1.0 + a.ulorPercent), 1.0 / (1.0 + a.i90CdKlM), 1.0 / (1.0 + a.wattsPerSquareMeter.orZero()))
+    val rawB = listOf(b.mean, b.u0, b.ud, b.efficacyLmW ?: 0.0, b.utilizationFactor, 1.0 / (1.0 + b.ulorPercent), 1.0 / (1.0 + b.i90CdKlM), 1.0 / (1.0 + b.wattsPerSquareMeter.orZero()))
+    val names = listOf("Em", "U₀", "Ud", "lm/W", "Utilização", "Retroluz", "I90", "W/m²")
+    val maxes = rawA.zip(rawB).map { maxOf(it.first, it.second).coerceAtLeast(1e-9) }
+    val valuesA = rawA.zip(maxes).map { it.first / it.second }
+    val valuesB = rawB.zip(maxes).map { it.first / it.second }
+    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("RADAR DE DESEMPENHO • MELHOR ENTRE A E B = 100%", color = Aqua, fontSize = 10.sp)
+            Canvas(Modifier.fillMaxWidth().height(230.dp)) {
+                val center = androidx.compose.ui.geometry.Offset(size.width/2f,size.height/2f)
+                val radius = minOf(size.width,size.height)*.39f
+                for (ring in 1..4) {
+                    val path=Path()
+                    for (i in names.indices) {
+                        val angle=(-Math.PI/2.0)+2.0*Math.PI*i/names.size
+                        val p=androidx.compose.ui.geometry.Offset(center.x+radius*ring/4f*kotlin.math.cos(angle).toFloat(),center.y+radius*ring/4f*kotlin.math.sin(angle).toFloat())
+                        if(i==0)path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y)
+                    }
+                    path.close(); drawPath(path,Color(0xFF526078),style=Stroke(0.7.dp.toPx()))
+                }
+                fun polygon(values:List<Double>, color:Color) {
+                    val path=Path()
+                    values.forEachIndexed { i,v ->
+                        val angle=(-Math.PI/2.0)+2.0*Math.PI*i/values.size
+                        val p=androidx.compose.ui.geometry.Offset(center.x+radius*v.toFloat()*kotlin.math.cos(angle).toFloat(),center.y+radius*v.toFloat()*kotlin.math.sin(angle).toFloat())
+                        if(i==0)path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y)
+                    }
+                    path.close(); drawPath(path,color.copy(alpha=.18f)); drawPath(path,color,style=Stroke(2.dp.toPx()))
+                }
+                polygon(valuesA,Color(0xFFFF3B30)); polygon(valuesB,Color(0xFF0A84FF))
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                Text("A • vermelho",color=Color(0xFFFF3B30),fontSize=10.sp)
+                Text("B • azul",color=Color(0xFF0A84FF),fontSize=10.sp)
+            }
+            names.forEachIndexed { i,name -> Text("$name: A ${(valuesA[i]*100).toInt()}% • B ${(valuesB[i]*100).toInt()}%",color=Muted,fontSize=9.sp) }
+        }
+    }
+}
+
+private fun Double?.orZero() = this ?: 0.0
+
+@Composable
+private fun PhotometricFileInfoPanel(a: br.com.similu.ies.Photometry, b: br.com.similu.ies.Photometry, fluxA: String, fluxB: String) {
+    var expanded by remember { mutableStateOf(false) }
+    Card(colors=CardDefaults.cardColors(containerColor=CardBg)) {
+        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("INFORMAÇÕES DOS ARQUIVOS",color=Aqua,fontSize=10.sp,modifier=Modifier.weight(1f))
+                TextButton(onClick={expanded=!expanded}) { Text(if(expanded)"Recolher" else "Detalhar A e B",fontSize=10.sp) }
+            }
+            if(expanded) listOf("A" to a,"B" to b).forEach { (name,p) ->
+                val info=p.info
+                Text("LUMINÁRIA $name • ${p.label}",color=Txt,fontSize=11.sp)
+                val lines=listOf(
+                    "Arquivo: ${info.sourceFile ?: info.fileName ?: p.label}",
+                    "Teste: ${info.test ?: "—"} • Laboratório: ${info.testLab ?: "—"}",
+                    "Fabricante: ${info.manufacturer ?: "—"} • Catálogo: ${info.catalog ?: "—"}",
+                    "Luminária: ${info.luminaire ?: "—"} • Lâmpada: ${info.lamp ?: "—"}",
+                    "Lâmpadas × lm: ${p.lamps} × ${p.lumensPerLamp.toUi()}",
+                    "Potência: ${p.inputWatts.takeIf { it>0 }?.toUi() ?: "—"} W • Multiplicador: ${p.candelaMultiplier.toUi()} • Ballast: ${p.ballastFactor.toUi()}",
+                    "Abertura: ${info.apertureWidthM?.toUi() ?: info.luminaireWidthM?.toUi() ?: "—"} × ${info.apertureLengthM?.toUi() ?: info.luminaireLengthM?.toUi() ?: "—"} m",
+                    "Tipo fotométrico: ${p.photometricType} • Simetria: ${info.symmetryIndicator?.toString() ?: "não informada"}",
+                    "Ângulos: C ${p.horizontalAngles.size} • γ ${p.verticalAngles.size}"
+                )
+                lines.forEach { Text(it,color=Muted,fontSize=9.sp) }
+                p.warnings.forEach { Text("⚠ $it",color=Color(0xFFFFC66D),fontSize=9.sp) }
+            }
         }
     }
 }
@@ -492,7 +599,8 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
 }
 
 @Composable
-private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
+private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: Boolean? = null) {
+    val show3d = forced3d ?: state.show3d
     val context = LocalContext.current
     val map3dExpandedHeight = LocalConfiguration.current.screenHeightDp.dp * 0.60f
     val result = state.result
@@ -506,8 +614,8 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     LaunchedEffect(state.cameraYaw, state.cameraPitch, state.cameraDistance) {
         roadView.setCameraState(state.cameraYaw, state.cameraPitch, state.cameraDistance)
     }
-    LaunchedEffect(state.show3d) {
-        if (state.show3d) roadView.onResume() else roadView.onPause()
+    LaunchedEffect(show3d) {
+        if (show3d) roadView.onResume() else roadView.onPause()
     }
     DisposableEffect(roadView) {
         onDispose {
@@ -527,9 +635,15 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            SimIluIconButton(12,"Vista 2D",{vm.update{it.copy(show3d=false)}},!state.show3d)
-            SimIluIconButton(13,"Vista 3D",{vm.update{it.copy(show3d=true)}},state.show3d)
-            if (state.show3d) {
+            SimIluIconButton(12,"Vista 2D",{
+                if (forced3d == true) vm.update { it.copy(section = CompareSection.VIA, show3d = false) }
+                else vm.update { it.copy(show3d = false) }
+            },!show3d)
+            SimIluIconButton(13,"Vista 3D",{
+                if (forced3d == false) vm.update { it.copy(section = CompareSection.SOLIDO_3D, show3d = true) }
+                else vm.update { it.copy(show3d = true) }
+            },show3d)
+            if (show3d) {
                 SimIluChip("A",state.selected3dA,{vm.update{it.copy(selected3dA=true)}})
                 SimIluChip("B",!state.selected3dA,{vm.update{it.copy(selected3dA=false)}})
                 SimIluChip("Cena",!state.heat3d,{vm.update{it.copy(heat3d=false)}})
@@ -542,7 +656,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 }
             }
         }
-        if (state.show3d) {
+        if (show3d) {
             val selectedMetrics = if (state.selected3dA) a else b
             val selectedName = if (state.selected3dA) state.nameA else state.nameB
             Text("$selectedName • Em ${selectedMetrics.average.toUi()} lx • Emin ${selectedMetrics.minimum.toUi()} lx • Emax ${selectedMetrics.maximum.toUi()} lx • U₀ ${selectedMetrics.uniformity.toUi()}",
@@ -567,10 +681,10 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                     .height(if (state.map3dCompact) 250.dp else map3dExpandedHeight), update = updateRoadView)
             }
         }
-        if (!state.show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             SimIluSegmentedBar(listOf(SimIluSegmentOption(5,"Lado a lado",CompareMapMode.LADO_A_LADO.name),SimIluSegmentOption(14,"Cortina",CompareMapMode.CORTINA.name),SimIluSegmentOption(6,"Diferença",CompareMapMode.DIFERENCA.name),SimIluSegmentOption(11,"Razão A/B",CompareMapMode.RAZAO.name)),state.mapMode.name,{v->CompareMapMode.values().firstOrNull{it.name==v}?.let{m->vm.update{it.copy(mapMode=m)}}},true,Modifier.fillMaxWidth())
         }
-        if (!state.show3d) {
+        if (!show3d) {
         when (state.mapMode) {
             CompareMapMode.LADO_A_LADO -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -963,6 +1077,118 @@ private fun TargetField(label: String, value: String, change: (String) -> Unit) 
 }
 
 @Composable
+private fun CompareSectionContent(
+    state: CompareTabState,
+    vm: CompareViewModel,
+    onStartSweep: (CompareTabState) -> Unit,
+    onCancelSweep: () -> Unit
+) {
+    when (state.section) {
+        CompareSection.RESUMO -> SummarySection(state, vm)
+        CompareSection.CURVAS -> CurvesSection(state, vm)
+        CompareSection.SOLIDO_3D -> MapsSection(state, vm, forced3d = true)
+        CompareSection.VIA -> MapsSection(state, vm, forced3d = false)
+        CompareSection.RENDER -> MapsSection(state, vm, forced3d = false)
+        CompareSection.CLASSIFICACAO -> PhotometricClassificationSection(state)
+        CompareSection.UTILIZACAO -> UtilizationSection(state)
+        CompareSection.EQUIVALENCIA -> EquivalenceSection(state)
+        CompareSection.RELATORIO -> ReportSection(state)
+        CompareSection.PERFIS -> ProfilesSection(state, vm)
+        CompareSection.VAO_MAXIMO -> MaxSpanSection(state, vm, { onStartSweep(state) }, onCancelSweep)
+        CompareSection.METAS -> TargetsSection(state, vm)
+    }
+}
+
+@Composable
+private fun PhotometricClassificationSection(state: CompareTabState) {
+    val a = state.iesA
+    val b = state.iesB
+    if (a == null || b == null) { EmptySection("Classificação", "Importe as duas fotometrias."); return }
+    val summaries by produceState<Pair<br.com.similu.photometry.analysis.PhotometricSummary, br.com.similu.photometry.analysis.PhotometricSummary>?>(null, a, b, state.fluxA, state.fluxB) {
+        value = withContext(Dispatchers.Default) {
+            br.com.similu.photometry.analysis.PhotometricAnalysis.analyze(a, state.fluxA.toDecimalOrNull() ?: 1.0) to
+                br.com.similu.photometry.analysis.PhotometricAnalysis.analyze(b, state.fluxB.toDecimalOrNull() ?: 1.0)
+        }
+    }
+    if (summaries == null) { Text("Calculando classificação fotométrica…", color = Muted, fontSize = 10.sp); return }
+    val summaryA = summaries!!.first
+    val summaryB = summaries!!.second
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Classificações indicativas. Confirme os critérios na edição vigente das normas aplicáveis.", color = Muted, fontSize = 10.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("CORTE IES E CÓDIGO DE FLUXO CIE", color = Aqua, fontSize = 11.sp)
+                Text("A: ${summaryA.iesCutoff} • ${summaryA.cieFluxCode}", color = Txt, fontSize = 12.sp)
+                Text("B: ${summaryB.iesCutoff} • ${summaryB.cieFluxCode}", color = Txt, fontSize = 12.sp)
+                Text(summaryA.cutoffNote, color = Muted, fontSize = 9.sp)
+                Text(summaryA.cieDefinitionNote, color = Muted, fontSize = 9.sp)
+            }
+        }
+        listOf("A" to summaryA, "B" to summaryB).forEach { (name, summary) ->
+            Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("LUMINÁRIA $name", color = Aqua, fontSize = 11.sp)
+                    Text("Imax: ${summary.maximumCandela.toUi()} cd • ${summary.maximumCandelaPerKlm?.toUi() ?: "—"} cd/klm em C=${summary.maximumC.toInt()}°, γ=${summary.maximumGamma.toInt()}°", color = Txt, fontSize = 10.sp)
+                    summary.planeAngles.forEach { Text("${it.plane}: feixe ${it.beamAngleDeg?.toUi() ?: "—"}° • campo ${it.fieldAngleDeg?.toUi() ?: "—"}°", color = Txt, fontSize = 10.sp) }
+                    Text("DLOR ${summary.dlorPercent.toUi()}% • ULOR ${summary.ulorPercent.toUi()}% • LOR ${summary.lorPercent?.toUi() ?: "—"}%", color = Txt, fontSize = 10.sp)
+                    Text("I70/I80/I85/I88/I90: " + listOf(70,80,85,88,90).joinToString(" / ") { summary.glareCandelaPerKlm[it]?.toUi() ?: "—" } + " cd/klm", color = Txt, fontSize = 9.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UtilizationSection(state: CompareTabState) {
+    val a = state.indicatorsA
+    val b = state.indicatorsB
+    if (state.stale || a == null || b == null) { EmptySection("Utilização", "Compare A e B para calcular os indicadores de instalação."); return }
+    val rows = listOf(
+        Triple("Fator de utilização", a.utilizationFactor, b.utilizationFactor),
+        Triple("Potência específica (W/m²)", a.wattsPerSquareMeter, b.wattsPerSquareMeter),
+        Triple("Dp (W/(lx·m²))", a.dp, b.dp),
+        Triple("Postes/km", a.polesPerKm, b.polesPerKm),
+        Triple("Potência (kW/km)", a.kwPerKm, b.kwPerKm),
+        Triple("Fluxo (lm/km)", a.lumensPerKm, b.lumensPerKm)
+    )
+    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("INDICADORES DE INSTALAÇÃO", color = Aqua, fontSize = 11.sp)
+            rows.forEach { (label, av, bv) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(label, color = Txt, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    Text(av?.toUi() ?: "—", color = Txt, fontSize = 10.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(bv?.toUi() ?: "—", color = Txt, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+    if (a.inputPowerW == null || b.inputPowerW == null) Text("Informe a potência de entrada de A e B para completar os indicadores dependentes de potência.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+}
+
+@Composable
+private fun EquivalenceSection(state: CompareTabState) {
+    EmptySection("Equivalência", "Esta seção foi reservada para comparar soluções equivalentes por nível de iluminância, potência instalada e critérios de projeto. A equivalência ainda não é calculada: não será exibido um resultado estimado sem método definido.")
+}
+
+@Composable
+private fun ReportSection(state: CompareTabState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    if (state.result == null || state.stale) { EmptySection("Relatório", "Atualize a comparação antes de gerar o relatório."); return }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Exportação dos resultados da comparação.", color = Muted, fontSize = 10.sp)
+        SimIluActionButton(18, "Exportar relatório PDF", {
+            scope.launch { val file = withContext(Dispatchers.IO) { CompareExporter.createPdf(context, state) }; CompareExporter.share(context, file, "application/pdf") }
+        }, SimIluEmphasis.Primary, Modifier.fillMaxWidth())
+        SimIluActionButton(18, "Exportar dados CSV", {
+            scope.launch { val file = withContext(Dispatchers.IO) { CompareExporter.createCsv(context, state) }; CompareExporter.share(context, file, "text/csv") }
+        }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
 private fun EmptySection(title: String, message: String) {
     Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) { Text(title, color = Aqua, fontSize = 12.sp); Text(message, color = Muted, fontSize = 11.sp) }
@@ -1200,11 +1426,45 @@ private fun loadPhotometry(uri: Uri, resolver: android.content.ContentResolver, 
 private fun RoadConfig.summary() = "${roadWidth.toUi()} m pista • ${spacing.toUi()} m vão • ${mountingHeight.toUi()} m altura"
 private fun CompareSection.label() = when (this) {
     CompareSection.RESUMO -> "Resumo"
-    CompareSection.MAPAS -> "Mapas"
     CompareSection.CURVAS -> "Curvas"
+    CompareSection.SOLIDO_3D -> "Sólido 3D"
+    CompareSection.VIA -> "Via"
+    CompareSection.RENDER -> "Render"
+    CompareSection.CLASSIFICACAO -> "Classificação"
+    CompareSection.UTILIZACAO -> "Utilização"
+    CompareSection.EQUIVALENCIA -> "Equivalência"
+    CompareSection.RELATORIO -> "Relatório"
     CompareSection.PERFIS -> "Perfis"
     CompareSection.VAO_MAXIMO -> "Vão máx."
     CompareSection.METAS -> "Metas"
+}
+private fun CompareSection.glyph() = when (this) {
+    CompareSection.RESUMO -> 4
+    CompareSection.CURVAS -> 6
+    CompareSection.SOLIDO_3D -> 13
+    CompareSection.VIA -> 5
+    CompareSection.RENDER -> 5
+    CompareSection.CLASSIFICACAO -> 11
+    CompareSection.UTILIZACAO -> 3
+    CompareSection.EQUIVALENCIA -> 14
+    CompareSection.RELATORIO -> 18
+    CompareSection.PERFIS -> 7
+    CompareSection.VAO_MAXIMO -> 10
+    CompareSection.METAS -> 11
+}
+private fun CompareSection.shortLabel() = when (this) {
+    CompareSection.RESUMO -> "R"
+    CompareSection.CURVAS -> "C"
+    CompareSection.SOLIDO_3D -> "3D"
+    CompareSection.VIA -> "V"
+    CompareSection.RENDER -> "Re"
+    CompareSection.CLASSIFICACAO -> "Cl"
+    CompareSection.UTILIZACAO -> "U"
+    CompareSection.EQUIVALENCIA -> "Eq"
+    CompareSection.RELATORIO -> "Rp"
+    CompareSection.PERFIS -> "P"
+    CompareSection.VAO_MAXIMO -> "Vm"
+    CompareSection.METAS -> "M"
 }
 private fun String.toDecimalOrNull(): Double? = replace(",", ".").toDoubleOrNull()
 private fun Double.toUi() = String.format(Locale.US, "%.2f", this)
