@@ -38,6 +38,12 @@ data class Phase9ReportOptions(
 enum class DeltaConvention { A_MINUS_B, B_MINUS_A }
 enum class ReportCompleteness { PRESENT, MISSING, PENDING }
 
+internal fun reportDelta(valueA: Double?, valueB: Double?, convention: DeltaConvention): Double? =
+    when (convention) {
+        DeltaConvention.A_MINUS_B -> valueA?.let { a -> valueB?.let { a - it } }
+        DeltaConvention.B_MINUS_A -> valueB?.let { b -> valueA?.let { b - it } }
+    }?.takeIf { it.isFinite() }
+
 data class ReportMetadata(
     val standardReference: String, val lightingClass: String, val mfA: String, val mfB: String,
     val annualHours: Double?, val tariffPerKwh: Double?,
@@ -67,10 +73,7 @@ object Phase9ReportExporter {
         o.responsible,o.responsibleCrea,o.artNumber,o.pavement,positive(s.mfA),positive(s.mfB)
     )
     private fun delta(r: MetricComparisonRow, convention: DeltaConvention): Double? =
-        when (convention) {
-            DeltaConvention.A_MINUS_B -> r.valueA?.let { a -> r.valueB?.let { a - it } }
-            DeltaConvention.B_MINUS_A -> r.valueB?.let { b -> r.valueA?.let { b - it } }
-        }
+        reportDelta(r.valueA, r.valueB, convention)
     private fun deltaLabel(convention: DeltaConvention) =
         if (convention == DeltaConvention.A_MINUS_B) "Diferença (A - B)" else "Diferença (B - A)"
     private fun deltaNote(convention: DeltaConvention) =
@@ -256,7 +259,7 @@ object Phase9ReportExporter {
             val g=s.roadConfig; val meta=metadata(s,o)
             txt(c,p,"GEOMETRIA E PREMISSAS",32f,292f,11f,true)
             listOf("Pista "+n(g.roadWidth)+" m | vão "+n(g.spacing)+" m | altura montagem "+n(g.mountingHeight)+" m | poste "+n(g.poleHeight)+" m","Braço "+n(g.armLength)+" m | avanço "+n(g.outreach)+" m | inclinação "+n(g.armRise)+" m","Calçada "+n(g.sidewalkWidth)+" m | recuo "+n(g.curbOffset)+" m | mediana "+n(g.medianWidth)+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+(if(meta.maintenanceAStatus==ReportCompleteness.PRESENT)meta.mfA else "NÃO INFORMADO")+" | MF B: "+(if(meta.maintenanceBStatus==ReportCompleteness.PRESENT)meta.mfB else "NÃO INFORMADO")+" | horas: "+(meta.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa: "+(meta.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | pavimento: "+meta.pavement.ifBlank{"NÃO INFORMADO"}+" | norma/classe: "+meta.normLabel).forEachIndexed{i,v->txt(c,p,v,32f,316f+i*15f,7.1f)}
-            txt(c,p,"RESUMO COMPARATIVO • DIFERENÇA = A − B",32f,414f,10f,true)
+            txt(c,p,"RESUMO COMPARATIVO • "+deltaLabel(o.deltaConvention).uppercase(Locale("pt","BR"))+"",32f,414f,10f,true)
             table(c,p,rows(s).take(8),32f,435f,530f,14f,o.deltaConvention)
             p.color=0xFFFFF3D6.toInt();c.drawRect(32f,575f,563f,790f,p);p.color=0xFF8A5A00.toInt();c.drawRect(32f,575f,36f,790f,p);p.color=Color.BLACK
             txt(c,p,"COMO LER ESTE RELATÓRIO",45f,594f,9f,true)
@@ -283,7 +286,7 @@ object Phase9ReportExporter {
             txt(c,p,"Croqui esquemático, sem escala. As dimensões numéricas acima prevalecem.",42f,755f,7.5f)
         }
         page("INDICADORES COMPLEMENTARES"){c,p->
-            txt(c,p,"MÉTRICAS COMPLEMENTARES • DIFERENÇA = A − B",38f,82f,9f,true)
+            txt(c,p,"MÉTRICAS COMPLEMENTARES • "+deltaLabel(o.deltaConvention).uppercase(Locale("pt","BR"))+"",38f,82f,9f,true)
             table(c,p,rows(s).drop(8),32f,105f,530f,20f,o.deltaConvention)
             val (ia,ib)=indicators(s)
             val u0Low=ia.roadSurface.u0<0.4 || ib.roadSurface.u0<0.4
