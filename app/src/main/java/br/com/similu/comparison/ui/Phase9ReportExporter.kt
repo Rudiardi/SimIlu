@@ -174,8 +174,8 @@ object Phase9ReportExporter {
             appendLine("Tarifa (R$/kWh);"+(m.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO")+";"+(m.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO"))
             val costA=if(m.missingCostInputs)null else a.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
             val costB=if(m.missingCostInputs)null else b.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
-            appendLine("Custo (R$/km.ano);"+(costA?.let{n(it)}?:"PENDENTE")+";"+(costB?.let{n(it)}?:"PENDENTE"))
-            appendLine("Status de custo;"+q(if(m.missingCostInputs || costA==null || costB==null)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "ESTIMADO com os parâmetros informados."))
+            appendLine("Custo (R$/km.ano);"+(costA?.takeIf{it.isFinite()}?.let{n(it)}?:"PENDENTE")+";"+(costB?.takeIf{it.isFinite()}?.let{n(it)}?:"PENDENTE"))
+            appendLine("Status de custo;"+q(if(m.missingCostInputs || costA?.isFinite()!=true || costB?.isFinite()!=true)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "ESTIMADO com os parâmetros informados."))
             appendLine("Status MF A;"+m.maintenanceAStatus.name); appendLine("Status MF B;"+m.maintenanceBStatus.name)
             appendLine("Status tarifa;"+m.tariffStatus.name); appendLine("Status horas;"+m.hoursStatus.name)
             appendLine(); appendLine("INTERPRETAÇÃO E LIMITAÇÕES")
@@ -417,7 +417,7 @@ object Phase9ReportExporter {
         p.color = Color.BLACK
     }
 
-    private fun txt(c:Canvas,p:Paint,t:String,x:Float,y:Float,size:Float=9f,bold:Boolean=false){p.color=Color.BLACK;p.textSize=size;p.typeface=if(bold)Typeface.create(Typeface.DEFAULT,Typeface.BOLD)else Typeface.DEFAULT;c.drawText(t.take(125),x,y,p)}
+    private fun txt(c:Canvas,p:Paint,t:String,x:Float,y:Float,size:Float=9f,bold:Boolean=false){p.color=if(t.contains("NÃO INFORMADO")||t.contains("PENDENTE"))0xFF9A6500.toInt() else Color.BLACK;p.textSize=size;p.typeface=if(bold)Typeface.create(Typeface.DEFAULT,Typeface.BOLD)else Typeface.DEFAULT;c.drawText(t.take(125),x,y,p)}
     private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float,convention:DeltaConvention){
         val headerY=y-12f
         p.color=0xFFE3E8F0.toInt();c.drawRect(x,headerY-10f,x+w,headerY+4f,p)
