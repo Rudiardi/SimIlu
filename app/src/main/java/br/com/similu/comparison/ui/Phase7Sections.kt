@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -207,42 +208,58 @@ fun Phase7UtilizationSection(state: CompareTabState) {
 private fun UtilizationChart(a: LuminaireUtilization, b: LuminaireUtilization) {
     Canvas(Modifier.fillMaxWidth().height(190.dp)) {
         val left = 42.dp.toPx(); val top = 10.dp.toPx()
-        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 34.dp.toPx()
+        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 48.dp.toPx()
         val maxValue = (a.streetValues + b.streetValues + a.sidewalkValues + b.sidewalkValues).maxOrNull()?.coerceAtLeast(.01) ?: 1.0
-        drawAxisTicks(left,top,width,height,listOf("0h","1h","2h","3h","4h","5h"),
-            (0..4).map { ChartAnnotations.formatPtBr(maxValue * it / 4.0) },"largura integrada (w/h)","fator UF")
+        val tickIndexes = listOf(0, 2, 4, 6, 9)
+        val xLabels = tickIndexes.map { ChartAnnotations.formatPtBr(a.points.getOrElse(it) { (it + 1).toDouble() }) }
+        drawAxisTicks(left, top, width, height, xLabels,
+            (0..4).map { ChartAnnotations.formatPtBr(maxValue * it / 4.0) },
+            "largura / altura (w/h)", "fator de utilização (UF)")
         fun series(values: List<Double>, color: Color) {
-            if(values.isEmpty()) return
-            val path=Path()
-            values.forEachIndexed { i,v ->
-                val x=left+width*i/(values.size-1).coerceAtLeast(1)
-                val y=top+height-height*(v/maxValue).toFloat()
-                if(i==0)path.moveTo(x,y)else path.lineTo(x,y)
+            if (values.isEmpty()) return
+            val path = Path()
+            values.forEachIndexed { i, v ->
+                val x = left + width * i / (values.size - 1).coerceAtLeast(1)
+                val y = top + height - height * (v / maxValue).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            drawPath(path,color,style=Stroke(2.2f))
+            drawPath(path, color, style = Stroke(2.2f))
         }
-        series(a.streetValues,P7A);series(b.streetValues,P7B);series(a.sidewalkValues,P7SideA);series(b.sidewalkValues,P7SideB)
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text("Rua A/B",color=P7A,fontSize=8.sp);Text("Calçada A/B",color=P7SideA,fontSize=8.sp)
+        series(a.streetValues, P7A); series(b.streetValues, P7B)
+        series(a.sidewalkValues, P7SideA); series(b.sidewalkValues, P7SideB)
+        drawColorLegend(left + 4.dp.toPx(), top + 2.dp.toPx(), width - 8.dp.toPx(),
+            listOf(P7A, P7B, P7SideA, P7SideB),
+            listOf("Pista A", "Pista B", "Calçada A", "Calçada B"), "UF")
     }
 }
+
 @Composable
 private fun ZoneBars(a: PhotometricSummary, b: PhotometricSummary) {
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
-        val maxValue=(a.zones+b.zones).maxOfOrNull{it.fluxLumens}?.coerceAtLeast(1.0)?:1.0
-        val left=38.dp.toPx();val top=8.dp.toPx();val width=size.width-left-6.dp.toPx();val height=size.height-top-32.dp.toPx()
-        val group=width/18f;val bar=group*.32f
-        drawAxisTicks(left,top,width,height,listOf("0°","40°","80°","120°","160°","180°"),
-            (0..4).map{ChartAnnotations.formatPtBr(maxValue*it/4.0)},"ângulo γ (°)","fluxo por zona (lm)")
-        for(i in 0 until minOf(18,a.zones.size,b.zones.size)){
-            val av=a.zones[i].fluxLumens;val bv=b.zones[i].fluxLumens;val x=left+i*group
-            val ah=(av/maxValue*height).toFloat();val bh=(bv/maxValue*height).toFloat()
-            drawRect(P7A,Offset(x+group*.12f,top+height-ah),androidx.compose.ui.geometry.Size(bar,ah))
-            drawRect(P7B,Offset(x+group*.54f,top+height-bh),androidx.compose.ui.geometry.Size(bar,bh))
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(164.dp)) {
+            val maxValue = (a.zones + b.zones).maxOfOrNull { it.fluxLumens }?.coerceAtLeast(1.0) ?: 1.0
+            val left = 42.dp.toPx(); val top = 12.dp.toPx()
+            val width = size.width - left - 6.dp.toPx(); val height = size.height - top - 48.dp.toPx()
+            val group = width / 18f; val bar = group * .32f
+            drawAxisTicks(left, top, width, height, listOf("0°", "40°", "80°", "120°", "160°", "180°"),
+                (0..4).map { ChartAnnotations.formatPtBr(maxValue * it / 4.0) }, "ângulo γ (°)", "fluxo por zona (lm)")
+            for (i in 0 until minOf(18, a.zones.size, b.zones.size)) {
+                val av = a.zones[i].fluxLumens; val bv = b.zones[i].fluxLumens; val x = left + i * group
+                val ah = (av / maxValue * height).toFloat(); val bh = (bv / maxValue * height).toFloat()
+                val xa = x + group * .12f; val xb = x + group * .54f
+                drawRect(P7A, Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(bar, ah))
+                drawRect(P7B, Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(bar, bh))
+                if (av > 0.0) drawValueLabel(ChartAnnotations.formatPtBr(av), xa + bar / 2f, top + height - ah - 2.dp.toPx(), P7A.toArgb(), 6f)
+                if (bv > 0.0) drawValueLabel(ChartAnnotations.formatPtBr(bv), xb + bar / 2f, top + height - bh - 2.dp.toPx(), P7B.toArgb(), 6f)
+            }
+            drawColorLegend(left + width - 95.dp.toPx(), top + 2.dp.toPx(), 88.dp.toPx(),
+                listOf(P7A, P7B), listOf("A", "B"), "lm")
         }
+        Text((0 until 18).joinToString("  •  ") { "${it * 10}–${(it + 1) * 10}°" },
+            color = P7Muted, fontSize = 6.sp)
     }
 }
+
 @Composable
 private fun ZoneCumulative(a: PhotometricSummary, b: PhotometricSummary) {
     Canvas(Modifier.fillMaxWidth().height(125.dp)) {
