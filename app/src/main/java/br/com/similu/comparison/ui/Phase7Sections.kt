@@ -205,51 +205,62 @@ fun Phase7UtilizationSection(state: CompareTabState) {
 
 @Composable
 private fun UtilizationChart(a: LuminaireUtilization, b: LuminaireUtilization) {
-    Canvas(Modifier.fillMaxWidth().height(170.dp)) {
-        val left = 28f; val right = size.width - 8f; val top = 8f; val bottom = size.height - 20f
-        val maxValue = (a.streetValues + b.streetValues + a.sidewalkValues + b.sidewalkValues).maxOrNull()?.coerceAtLeast(0.01) ?: 1.0
-        for (i in 0..4) { val y = bottom - (bottom - top) * i / 4f; drawLine(Color(0xFF29364C), Offset(left, y), Offset(right, y), 1f) }
+    Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+        val left = 42.dp.toPx(); val top = 10.dp.toPx()
+        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 34.dp.toPx()
+        val maxValue = (a.streetValues + b.streetValues + a.sidewalkValues + b.sidewalkValues).maxOrNull()?.coerceAtLeast(.01) ?: 1.0
+        drawAxisTicks(left,top,width,height,listOf("0h","1h","2h","3h","4h","5h"),
+            (0..4).map { ChartAnnotations.formatPtBr(maxValue * it / 4.0) },"largura integrada (w/h)","fator UF")
         fun series(values: List<Double>, color: Color) {
-            val path = Path()
-            values.forEachIndexed { i, v ->
-                val x = left + (right - left) * i / (values.size - 1).coerceAtLeast(1)
-                val y = bottom - (bottom - top) * (v / maxValue).toFloat()
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if(values.isEmpty()) return
+            val path=Path()
+            values.forEachIndexed { i,v ->
+                val x=left+width*i/(values.size-1).coerceAtLeast(1)
+                val y=top+height-height*(v/maxValue).toFloat()
+                if(i==0)path.moveTo(x,y)else path.lineTo(x,y)
             }
-            drawPath(path, color, style = Stroke(2.2f))
+            drawPath(path,color,style=Stroke(2.2f))
         }
-        series(a.streetValues, P7A); series(b.streetValues, P7B); series(a.sidewalkValues, P7SideA); series(b.sidewalkValues, P7SideB)
+        series(a.streetValues,P7A);series(b.streetValues,P7B);series(a.sidewalkValues,P7SideA);series(b.sidewalkValues,P7SideB)
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Text("Rua A/B",color=P7A,fontSize=8.sp);Text("Calçada A/B",color=P7SideA,fontSize=8.sp)
     }
 }
 @Composable
 private fun ZoneBars(a: PhotometricSummary, b: PhotometricSummary) {
-    Canvas(Modifier.fillMaxWidth().height(116.dp)) {
-        val maxValue = (a.zones + b.zones).maxOfOrNull { it.fluxLumens }?.coerceAtLeast(1.0) ?: 1.0
-        val group = size.width / 18f; val bar = group * 0.32f
-        for (i in 0 until 18) {
-            val av = a.zones[i].fluxLumens; val bv = b.zones[i].fluxLumens; val x = i * group
-            val ah = (av / maxValue * (size.height - 12f)).toFloat(); val bh = (bv / maxValue * (size.height - 12f)).toFloat()
-            drawRect(P7A, Offset(x + group * 0.12f, size.height - ah), androidx.compose.ui.geometry.Size(bar, ah))
-            drawRect(P7B, Offset(x + group * 0.54f, size.height - bh), androidx.compose.ui.geometry.Size(bar, bh))
+    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        val maxValue=(a.zones+b.zones).maxOfOrNull{it.fluxLumens}?.coerceAtLeast(1.0)?:1.0
+        val left=38.dp.toPx();val top=8.dp.toPx();val width=size.width-left-6.dp.toPx();val height=size.height-top-32.dp.toPx()
+        val group=width/18f;val bar=group*.32f
+        drawAxisTicks(left,top,width,height,listOf("0°","40°","80°","120°","160°","180°"),
+            (0..4).map{ChartAnnotations.formatPtBr(maxValue*it/4.0)},"ângulo γ (°)","fluxo por zona (lm)")
+        for(i in 0 until minOf(18,a.zones.size,b.zones.size)){
+            val av=a.zones[i].fluxLumens;val bv=b.zones[i].fluxLumens;val x=left+i*group
+            val ah=(av/maxValue*height).toFloat();val bh=(bv/maxValue*height).toFloat()
+            drawRect(P7A,Offset(x+group*.12f,top+height-ah),androidx.compose.ui.geometry.Size(bar,ah))
+            drawRect(P7B,Offset(x+group*.54f,top+height-bh),androidx.compose.ui.geometry.Size(bar,bh))
         }
     }
 }
 @Composable
 private fun ZoneCumulative(a: PhotometricSummary, b: PhotometricSummary) {
-    Canvas(Modifier.fillMaxWidth().height(90.dp)) {
-        val left = 4f; val right = size.width - 4f; val top = 6f; val bottom = size.height - 6f
-        for (i in 0..4) { val y = bottom - (bottom - top) * i / 4f; drawLine(Color(0xFF29364C), Offset(left, y), Offset(right, y), 1f) }
-        fun series(values: List<Double>, color: Color) {
-            val path = Path()
-            values.forEachIndexed { i, v ->
-                val x = left + (right - left) * i / (values.size - 1).coerceAtLeast(1)
-                val y = bottom - (bottom - top) * (v / 100.0).toFloat()
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    Canvas(Modifier.fillMaxWidth().height(125.dp)) {
+        val left=38.dp.toPx();val top=8.dp.toPx();val width=size.width-left-6.dp.toPx();val height=size.height-top-32.dp.toPx()
+        drawAxisTicks(left,top,width,height,listOf("0°","45°","90°","135°","180°"),listOf("0","25","50","75","100"),
+            "ângulo γ (°)","fluxo acumulado (%)")
+        fun series(values:List<Double>,color:Color){
+            if(values.isEmpty())return
+            val path=Path()
+            values.forEachIndexed{i,v->
+                val x=left+width*i/(values.size-1).coerceAtLeast(1)
+                val y=top+height-height*(v/100.0).toFloat()
+                if(i==0)path.moveTo(x,y)else path.lineTo(x,y)
             }
-            drawPath(path, color, style = Stroke(2f))
+            drawPath(path,color,style=Stroke(2f))
         }
-        series(a.zones.map { it.percentOfLuminaireFlux }.runningFold(0.0) { acc, v -> acc + v }.drop(1), P7A)
-        series(b.zones.map { it.percentOfLuminaireFlux }.runningFold(0.0) { acc, v -> acc + v }.drop(1), P7B)
+        series(a.zones.map{it.percentOfLuminaireFlux}.runningFold(0.0){acc,v->acc+v}.drop(1),P7A)
+        series(b.zones.map{it.percentOfLuminaireFlux}.runningFold(0.0){acc,v->acc+v}.drop(1),P7B)
     }
 }
 @Composable

@@ -15,6 +15,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import android.graphics.Paint as NativePaint
+import br.com.similu.comparison.ui.ChartAnnotations
+import br.com.similu.comparison.ui.drawAxisTicks
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -211,10 +216,16 @@ private fun PolarPlot(
         val cx = size.width / 2f; val cy = size.height / 2f
         val radius = min(size.width * .43f, size.height * .39f)
         val ringColor = Color(0xFF65748B)
+        val native = drawContext.canvas.nativeCanvas
+        val labelPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+            color = WhiteText.toArgb(); textSize = 8.sp.toPx(); textAlign = NativePaint.Align.CENTER
+        }
         var ring = step
         while (ring <= peak * 1.0001) {
             val r = radius * (ring / peak).toFloat()
             drawCircle(ringColor.copy(alpha = .5f), r, Offset(cx, cy), style = Stroke(.8.dp.toPx()))
+            native.drawText(String.format(java.util.Locale("pt","BR"), "%.0f %s", ring, if (normalized) "cd/klm" else "cd"),
+                cx + 4.dp.toPx(), cy - r + 9.dp.toPx(), labelPaint)
             ring += step
         }
         for (angle in 0..180 step 15) {
@@ -223,6 +234,10 @@ private fun PolarPlot(
             val y = cy + radius * cos(rad).toFloat()
             drawLine(ringColor.copy(alpha = .5f), Offset(cx, cy), Offset(x, y), .7.dp.toPx())
             drawLine(ringColor.copy(alpha = .5f), Offset(cx, cy), Offset(2 * cx - (x - cx), y), .7.dp.toPx())
+            if (angle % 30 == 0) {
+                native.drawText("$angle°", x, y - 3.dp.toPx(), labelPaint)
+                native.drawText("$angle°", 2 * cx - x, y - 3.dp.toPx(), labelPaint)
+            }
         }
         data.forEachIndexed { index, series ->
             if (traces[index].visible) {
@@ -263,12 +278,11 @@ private fun PolarPlot(
 private fun CartesianPlot(series: List<List<Pair<Double, Double>>>, colors: List<Color>, normalized: Boolean) {
     val peak = series.flatten().maxOfOrNull { it.second }?.coerceAtLeast(1.0) ?: 1.0
     Canvas(Modifier.fillMaxWidth().height(155.dp)) {
-        val left = 25.dp.toPx(); val right = size.width - 6.dp.toPx()
-        val top = 6.dp.toPx(); val bottom = size.height - 10.dp.toPx()
-        for (i in 0..4) {
-            val y = bottom - (bottom - top) * i / 4f
-            drawLine(Color(0xFF65748B).copy(alpha = .45f), Offset(left, y), Offset(right, y), .7.dp.toPx())
-        }
+        val left = 42.dp.toPx(); val right = size.width - 8.dp.toPx()
+        val top = 8.dp.toPx(); val bottom = size.height - 34.dp.toPx()
+        drawAxisTicks(left, top, right-left, bottom-top, listOf("0°","45°","90°","135°","180°"),
+            (0..4).map { ChartAnnotations.formatPtBr(peak * it / 4.0) },
+            "ângulo γ (°)", if (normalized) "intensidade (cd/klm)" else "intensidade (cd)")
         series.forEachIndexed { index, points ->
             val path = Path()
             points.forEachIndexed { i, point ->
@@ -328,6 +342,10 @@ private fun IsocandelaMap(data: List<List<Triple<Double, Double, Double>>>, heig
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         (0..5).forEach { i -> Box(Modifier.weight(1f).height(7.dp).background(heat(i / 5.0))) }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("0 " + (if (normalized) "cd/klm" else "cd"), color = MutedText, fontSize = 8.sp)
+        Text("Imax " + maxValue.roundToInt() + (if (normalized) " cd/klm" else " cd"), color = MutedText, fontSize = 8.sp)
     }
 }
 

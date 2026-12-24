@@ -824,16 +824,16 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("PERFIL LONGITUDINAL • FAIXA SELECIONADA", color = Aqua, fontSize = 10.sp)
                 Text("Coluna selecionada da grade; eixo Y percorre o vão.", color = Muted, fontSize = 9.sp)
-                ProfileChart(profilesA.longitudinal, profilesB.longitudinal, true)
+                ProfileChart(profilesA.longitudinal, profilesB.longitudinal, true, state.roadConfig.spacing, "posição longitudinal (m)")
                 Text("A • vermelho     B • azul     |     postes nas extremidades do vão", color = Muted, fontSize = 9.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("PERFIL TRANSVERSAL • SOB O POSTE", color = Aqua, fontSize = 10.sp)
-                ProfileChart(profilesA.underPole, profilesB.underPole, false)
+                ProfileChart(profilesA.underPole, profilesB.underPole, false, state.roadConfig.roadWidth, "largura transversal (m)")
                 Text("PERFIL TRANSVERSAL • MEIO DO VÃO", color = Aqua, fontSize = 10.sp)
-                ProfileChart(profilesA.midSpan, profilesB.midSpan, false)
+                ProfileChart(profilesA.midSpan, profilesB.midSpan, false, state.roadConfig.roadWidth, "largura transversal (m)")
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
@@ -873,21 +873,26 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
 }
 
 @Composable
-private fun ProfileChart(a: List<Double>, b: List<Double>, markPosts: Boolean) {
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+private fun ProfileChart(a: List<Double>, b: List<Double>, markPosts: Boolean, axisLength: Double, xLabel: String) {
+    Canvas(Modifier.fillMaxWidth().height(164.dp)) {
         val max = (a + b).maxOrNull()?.coerceAtLeast(0.001) ?: 1.0
-        if (markPosts && size.width > 0f) {
-            drawLine(Color.White.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(1f, 0f),
-                androidx.compose.ui.geometry.Offset(1f, size.height), 1.dp.toPx())
-            drawLine(Color.White.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(size.width - 1f, 0f),
-                androidx.compose.ui.geometry.Offset(size.width - 1f, size.height), 1.dp.toPx())
+        val left = 42.dp.toPx(); val top = 10.dp.toPx()
+        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 34.dp.toPx()
+        drawAxisTicks(left, top, width, height,
+            (0..4).map { ChartAnnotations.formatPtBr(axisLength * it / 4.0) },
+            (0..4).map { ChartAnnotations.formatPtBr(max * it / 4.0) }, xLabel, "iluminância (lx)")
+        if (markPosts) {
+            drawLine(Color.White.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(left, top),
+                androidx.compose.ui.geometry.Offset(left, top + height), 1.dp.toPx())
+            drawLine(Color.White.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(left + width, top),
+                androidx.compose.ui.geometry.Offset(left + width, top + height), 1.dp.toPx())
         }
         listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
             if (values.isNotEmpty()) {
                 val path = Path()
                 values.forEachIndexed { i, value ->
-                    val x = if (values.size <= 1) 0f else size.width * i / (values.size - 1)
-                    val y = size.height - (value / max).toFloat() * size.height
+                    val x = left + if (values.size <= 1) 0f else width * i / (values.size - 1)
+                    val y = top + height - (value / max).toFloat() * height
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 drawPath(path, color, style = Stroke(2.dp.toPx()))
@@ -895,20 +900,26 @@ private fun ProfileChart(a: List<Double>, b: List<Double>, markPosts: Boolean) {
         }
     }
 }
-
 @Composable
 private fun CumulativeChart(a: List<Double>, b: List<Double>, targetLux: Double?, maxLux: Double) {
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(164.dp)) {
+        val left = 42.dp.toPx(); val top = 10.dp.toPx()
+        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 34.dp.toPx()
+        val xMax = maxLux.coerceAtLeast(1e-9)
+        drawAxisTicks(left, top, width, height, (0..4).map { ChartAnnotations.formatPtBr(xMax * it / 4.0) },
+            listOf("0","25","50","75","100"), "limiar de iluminância (lx)", "área ≥ (%)")
         if (targetLux != null && targetLux >= 0.0) {
-            val x = size.width * (targetLux / maxLux.coerceAtLeast(1e-9)).toFloat().coerceIn(0f, 1f)
-            drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+            val x = left + width * (targetLux / xMax).toFloat().coerceIn(0f, 1f)
+            drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(x, top), androidx.compose.ui.geometry.Offset(x, top + height),
+                1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f,4f)))
+            drawValueLabel("Meta " + ChartAnnotations.formatPtBr(targetLux) + " lx", x + 3f, top + 10f, android.graphics.Color.YELLOW)
         }
         listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
             if (values.isNotEmpty()) {
                 val path = Path()
                 values.forEachIndexed { i, value ->
-                    val x = size.width * i / (values.size - 1).coerceAtLeast(1)
-                    val y = size.height - size.height * (value / 100.0).toFloat()
+                    val x = left + width * i / (values.size - 1).coerceAtLeast(1)
+                    val y = top + height - height * (value / 100.0).toFloat()
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 drawPath(path, color, style = Stroke(2.dp.toPx()))
@@ -916,44 +927,50 @@ private fun CumulativeChart(a: List<Double>, b: List<Double>, targetLux: Double?
         }
     }
 }
-
 @Composable
 private fun NormalizedMetricsChart(metrics: List<Pair<String, Pair<Double, Double>>>) {
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(164.dp)) {
         val maxRatio = metrics.maxOfOrNull { if (it.second.first > 0.0) it.second.second / it.second.first * 100.0 else 0.0 }?.coerceAtLeast(100.0) ?: 100.0
-        val group = size.width / metrics.size.coerceAtLeast(1)
+        val left = 42.dp.toPx(); val top = 10.dp.toPx()
+        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 34.dp.toPx()
+        val group = width / metrics.size.coerceAtLeast(1)
+        drawAxisTicks(left, top, width, height, metrics.map { it.first },
+            (0..4).map { ChartAnnotations.formatPtBr(maxRatio * it / 4.0) }, "métrica", "valor relativo (%)")
         metrics.forEachIndexed { index, metric ->
-            val aHeight = size.height * (100.0 / maxRatio).toFloat()
-            val bRatio = if (metric.second.first > 0.0) metric.second.second / metric.second.first * 100.0 else 0.0
-            val bHeight = size.height * (bRatio / maxRatio).toFloat()
-            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(index * group + group * .08f, size.height - aHeight),
-                androidx.compose.ui.geometry.Size(group * .34f, aHeight))
-            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(index * group + group * .52f, size.height - bHeight),
-                androidx.compose.ui.geometry.Size(group * .34f, bHeight))
+            val aValue = 100.0
+            val bValue = if (metric.second.first > 0.0) metric.second.second / metric.second.first * 100.0 else 0.0
+            val ah = height * (aValue / maxRatio).toFloat(); val bh = height * (bValue / maxRatio).toFloat()
+            val xa = left + index * group + group * .08f; val xb = left + index * group + group * .52f
+            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(group * .34f, ah))
+            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(group * .34f, bh))
+            drawValueLabel("100", xa + group * .1f, top + height - ah - 3f, android.graphics.Color.RED)
+            drawValueLabel(ChartAnnotations.formatPtBr(bValue), xb + group * .05f, top + height - bh - 3f, android.graphics.Color.BLUE)
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        metrics.forEach { Text(it.first, color = Muted, fontSize = 8.sp) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("A • vermelho", color = Color(0xFFFF3B30), fontSize = 9.sp)
+        Text("B • azul", color = Color(0xFF0A84FF), fontSize = 9.sp)
     }
 }
-
 @Composable
 private fun HistogramChart(a: List<Int>, b: List<Int>) {
-    Canvas(Modifier.fillMaxWidth().height(130.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(148.dp)) {
         val max = (a + b).maxOrNull()?.coerceAtLeast(1) ?: 1
         val n = maxOf(a.size, b.size).coerceAtLeast(1)
-        val group = size.width / n
+        val left = 42.dp.toPx(); val top = 8.dp.toPx()
+        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 32.dp.toPx()
+        val group = width / n
+        drawAxisTicks(left, top, width, height,
+            listOf("0°","45°","90°","135°","180°"),
+            (0..4).map { ChartAnnotations.formatPtBr(max.toDouble() * it / 4.0) }, "ângulo γ (°)", "contagem")
         for (i in 0 until n) {
-            val av = a.getOrElse(i) { 0 }.toFloat() / max
-            val bv = b.getOrElse(i) { 0 }.toFloat() / max
-            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(i * group + group * .08f, size.height * (1f - av)),
-                androidx.compose.ui.geometry.Size(group * .38f, size.height * av))
-            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(i * group + group * .52f, size.height * (1f - bv)),
-                androidx.compose.ui.geometry.Size(group * .38f, size.height * bv))
+            val av = a.getOrElse(i) { 0 }.toFloat() / max; val bv = b.getOrElse(i) { 0 }.toFloat() / max
+            val ah = height * av; val bh = height * bv; val x = left + i * group
+            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(x + group * .08f, top + height - ah), androidx.compose.ui.geometry.Size(group * .38f, ah))
+            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(x + group * .52f, top + height - bh), androidx.compose.ui.geometry.Size(group * .38f, bh))
         }
     }
 }
-
 @Composable
 private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart: () -> Unit, onCancel: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1015,34 +1032,40 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
 
 @Composable
 private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>, plotEm: Boolean, target: Double?, maxA: Double?, maxB: Double?) {
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(164.dp)) {
+        if (points.isEmpty()) return@Canvas
         val values = points.flatMap { if (plotEm) listOf(it.emA, it.emB) else listOf(it.u0A, it.u0B) }
-        val min = values.minOrNull() ?: 0.0
-        val max = values.maxOrNull()?.coerceAtLeast(min + 0.001) ?: 1.0
+        val min = values.minOrNull() ?: 0.0; val max = values.maxOrNull()?.coerceAtLeast(min + .001) ?: 1.0
+        val left = 42.dp.toPx(); val top = 10.dp.toPx()
+        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 34.dp.toPx()
+        drawAxisTicks(left, top, width, height,
+            listOf(points.first().spacing, points[points.size / 2].spacing, points.last().spacing).map { ChartAnnotations.formatPtBr(it) },
+            listOf(min, (min + max) / 2.0, max).map { ChartAnnotations.formatPtBr(it) },
+            "vão / altura (m)", if (plotEm) "iluminância (lx)" else "uniformidade U₀")
         if (target != null && max > min) {
-            val y = size.height - ((target - min) / (max - min)).toFloat() * size.height
-            drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+            val y = top + height - ((target - min) / (max - min)).toFloat().coerceIn(0f,1f) * height
+            drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(left,y), androidx.compose.ui.geometry.Offset(left+width,y), 1.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f,4f)))
         }
-        listOf(maxA to Color(0xFFFF3B30), maxB to Color(0xFF0A84FF)).forEach { (limit, color) ->
-            val index = limit?.let { value -> points.indexOfLast { it.spacing <= value } } ?: -1
+        listOf(maxA to Color(0xFFFF3B30), maxB to Color(0xFF0A84FF)).forEach { (limit,color) ->
+            val index = limit?.let { v -> points.indexOfLast { it.spacing <= v } } ?: -1
             if (index >= 0 && points.size > 1) {
-                val x = size.width * index / (points.size - 1)
-                drawLine(color, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1.2.dp.toPx())
+                val x = left + width * index / (points.size - 1)
+                drawLine(color, androidx.compose.ui.geometry.Offset(x,top), androidx.compose.ui.geometry.Offset(x,top+height), 1.2.dp.toPx())
             }
         }
-        listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)).forEachIndexed { index, color ->
+        listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)).forEachIndexed { index,color ->
             val path = Path()
-            points.forEachIndexed { i, point ->
-                val v = if (plotEm) { if (index == 0) point.emA else point.emB } else { if (index == 0) point.u0A else point.u0B }
-                val x = if (points.size <= 1) 0f else size.width * i / (points.size - 1)
-                val y = size.height - ((v - min) / (max - min)).toFloat() * size.height
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            points.forEachIndexed { i,p ->
+                val v = if (plotEm) { if (index==0) p.emA else p.emB } else { if(index==0) p.u0A else p.u0B }
+                val x = left + width * i / (points.size - 1).coerceAtLeast(1)
+                val y = top + height - ((v-min)/(max-min)).toFloat() * height
+                if(i==0) path.moveTo(x,y) else path.lineTo(x,y)
             }
-            drawPath(path, color, style = Stroke(2.dp.toPx()))
+            drawPath(path,color,style=Stroke(2.dp.toPx()))
         }
     }
 }
-
 @Composable
 private fun TargetsSection(state: CompareTabState, vm: CompareViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -46,7 +46,7 @@ fun PolarPhotometryChart(
 ) {
     val textColor = Color(0xFF202124)
     val mutedColor = Color(0xFF5F6368)
-    val plotDataState = produceState<Pair<List<Pair<List<Double>, List<Double>>>, Double>?>(null, curves) {
+    val plotDataState = produceState<Triple<List<PolarCurve>, List<Pair<List<Double>, List<Double>>>, Double>?>(null, curves) {
         value = withContext(Dispatchers.Default) {
             val sampled = curves.map { curve ->
                 val flux = curve.photometry.effectiveFluxLumens().coerceAtLeast(1.0)
@@ -56,10 +56,11 @@ fun PolarPhotometryChart(
                 forward to reverse
             }
             val peak = sampled.flatMap { it.first + it.second }.maxOrNull() ?: 0.0
-            sampled to max(1400.0, ceil(peak / 200.0) * 200.0)
+            Triple(curves.toList(), sampled, max(1400.0, ceil(peak / 200.0) * 200.0))
         }
     }
-    val plotData = plotDataState.value
+    val snapshot = plotDataState.value
+    val plotData = snapshot?.takeIf { it.first == curves }?.let { it.second to it.third }
     if (plotData == null) {
         Text("Calculando diagrama polar…", color = mutedColor, fontSize = 9.sp, modifier = modifier)
         return
@@ -123,10 +124,12 @@ fun PolarPhotometryChart(
                     native.drawText("$angle°", lx, ly + 3.dp.toPx(), labelPaint)
                     native.drawText("$angle°", 2f * cx - lx, ly + 3.dp.toPx(), labelPaint)
                 }
+                native.drawText("0°", cx, cy + radius + 14.dp.toPx(), labelPaint)
+                native.drawText("180°", cx, cy - radius - 3.dp.toPx(), labelPaint)
                 var ringLabel = 200
                 while (ringLabel <= scale.toInt()) {
                     val r = radius * (ringLabel / scale).toFloat()
-                    native.drawText(ringLabel.toString(), cx + 4.dp.toPx(), cy - r + 10.dp.toPx(), ringPaint)
+                    native.drawText(ringLabel.toString() + (if (curves.all { it.normalizedCdPerKlm }) " cd/klm" else " cd"), cx + 4.dp.toPx(), cy - r + 10.dp.toPx(), ringPaint)
                     ringLabel += 200
                 }
                 native.restoreToCount(save)

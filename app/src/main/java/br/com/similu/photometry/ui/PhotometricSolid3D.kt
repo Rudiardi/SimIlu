@@ -13,6 +13,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import android.graphics.Paint as NativePaint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,7 +144,18 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                         drawCircle(gridColor, 3.dp.toPx(), Offset(centerX.toFloat(), centerY.toFloat()))
                         drawLine(Color(0xFF42D9D0), Offset(centerX.toFloat(), centerY.toFloat()+4.dp.toPx()),
                             Offset(centerX.toFloat(), centerY.toFloat()+20.dp.toPx()), 1.5.dp.toPx())
-                        // O rótulo textual do nadir fica fora do Canvas.
+                        val native = drawContext.canvas.nativeCanvas
+                        val axisPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.WHITE; textSize = 9.sp.toPx(); textAlign = NativePaint.Align.CENTER
+                        }
+                        native.drawText("C0°", centerX.toFloat(), (centerY-axis-5).toFloat(), axisPaint)
+                        native.drawText("C180°", centerX.toFloat(), (centerY+axis+14).toFloat(), axisPaint)
+                        native.drawText("C90°", (centerX+axis+12).toFloat(), centerY.toFloat(), axisPaint)
+                        native.drawText("C270°", (centerX-axis-14).toFloat(), centerY.toFloat(), axisPaint)
+                        native.drawText("γ 90°", (centerX+8).toFloat(), (centerY-10).toFloat(), axisPaint)
+                        native.drawText("NADIR", (centerX+8).toFloat(), (centerY+axis+26).toFloat(), axisPaint)
+                        native.drawText("Imax " + String.format(java.util.Locale("pt","BR"), "%.0f cd/klm", maxCommon), 58f, 14.dp.toPx(), axisPaint)
+                        // O rótulo textual do nadir também permanece abaixo do Canvas.
 
                         fun triangles(vertices: List<SolidPhotometricVertex>, localMax: Double, color: Color, offsetX: Double = 0.0): List<SolidTriangle> {
                             val rows = 37
@@ -207,7 +220,7 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("NADIR ↓", color = Color(0xFF42D9D0), fontSize = 8.sp)
                         Text("A • vermelho", color = Color(0xFFFF7777), fontSize = 9.sp)
-                        Text("B • azul", color = Color(0xFF69A9FF), fontSize = 9.sp)
+                        if (mode != SolidMode.SHADED) Text("B • azul", color = Color(0xFF69A9FF), fontSize = 9.sp)
                         Text("C: 10° • γ: 5°", color = Color(0xFF9AA9C2), fontSize = 9.sp)
                     }
                     Text("Arraste para girar • pinça para zoom • malha com 1.332 amostras por luminária",
