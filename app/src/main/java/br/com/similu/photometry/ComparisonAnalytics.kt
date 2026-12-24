@@ -23,9 +23,11 @@ data class SpanSweepPoint(val spacing: Double, val emA: Double, val eminA: Doubl
 object ComparisonAnalytics {
     /** Percentual de pontos da grade da pista em que A supera B; calçadas não entram no denominador. */
     fun percentAreaWhereAGreaterThanB(a: Metrics, b: Metrics): Double? {
-        if (a.nx <= 0 || a.ny <= 0 || a.nx != b.nx || a.ny != b.ny ||
-            a.grid.size < a.nx * a.ny || b.grid.size < b.nx * b.ny) return null
-        val count = a.nx * a.ny
+        if (a.nx <= 0 || a.ny <= 0 || a.nx != b.nx || a.ny != b.ny) return null
+        val countLong = a.nx.toLong() * a.ny.toLong()
+        if (countLong <= 0L || countLong > Int.MAX_VALUE.toLong()) return null
+        val count = countLong.toInt()
+        if (a.grid.size < count || b.grid.size < count) return null
         return 100.0 * (0 until count).count { a.grid[it] > b.grid[it] } / count
     }
 
