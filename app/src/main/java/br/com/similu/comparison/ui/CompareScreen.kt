@@ -605,8 +605,8 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
 }
 
 @Composable
-private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: Boolean? = null) {
-    val show3d = forced3d ?: state.show3d
+private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
+    val show3d = state.show3d
     val context = LocalContext.current
     val map3dExpandedHeight = LocalConfiguration.current.screenHeightDp.dp * 0.60f
     val result = state.result
@@ -632,10 +632,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            SimIluIconButton(12,"Vista 2D",{
-                if (forced3d == true) vm.update { it.copy(section = CompareSection.VIA, show3d = false) }
-                else vm.update { it.copy(show3d = false) }
-            },!show3d)
+            SimIluIconButton(12,"Vista 2D",{ vm.update { it.copy(show3d = false) } },!show3d)
             SimIluIconButton(13,"Vista 3D",{
                 vm.update { it.copy(show3d = true) }
             },show3d)
@@ -1083,7 +1080,7 @@ private fun CompareSectionContent(
         CompareSection.RESUMO -> SummarySection(state, vm)
         CompareSection.CURVAS -> CurvesSection(state, vm)
         CompareSection.SOLIDO_3D -> PhotometricSolidSection(state)
-        CompareSection.VIA -> MapsSection(state, vm, forced3d = false)
+        CompareSection.VIA -> MapsSection(state, vm)
         CompareSection.RENDER -> br.com.similu.photometry.ui.PhotometricRenderSection(state)
         CompareSection.CLASSIFICACAO -> PhotometricClassificationSection(state)
         CompareSection.UTILIZACAO -> UtilizationSection(state)
