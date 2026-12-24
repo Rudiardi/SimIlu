@@ -109,10 +109,10 @@ object CompareExporter {
             val y = 247f + index * 11f
             if (y < 555f) {
                 text(row.label, 28f, y, 7.5f)
-                text(row.valueA?.let { String.format(Locale.US, "%.2f", it) } ?: "—", 270f, y, 7.5f)
+                text(row.valueA?.let { String.format(Locale("pt", "BR"), "%.2f", it) } ?: "—", 270f, y, 7.5f)
                 text(row.valueB?.let { String.format(Locale.US, "%.2f", it) } ?: "—", 340f, y, 7.5f)
-                text(row.deltaAbsolute?.let { String.format(Locale.US, "%+.2f", it) } ?: "—", 410f, y, 7.5f)
-                text(row.deltaPercent?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "—", 490f, y, 7.5f)
+                text(row.deltaAbsolute?.let { String.format(Locale("pt", "BR"), "%+.2f", it) } ?: "—", 410f, y, 7.5f)
+                text(row.deltaPercent?.let { String.format(Locale("pt", "BR"), "%+.1f%%", it) } ?: "—", 490f, y, 7.5f)
             }
         }
         text("CURVAS FOTOMÉTRICAS • cd/klm", 28f, 580f, 11f, true)

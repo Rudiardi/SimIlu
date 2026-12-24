@@ -603,7 +603,7 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
         Text(row.valueA?.toUi() ?: "—", color = if (row.winner == "A") Aqua else Txt, fontSize = 9.sp, modifier = Modifier.width(66.dp))
         Text(row.valueB?.toUi() ?: "—", color = if (row.winner == "B") Aqua else Txt, fontSize = 9.sp, modifier = Modifier.width(66.dp))
         Text(row.deltaAbsolute?.toUi() ?: "—", color = Txt, fontSize = 9.sp, modifier = Modifier.width(66.dp))
-        Text(row.deltaPercent?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "—", color = Muted, fontSize = 9.sp, modifier = Modifier.width(66.dp))
+        Text(row.deltaPercent?.let { String.format(Locale("pt","BR"), "%+.1f%%", it) } ?: "—", color = Muted, fontSize = 9.sp, modifier = Modifier.width(66.dp))
     }
 }
 
@@ -631,7 +631,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         val y = a.visualY.getOrNull(yIndex) ?: 0.0
         val luxA = a.visualGrid[it]
         val luxB = b.visualGrid[it]
-        "x=${String.format(Locale.US, "%.2f", x)} m • y=${String.format(Locale.US, "%.2f", y)} m • A=${luxA.toUi()} lx • B=${luxB.toUi()} lx • Δ=${(luxA-luxB).toUi()} lx"
+        "x=${String.format(Locale("pt","BR"), "%.2f", x)} m • y=${String.format(Locale("pt","BR"), "%.2f", y)} m • A=${luxA.toUi()} lx • B=${luxB.toUi()} lx • Δ=${(luxA-luxB).toUi()} lx"
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -730,7 +730,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             DialuxLegend(state.logarithmicMapScale)
         }
         val areaBetter = br.com.similu.photometry.ComparisonAnalytics.percentAreaWhereAGreaterThanB(a, b)
-        areaBetter?.let { Text(String.format(Locale.US, "A > B em %.1f%% da área da pista", it), color = Aqua, fontSize = 10.sp) }
+        areaBetter?.let { Text(String.format(Locale("pt","BR"), "A > B em %.1f%% da área da pista", it), color = Aqua, fontSize = 10.sp) }
         cursorText?.let { Text(it, color = Aqua, fontSize = 10.sp) }
         Text("Toque no mapa para consultar o mesmo ponto em A e B.", color = Muted, fontSize = 9.sp)
         }
@@ -1033,7 +1033,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                         val polesB = br.com.similu.photometry.ComparisonAnalytics.poleCountPerKm(state.roadConfig, maxB)
                         val saving = polesB - polesA
                         val percent = if (polesB > 0.0) saving / polesB * 100.0 else 0.0
-                        Text("Postes/km nos vãos máximos: A ${String.format(Locale.US, "%.1f", polesA)} • B ${String.format(Locale.US, "%.1f", polesB)}. Diferença A−B: ${String.format(Locale.US, "%+.1f", polesA - polesB)} postes/km (${String.format(Locale.US, "%+.1f%%", -percent)} de A em relação a B).",
+                        Text("Postes/km nos vãos máximos: A ${String.format(Locale("pt","BR"), "%.1f", polesA)} • B ${String.format(Locale("pt","BR"), "%.1f", polesB)}. Diferença A−B: ${String.format(Locale("pt","BR"), "%+.1f", polesA - polesB)} postes/km (${String.format(Locale("pt","BR"), "%+.1f%%", -percent)} de A em relação a B).",
                             color = Aqua, fontSize = 10.sp)
                     } else if (!hasTargets) Text("Preencha pelo menos uma meta em Metas para identificar o maior vão/altura admissível.", color = Muted, fontSize = 9.sp)
                     else if (maxA == null && maxB == null) Text("Nenhuma das duas luminárias atende às metas informadas dentro da faixa varrida.", color = Muted, fontSize = 9.sp)
@@ -1592,5 +1592,5 @@ private fun CompareSection.shortLabel() = when (this) {
     CompareSection.METAS -> "M"
 }
 private fun String.toDecimalOrNull(): Double? = replace(",", ".").toDoubleOrNull()
-private fun Double.toUi() = String.format(Locale.US, "%.2f", this)
-private fun percent(delta: Double, base: Double) = String.format(Locale.US, "%+.1f%%", delta / kotlin.math.abs(base) * 100.0)
+private fun Double.toUi() = String.format(Locale("pt","BR"), "%.2f", this)
+private fun percent(delta: Double, base: Double) = String.format(Locale("pt","BR"), "%+.1f%%", delta / kotlin.math.abs(base) * 100.0)

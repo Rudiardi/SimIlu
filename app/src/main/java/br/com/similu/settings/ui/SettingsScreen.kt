@@ -22,6 +22,9 @@ import br.com.similu.ui.SimIluActionButton
 import br.com.similu.ui.SimIluChip
 import br.com.similu.ui.SimIluEmphasis
 import kotlinx.coroutines.launch
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -81,7 +84,7 @@ fun SettingsScreen() {
                 }
                 if (!settings.fixedDialuxScale) {
                     OutlinedTextField(
-                        settings.customMaximumLux.toString(),
+                        settings.customMaximumLux.toPtBr(),
                         { v -> v.replace(",", ".").toFloatOrNull()?.let { n -> scope.launch { repository.update { it.copy(customMaximumLux = n.coerceIn(0.1f, 10000f)) } } } },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Máximo personalizado (lx)") },
@@ -94,12 +97,12 @@ fun SettingsScreen() {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Valores padrão", color = accent, fontSize = 12.sp)
                 OutlinedTextField(
-                    settings.defaultMf.toString(),
+                    settings.defaultMf.toPtBr(),
                     { v -> v.replace(",", ".").toFloatOrNull()?.let { n -> scope.launch { repository.update { it.copy(defaultMf = n.coerceIn(0.01f, 1.5f)) } } } },
                     modifier = Modifier.fillMaxWidth(), label = { Text("Fator de manutenção (MF)") }, singleLine = true
                 )
                 OutlinedTextField(
-                    settings.defaultFlux.toString(),
+                    settings.defaultFlux.toPtBr(),
                     { v -> v.replace(",", ".").toFloatOrNull()?.let { n -> scope.launch { repository.update { it.copy(defaultFlux = n.coerceIn(0.01f, 3f)) } } } },
                     modifier = Modifier.fillMaxWidth(), label = { Text("Escala de fluxo") }, singleLine = true
                 )
@@ -158,3 +161,5 @@ private fun DelaySetting(label: String, value: Int, range: IntRange, onChange: (
         )
     }
 }
+
+private fun Float.toPtBr(): String = DecimalFormat("0.##", DecimalFormatSymbols.getInstance(Locale("pt", "BR"))).format(this)

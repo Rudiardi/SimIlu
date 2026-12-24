@@ -353,7 +353,7 @@ class MainActivity : ComponentActivity() {
                     MatrixLabelCell("Y / X", 64.dp, 30.dp, true)
                     for (ix in 0 until m.nx) {
                         val x = m.xCoordinates.getOrNull(ix) ?: ix.toDouble()
-                        MatrixLabelCell("%.2f".format(java.util.Locale.US, x), cellWidth, 30.dp, false)
+                        MatrixLabelCell("%.2f".format(java.util.Locale("pt","BR"), x), cellWidth, 30.dp, false)
                     }
                 }
             }
@@ -361,7 +361,7 @@ class MainActivity : ComponentActivity() {
                 val y = m.yCoordinates.getOrNull(iy) ?: iy.toDouble()
                 val direction = m.directionLabels.getOrNull(iy).orEmpty()
                 Row(Modifier.horizontalScroll(sharedXScroll), verticalAlignment = Alignment.CenterVertically) {
-                    MatrixLabelCell((if (direction.isNotBlank()) direction + " " else "") + "%.2f".format(java.util.Locale.US, y), 64.dp, 34.dp, true)
+                    MatrixLabelCell((if (direction.isNotBlank()) direction + " " else "") + "%.2f".format(java.util.Locale("pt","BR"), y), 64.dp, 34.dp, true)
                     Canvas(Modifier.width(cellWidth * m.nx).height(34.dp)) {
                         val cw = cellWidth.toPx()
                         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -375,7 +375,7 @@ class MainActivity : ComponentActivity() {
                             val t = ((value - low) / (high - low)).toFloat().coerceIn(0f, 1f)
                             val cell = androidx.compose.ui.graphics.lerp(Color(0xFF253B8F), Color(0xFFFFC247), t)
                             drawRect(cell, topLeft = androidx.compose.ui.geometry.Offset(ix * cw, 0f), size = androidx.compose.ui.geometry.Size(cw - 2.dp.toPx(), size.height))
-                            drawContext.canvas.nativeCanvas.drawText("%.1f".format(java.util.Locale.US, value), ix * cw + cw / 2f, size.height / 2f + 3.dp.toPx(), paint)
+                            drawContext.canvas.nativeCanvas.drawText("%.1f".format(java.util.Locale("pt","BR"), value), ix * cw + cw / 2f, size.height / 2f + 3.dp.toPx(), paint)
                         }
                     }
                 }
@@ -403,5 +403,5 @@ class MainActivity : ComponentActivity() {
         }
     }
     @Composable private fun Metric(label: String, value: Double, lux: Boolean) { Column { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp); Text(if (lux) "%.1f".format(value) else "%.3f".format(value), color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold); if (lux) Text("lux", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp) } }
-    private fun Float.toUi() = String.format(java.util.Locale.US, "%.1f", this)
+    private fun Float.toUi() = String.format(java.util.Locale("pt","BR"), "%.1f", this)
 }
