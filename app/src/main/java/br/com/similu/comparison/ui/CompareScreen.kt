@@ -1062,7 +1062,7 @@ private fun CompareSectionContent(
         CompareSection.CLASSIFICACAO -> PhotometricClassificationSection(state)
         CompareSection.UTILIZACAO -> UtilizationSection(state)
         CompareSection.EQUIVALENCIA -> EquivalenceSection(state, vm)
-        CompareSection.RELATORIO -> ReportSection(state)
+        CompareSection.RELATORIO -> ReportSection(state, vm)
         CompareSection.PERFIS -> ProfilesSection(state, vm)
         CompareSection.VAO_MAXIMO -> MaxSpanSection(state, vm, { onStartSweep(state) }, onCancelSweep)
         CompareSection.METAS -> TargetsSection(state, vm)
@@ -1085,18 +1085,145 @@ private fun EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
 }
 
 @Composable
-private fun ReportSection(state: CompareTabState) {
+private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    if (state.result == null || state.stale) { EmptySection("Relatório", "Atualize a comparação antes de gerar o relatório."); return }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Exportação dos resultados da comparação.", color = Muted, fontSize = 10.sp)
-        SimIluActionButton(18, "Exportar relatório PDF", {
-            scope.launch { val file = withContext(Dispatchers.IO) { CompareExporter.createPdf(context, state) }; CompareExporter.share(context, file, "application/pdf") }
+    var prefs by remember(context) { mutableStateOf(ReportPreferencesStore.load(context)) }
+    var pngMenu by remember { mutableStateOf(false) }
+    fun changePrefs(next: ReportPreferences) {
+        prefs = next
+        ReportPreferencesStore.save(context, next)
+    }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let {
+            runCatching { context.contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            changePrefs(prefs.copy(logoUri = it.toString()))
+        }
+    }
+    val jsonPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let {
+            scope.launch {
+                runCatching {
+                    val loaded = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(it)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                            Phase9ReportExporter.decodeComparison(reader.readText())
+                        } ?: error("Nao foi possivel ler o arquivo.")
+                    }
+                    vm.update { loaded.copy(section = CompareSection.RESUMO) }
+                    android.widget.Toast.makeText(context, "Comparacao carregada. Execute Comparar para recalcular os resultados.", android.widget.Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    android.widget.Toast.makeText(context, error.message ?: "Falha ao abrir comparacao.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    val reportState = state.copy(
+        energyHoursPerYear = prefs.hoursPerYear,
+        energyTariff = prefs.tariff
+    )
+    val options = prefs.options()
+    fun exportFile(action: suspend () -> Unit) {
+        scope.launch {
+            runCatching { action() }.onFailure {
+                android.widget.Toast.makeText(context, it.message ?: "Falha na exportacao.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Text("IDENTIFICACAO DO RELATORIO", color = Aqua, fontSize = 11.sp)
+        OutlinedTextField(prefs.company, { changePrefs(prefs.copy(company = it)) }, label = { Text("Empresa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.project, { changePrefs(prefs.copy(project = it)) }, label = { Text("Projeto") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.responsible, { changePrefs(prefs.copy(responsible = it)) }, label = { Text("Responsavel tecnico") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SimIluActionButton(18, if (prefs.logoUri.isBlank()) "Adicionar logo" else "Trocar logo", { logoPicker.launch(arrayOf("image/*")) }, SimIluEmphasis.Secondary)
+            if (prefs.logoUri.isNotBlank()) {
+                Text("Logo selecionada", color = Aqua, fontSize = 10.sp)
+                SimIluActionButton(15, "Remover", { changePrefs(prefs.copy(logoUri = "")) }, SimIluEmphasis.Secondary)
+            }
+        }
+        Text("PARAMETROS DO RELATORIO", color = Aqua, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(prefs.hoursPerYear, { changePrefs(prefs.copy(hoursPerYear = it)) }, label = { Text("Horas/ano") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(prefs.tariff, { changePrefs(prefs.copy(tariff = it)) }, label = { Text("Tarifa R$/kWh") }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        OutlinedTextField(prefs.reachThresholdLux, { changePrefs(prefs.copy(reachThresholdLux = it)) }, label = { Text("Limiar de alcance (lux)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            SimIluChip("Escala DIALux", !prefs.logarithmicScale, { changePrefs(prefs.copy(logarithmicScale = false)) })
+            SimIluChip("Logaritmica", prefs.logarithmicScale, { changePrefs(prefs.copy(logarithmicScale = true)) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("Suavizacao padrao do polar", color = Txt, fontSize = 12.sp)
+            Switch(checked = prefs.polarSmoothing, onCheckedChange = { changePrefs(prefs.copy(polarSmoothing = it)) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("Anexar tabela de candelas ao PDF", color = Txt, fontSize = 12.sp)
+            Switch(checked = prefs.includeCandelaAppendix, onCheckedChange = { changePrefs(prefs.copy(includeCandelaAppendix = it)) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SimIluChip("Português", prefs.language == "Português", { changePrefs(prefs.copy(language = "Português")) })
+            SimIluChip("English", prefs.language == "English", { changePrefs(prefs.copy(language = "English")) })
+        }
+        androidx.compose.material3.HorizontalDivider(color = Muted.copy(alpha = .25f))
+        Text("EXPORTAR", color = Aqua, fontSize = 11.sp)
+        SimIluActionButton(18, "Exportar relatorio PDF A4", {
+            if (state.result == null || state.stale) {
+                android.widget.Toast.makeText(context, "Atualize a comparacao antes de exportar.", android.widget.Toast.LENGTH_SHORT).show()
+            } else exportFile {
+                val file = withContext(Dispatchers.IO) { Phase9ReportExporter.createPdf(context, reportState, options) }
+                Phase9ReportExporter.share(context, file, "application/pdf")
+            }
         }, SimIluEmphasis.Primary, Modifier.fillMaxWidth())
-        SimIluActionButton(18, "Exportar dados CSV", {
-            scope.launch { val file = withContext(Dispatchers.IO) { CompareExporter.createCsv(context, state) }; CompareExporter.share(context, file, "text/csv") }
+        SimIluActionButton(18, "Exportar metricas CSV", {
+            if (state.result == null || state.stale) android.widget.Toast.makeText(context, "Atualize a comparacao antes de exportar.", android.widget.Toast.LENGTH_SHORT).show()
+            else exportFile {
+                val file = withContext(Dispatchers.IO) { Phase9ReportExporter.createCsv(context, reportState, options) }
+                Phase9ReportExporter.share(context, file, "text/csv")
+            }
         }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
+        SimIluActionButton(18, "Exportar tabela de candelas CSV", {
+            if (state.iesA == null || state.iesB == null) android.widget.Toast.makeText(context, "Importe as duas fotometrias.", android.widget.Toast.LENGTH_SHORT).show()
+            else exportFile {
+                val file = withContext(Dispatchers.IO) { Phase9ReportExporter.createCandelaCsv(context, reportState) }
+                Phase9ReportExporter.share(context, file, "text/csv")
+            }
+        }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
+        Box {
+            SimIluActionButton(18, "Exportar grafico PNG  ⋮", { pngMenu = true }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
+            DropdownMenu(expanded = pngMenu, onDismissRequest = { pngMenu = false }) {
+                listOf(
+                    "Polar" to "polar", "Cartesiano" to "cartesian",
+                    "Isocandela A" to "isocandela_a", "Isocandela B" to "isocandela_b",
+                    "Mapa de lux A" to "map_a", "Mapa de lux B" to "map_b",
+                    "Diferenca A-B" to "map_difference", "Perfis" to "profiles"
+                ).forEach { (label, key) ->
+                    DropdownMenuItem(text = { Text(label) }, onClick = {
+                        pngMenu = false
+                        if (state.result == null || state.stale) {
+                            android.widget.Toast.makeText(context, "Atualize a comparacao antes de exportar.", android.widget.Toast.LENGTH_SHORT).show()
+                        } else exportFile {
+                            val file = withContext(Dispatchers.IO) { Phase9ReportExporter.createChartPng(context, reportState, key, options) }
+                            Phase9ReportExporter.share(context, file, "image/png", "Compartilhar grafico SimIlu")
+                        }
+                    })
+                }
+            }
+        }
+        androidx.compose.material3.HorizontalDivider(color = Muted.copy(alpha = .25f))
+        Text("SALVAR E REABRIR COMPARACAO", color = Aqua, fontSize = 11.sp)
+        SimIluActionButton(18, "Salvar comparacao (JSON)", {
+            if (state.iesA == null || state.iesB == null) android.widget.Toast.makeText(context, "Importe as duas fotometrias.", android.widget.Toast.LENGTH_SHORT).show()
+            else exportFile {
+                val json = withContext(Dispatchers.IO) { Phase9ReportExporter.encodeComparison(reportState) }
+                val file = withContext(Dispatchers.IO) { java.io.File(context.cacheDir, "similu-comparacao.json").apply { writeText(json, Charsets.UTF_8) } }
+                Phase9ReportExporter.share(context, file, "application/json", "Salvar ou compartilhar comparacao")
+            }
+        }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
+        SimIluActionButton(18, "Abrir comparacao JSON", { jsonPicker.launch(arrayOf("application/json", "text/plain", "*/*")) }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
+        if (state.result == null || state.stale) {
+            Text("A comparacao carregada ou alterada precisa ser recalculada na aba Resumo antes da geracao do relatorio.", color = Muted, fontSize = 10.sp)
+        } else {
+            Text("Relatorio pronto para " + state.nameA + " × " + state.nameB + ".", color = Muted, fontSize = 10.sp)
+        }
     }
 }
 

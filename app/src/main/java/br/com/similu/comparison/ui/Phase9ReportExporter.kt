@@ -1,0 +1,220 @@
+package br.com.similu.comparison.ui
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import androidx.core.content.FileProvider
+import br.com.similu.ies.Photometry
+import br.com.similu.ies.PhotometryInfo
+import br.com.similu.navigation.CompareTabState
+import br.com.similu.photometry.ComparisonAnalytics
+import br.com.similu.photometry.MetricComparisonRow
+import br.com.similu.photometry.analysis.PhotometricAnalysis
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import kotlin.math.*
+
+data class Phase9ReportOptions(
+    val company: String = "", val project: String = "", val responsible: String = "",
+    val logoUri: String = "", val hoursPerYear: Double = 4200.0, val tariff: Double? = null,
+    val reachThresholdLux: Double = 1.0, val logarithmicScale: Boolean = false,
+    val polarSmoothing: Boolean = true, val language: String = "pt-BR",
+    val includeCandelaAppendix: Boolean = false
+)
+
+object Phase9ReportExporter {
+    private val palette = intArrayOf(0xFF25205C.toInt(),0xFF3156A6.toInt(),0xFF1698C5.toInt(),0xFF27B7A0.toInt(),0xFF83BD48.toInt(),0xFFE5C83A.toInt(),0xFFEC8730.toInt(),0xFFD83C45.toInt())
+    private fun n(v:Double?):String = v?.takeIf{it.isFinite()}?.let{String.format(Locale.US,"%.4f",it)} ?: ""
+    private fun q(v:String)="\"" + v.replace("\"","\"\"").replace("\n"," ") + "\""
+    private fun indicators(s:CompareTabState):Pair<br.com.similu.photometry.ComparisonIndicators,br.com.similu.photometry.ComparisonIndicators>{
+        val r=requireNotNull(s.result){"Calcule a comparacao antes de exportar."}
+        return ComparisonAnalytics.indicators(r.a,s.iesA!!,s.roadConfig,s.fluxA.replace(",",".").toDoubleOrNull()?:1.0,s.powerA.replace(",",".").toDoubleOrNull()) to
+            ComparisonAnalytics.indicators(r.b,s.iesB!!,s.roadConfig,s.fluxB.replace(",",".").toDoubleOrNull()?:1.0,s.powerB.replace(",",".").toDoubleOrNull())
+    }
+    private fun rows(s:CompareTabState):List<MetricComparisonRow>{
+        val (a,b)=indicators(s)
+        return listOf(
+            MetricComparisonRow("Em pista (lx)",a.roadSurface.average,b.roadSurface.average,true),
+            MetricComparisonRow("Emin pista (lx)",a.roadSurface.minimum,b.roadSurface.minimum,true),
+            MetricComparisonRow("Emax pista (lx)",a.roadSurface.maximum,b.roadSurface.maximum,null),
+            MetricComparisonRow("U0 pista",a.roadSurface.u0,b.roadSurface.u0,true),
+            MetricComparisonRow("Ud pista",a.roadSurface.ud,b.roadSurface.ud,true),
+            MetricComparisonRow("Em calcada (lx)",a.sidewalkSurface?.average,b.sidewalkSurface?.average,true),
+            MetricComparisonRow("Emin calcada (lx)",a.sidewalkSurface?.minimum,b.sidewalkSurface?.minimum,true),
+            MetricComparisonRow("U0 calcada",a.sidewalkSurface?.u0,b.sidewalkSurface?.u0,true),
+            MetricComparisonRow("Fluxo efetivo (lm)",a.effectiveFluxLm,b.effectiveFluxLm,null),
+            MetricComparisonRow("Potencia (W)",a.inputPowerW,b.inputPowerW,false),
+            MetricComparisonRow("Eficacia (lm/W)",a.efficacyLmW,b.efficacyLmW,true),
+            MetricComparisonRow("ULOR (%)",a.ulorPercent,b.ulorPercent,false),
+            MetricComparisonRow("DLOR (%)",a.dlorPercent,b.dlorPercent,null),
+            MetricComparisonRow("I70 (cd/klm)",a.i70CdKlM,b.i70CdKlM,false),
+            MetricComparisonRow("I80 (cd/klm)",a.i80CdKlM,b.i80CdKlM,false),
+            MetricComparisonRow("I90 (cd/klm)",a.i90CdKlM,b.i90CdKlM,false),
+            MetricComparisonRow("Imax (cd/klm)",a.iMaxCdKlM,b.iMaxCdKlM,false),
+            MetricComparisonRow("Fator de utilizacao",a.utilizationFactor,b.utilizationFactor,true),
+            MetricComparisonRow("Postes/km",a.polesPerKm,b.polesPerKm,null),
+            MetricComparisonRow("Potencia (kW/km)",a.kwPerKm,b.kwPerKm,false),
+            MetricComparisonRow("Energia anual (kWh/km)",a.kwPerKm?.times(s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?:4200.0),b.kwPerKm?.times(s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?:4200.0),false),
+            MetricComparisonRow("Fluxo (lm/km)",a.lumensPerKm,b.lumensPerKm,null)
+        )
+    }
+
+    fun createCsv(context:Context,s:CompareTabState,o:Phase9ReportOptions):File{
+        val (a,b)=indicators(s);val g=s.roadConfig;val f=File(context.cacheDir,"similu-relatorio.csv")
+        f.writeText(buildString{
+            append('\uFEFF');appendLine("SIMILU - RELATORIO DE COMPARACAO")
+            appendLine("Empresa;"+q(o.company));appendLine("Projeto;"+q(o.project));appendLine("Responsavel;"+q(o.responsible))
+            appendLine("Data;"+q(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.getDefault()).format(java.util.Date())))
+            appendLine();appendLine("GEOMETRIA")
+            appendLine("Largura pista;Vao;Altura montagem;Altura poste;Braco;Avanco;Inclinacao braco;Calcada;Recuo;Mediana;Arranjo;Implantacao;Sentidos;Faixas")
+            appendLine(listOf(g.roadWidth,g.spacing,g.mountingHeight,g.poleHeight,g.armLength,g.outreach,g.armRise,g.sidewalkWidth,g.curbOffset,g.medianWidth).joinToString(";"){n(it)}+";"+g.arrangement.name+";"+g.polePlacement.name+";"+g.trafficDirections+";"+g.lanesPerDirection)
+            appendLine();appendLine("METRICAS COMPARATIVAS");appendLine("Metrica;A;B;Delta A-B;Delta percentual")
+            rows(s).forEach{appendLine(listOf(q(it.label),n(it.valueA),n(it.valueB),n(it.deltaAbsolute),n(it.deltaPercent)).joinToString(";"))}
+            appendLine();appendLine("ZONAS E CLASSIFICACAO");appendLine("Luminaria;Codigo;Descricao;Fluxo lm;Percentual")
+            listOf("A" to s.iesA!!,"B" to s.iesB!!).forEach{(label,ies)->
+                val flux=if(label=="A")s.fluxA.replace(",",".").toDoubleOrNull()?:1.0 else s.fluxB.replace(",",".").toDoubleOrNull()?:1.0
+                val rot=if(label=="A")s.rotationA.replace(",",".").toDoubleOrNull()?:0.0 else s.rotationB.replace(",",".").toDoubleOrNull()?:0.0
+                val z=PhotometricAnalysis.analyze(ies,flux,g.mountingHeight,rot)
+                z.zones.forEach{appendLine(label+";"+it.gammaStartDeg+"-"+it.gammaEndDeg+";Zona angular;"+n(it.fluxLumens)+";"+n(it.percentOfLuminaireFlux))}
+                z.lcsZones.forEach{appendLine(label+";"+it.code+";"+q(it.description)+";"+n(it.fluxLumens)+";"+n(it.percentOfLuminaireFlux))}
+                appendLine(label+";Tipo IES;"+(z.iesType?:"N/A")+";"+q(z.iesTypeMeasured)+";")
+                appendLine(label+";Alcance;"+(z.longitudinalReach?:"N/A")+";"+n(z.longitudinalReachMeasured)+";")
+                appendLine(label+";Cutoff;"+z.cutoffClass+";"+q(z.cutoffNote)+";")
+                appendLine(label+";CIE;"+z.cieFluxCode+";"+q(z.cieDefinitionNote)+";")
+            }
+            appendLine();appendLine("ENERGIA");appendLine("Indicador;A;B")
+            appendLine("Horas anuais assumidas;"+n(o.hoursPerYear)+";"+n(o.hoursPerYear))
+            appendLine("Potencia (kW/km);"+n(a.kwPerKm)+";"+n(b.kwPerKm))
+            appendLine("Energia (kWh/km.ano);"+n(a.kwPerKm?.times(o.hoursPerYear))+";"+n(b.kwPerKm?.times(o.hoursPerYear)))
+            appendLine("Tarifa (R$/kWh);"+n(o.tariff)+";"+n(o.tariff))
+            appendLine("Custo anual (R$/km);"+n(o.tariff?.let{a.kwPerKm?.times(o.hoursPerYear)?.times(it)})+";"+n(o.tariff?.let{b.kwPerKm?.times(o.hoursPerYear)?.times(it)}))
+            appendLine();appendLine("OBSERVACAO;Indicadores de calcada sao estimativa pela malha visual e nao substituem verificacao normativa.")
+        },Charsets.UTF_8);return f
+    }
+
+    fun createCandelaCsv(context:Context,s:CompareTabState):File{
+        val f=File(context.cacheDir,"similu-candelas-cd-klm.csv")
+        f.writeText(buildString{append('\uFEFF');appendLine("Luminaria;C (graus);Gamma (graus);Intensidade (cd/klm)")
+            listOf("A" to s.iesA!!,"B" to s.iesB!!).forEach{(label,p)->val flux=p.effectiveFluxLumens().coerceAtLeast(1e-9)
+                p.horizontalAngles.forEachIndexed{ci,c->p.verticalAngles.forEachIndexed{gi,g->appendLine(label+";"+n(c)+";"+n(g)+";"+n(p.candela[ci][gi]*p.candelaMultiplier*1000.0/flux))}}}
+        },Charsets.UTF_8);return f
+    }
+
+    fun createPdf(context:Context,s:CompareTabState,o:Phase9ReportOptions):File{
+        val r=requireNotNull(s.result);val (a,b)=indicators(s);val doc=PdfDocument();var pageNo=0
+        fun page(title:String,draw:(Canvas,Paint)->Unit){
+            pageNo++;val pg=doc.startPage(PdfDocument.PageInfo.Builder(595,842,pageNo).create())
+            val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=9f}
+            pg.canvas.drawColor(Color.WHITE);txt(pg.canvas,p,title,32f,40f,17f,true)
+            p.color=0xFF9AA3B2.toInt();pg.canvas.drawLine(32f,53f,563f,53f,p);p.color=Color.BLACK
+            draw(pg.canvas,p);txt(pg.canvas,p,"SimIlu • "+o.project+" • "+pageNo,32f,824f,7f);doc.finishPage(pg)
+        }
+        val date=java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()).format(java.util.Date())
+        page(if(o.language=="English")"ROAD LIGHTING COMPARISON REPORT" else "RELATORIO DE ILUMINACAO VIARIA"){c,p->
+            txt(c,p,o.company.ifBlank{"Empresa nao informada"},32f,100f,15f,true)
+            txt(c,p,"Projeto: "+o.project.ifBlank{"Nao informado"},32f,140f,12f)
+            txt(c,p,"Responsavel: "+o.responsible.ifBlank{"Nao informado"},32f,165f,10f);txt(c,p,"Data: "+date,32f,188f,10f)
+            if(o.logoUri.isNotBlank())runCatching{context.contentResolver.openInputStream(android.net.Uri.parse(o.logoUri))?.use{BitmapFactory.decodeStream(it)}}.getOrNull()?.let{bm->c.drawBitmap(bm,null,android.graphics.Rect(420,75,550,150),p);bm.recycle()}
+            txt(c,p,"Luminaria A: "+s.nameA,32f,235f,9f,true);txt(c,p,"Luminaria B: "+s.nameB,32f,255f,9f,true)
+            val g=s.roadConfig;txt(c,p,"GEOMETRIA",32f,300f,11f,true)
+            listOf("Pista "+g.roadWidth+" m | vao "+g.spacing+" m | altura "+g.mountingHeight+" m | poste "+g.poleHeight+" m","Braco "+g.armLength+" m | avanco "+g.outreach+" m | inclinacao "+g.armRise+" m","Calcada "+g.sidewalkWidth+" m | recuo "+g.curbOffset+" m | mediana "+g.medianWidth+" m","Arranjo "+g.arrangement+" | implantacao "+g.polePlacement+" | sentidos "+g.trafficDirections).forEachIndexed{i,v->txt(c,p,v,32f,325f+i*18f,8f)}
+            txt(c,p,"RESUMO COMPARATIVO",32f,425f,11f,true);table(c,p,rows(s).take(16),32f,445f,530f,17f)
+            txt(c,p,"Horas anuais consideradas: "+o.hoursPerYear+" h/ano (premissa editavel).",32f,790f,8f)
+        }
+        page("CURVAS FOTOMETRICAS E ISOCANDELA"){c,p->
+            txt(c,p,"Diagrama polar (cd/klm)",38f,82f,9f,true);polar(c,p,s,35f,92f,245f,245f)
+            txt(c,p,"Diagrama cartesiano (cd/klm)",315f,82f,9f,true);cartesian(c,p,s,315f,95f,240f,220f)
+            txt(c,p,"Isocandela A",38f,390f,9f,true);iso(c,p,s.iesA!!,38f,405f,245f,300f)
+            txt(c,p,"Isocandela B",315f,390f,9f,true);iso(c,p,s.iesB!!,315f,405f,240f,300f)
+        }
+        page("MAPAS DE ILUMINANCIA"){c,p->
+            txt(c,p,"Mapa A (lux)",38f,82f,9f,true);heat(c,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,38f,95f,245f,250f,o)
+            txt(c,p,"Mapa B (lux)",315f,82f,9f,true);heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,315f,95f,240f,250f,o)
+            val d=if(r.a.visualGrid.size==r.b.visualGrid.size)r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])}else emptyList()
+            txt(c,p,"Diferenca absoluta |A-B| (lux)",38f,390f,9f,true);heat(c,p,d,r.a.visualNx,r.a.visualNy,38f,405f,517f,300f,o)
+            txt(c,p,"Escala "+(if(o.logarithmicScale)"logaritmica" else "DIALux/linear")+" | limiar "+o.reachThresholdLux+" lx",38f,730f,8f)
+        }
+        page("PERFIS E CLASSIFICACAO"){c,p->
+            val pa=ComparisonAnalytics.profiles(r.a);val pb=ComparisonAnalytics.profiles(r.b)
+            txt(c,p,"Perfil longitudinal (lux)",38f,82f,9f,true);line(c,p,listOf(pa.longitudinal,pb.longitudinal),38f,94f,515f,145f)
+            txt(c,p,"Perfil transversal sob poste",38f,275f,9f,true);line(c,p,listOf(pa.underPole,pb.underPole),38f,287f,515f,135f)
+            txt(c,p,"Perfil transversal no meio do vao",38f,460f,9f,true);line(c,p,listOf(pa.midSpan,pb.midSpan),38f,472f,515f,135f)
+            val sa=PhotometricAnalysis.analyze(s.iesA!!,s.fluxA.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationA.replace(",",".").toDoubleOrNull()?:0.0)
+            val sb=PhotometricAnalysis.analyze(s.iesB!!,s.fluxB.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationB.replace(",",".").toDoubleOrNull()?:0.0)
+            txt(c,p,"Tipo IES / alcance / cutoff / CIE",38f,650f,9f,true)
+            txt(c,p,"A: "+(sa.iesType?:"N/A")+" / "+(sa.longitudinalReach?:"N/A")+" / "+sa.cutoffClass+" / "+sa.cieFluxCode,38f,670f,7f)
+            txt(c,p,"B: "+(sb.iesType?:"N/A")+" / "+(sb.longitudinalReach?:"N/A")+" / "+sb.cutoffClass+" / "+sb.cieFluxCode,38f,688f,7f)
+            txt(c,p,"Zonas angulares e LCS detalhadas no CSV.",38f,720f,8f)
+        }
+        page("EQUIVALENCIA E ENERGIA"){c,p->
+            val ratio=if(b.mean>0.0)a.mean/b.mean else 0.0
+            txt(c,p,"Fator de fluxo B para substituir A: "+n(ratio),38f,100f,10f,true)
+            txt(c,p,"Fator de fluxo A para substituir B: "+n(if(ratio>0.0)1.0/ratio else null),38f,125f,10f,true)
+            txt(c,p,"Estimativa por Em; eficacia considerada constante. Execute nova simulacao para validar.",38f,150f,8f)
+            txt(c,p,"Indicador",38f,220f,9f,true);txt(c,p,"A",330f,220f,9f,true);txt(c,p,"B",440f,220f,9f,true)
+            val h=o.hoursPerYear
+            val data=listOf("Postes/km" to n(a.polesPerKm) to n(b.polesPerKm),"Potencia (kW/km)" to n(a.kwPerKm) to n(b.kwPerKm),"Horas/ano" to n(h) to n(h),"Energia (kWh/km.ano)" to n(a.kwPerKm?.times(h)) to n(b.kwPerKm?.times(h)),"Tarifa (R$/kWh)" to n(o.tariff) to n(o.tariff),"Custo (R$/km.ano)" to n(o.tariff?.let{a.kwPerKm?.times(h)?.times(it)}) to n(o.tariff?.let{b.kwPerKm?.times(h)?.times(it)}))
+            data.forEachIndexed{i,v->txt(c,p,v.first.first,38f,245f+i*25f,8f);txt(c,p,v.first.second,330f,245f+i*25f,8f);txt(c,p,v.second,440f,245f+i*25f,8f)}
+        }
+        if(o.includeCandelaAppendix){
+            val all=listOf("A" to s.iesA!!,"B" to s.iesB!!)
+            val data=all.flatMap{(label,ies)->val flux=ies.effectiveFluxLumens().coerceAtLeast(1e-9);ies.horizontalAngles.indices.flatMap{ci->ies.verticalAngles.indices.map{gi->label+" | "+ies.horizontalAngles[ci]+" | "+ies.verticalAngles[gi]+" | "+n(ies.candela[ci][gi]*ies.candelaMultiplier*1000.0/flux)}}}
+            data.chunked(48).forEachIndexed{idx,chunk->page("ANEXO DE CANDELAS "+(idx+1)){c,p->txt(c,p,"Luminaria | C (graus) | Gamma (graus) | cd/klm",38f,82f,8f,true);chunk.forEachIndexed{i,v->txt(c,p,v,38f,102f+i*14f,6.5f)}}}
+        }
+        val f=File(context.cacheDir,"similu-relatorio.pdf");try{FileOutputStream(f).use{doc.writeTo(it)}}finally{doc.close()};return f
+    }
+
+    private fun txt(c:Canvas,p:Paint,t:String,x:Float,y:Float,size:Float=9f,bold:Boolean=false){p.color=Color.BLACK;p.textSize=size;p.typeface=if(bold)Typeface.create(Typeface.DEFAULT,Typeface.BOLD)else Typeface.DEFAULT;c.drawText(t.take(125),x,y,p)}
+    private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float){rs.forEachIndexed{i,r->val yy=y+i*h;p.color=if(i%2==0)0xFFF0F2F6.toInt()else Color.WHITE;c.drawRect(x,yy-11f,x+w,yy+4f,p);txt(c,p,r.label,x+3f,yy,7f);txt(c,p,n(r.valueA),x+275f,yy,7f);txt(c,p,n(r.valueB),x+355f,yy,7f);txt(c,p,n(r.deltaAbsolute),x+440f,yy,7f)};p.color=Color.BLACK}
+    private fun line(c:Canvas,p:Paint,ss:List<List<Double>>,x:Float,y:Float,w:Float,h:Float){val max=ss.flatten().maxOrNull()?.coerceAtLeast(1e-9)?:1.0;p.color=0xFFB8C0CC.toInt();p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);ss.forEachIndexed{si,v->if(v.size>1){p.color=if(si==0)0xFFE34B4B.toInt()else 0xFF2678D5.toInt();p.strokeWidth=1.8f;val path=Path();v.forEachIndexed{i,z->val px=x+w*i/(v.size-1).toFloat();val py=y+h-h*(z/max).toFloat();if(i==0)path.moveTo(px,py)else path.lineTo(px,py)};c.drawPath(path,p)}};p.style=Paint.Style.FILL;p.color=Color.BLACK}
+    private fun color(t:Float):Int{val v=t.coerceIn(0f,1f)*(palette.size-1);val i=v.toInt().coerceIn(0,palette.lastIndex-1);val f=v-i;fun ch(sh:Int)=(((palette[i] shr sh)and 255)*(1-f)+((palette[i+1] shr sh)and 255)*f).toInt();return Color.rgb(ch(16),ch(8),ch(0))}
+    private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions){if(nx<=0||ny<=0||v.size<nx*ny)return;val max=o.reachThresholdLux.coerceAtLeast(.01);val cw=w/nx;val ch=h/ny;for(iy in 0 until ny)for(ix in 0 until nx){val z=v[iy*nx+ix].coerceAtLeast(0.0);val t=if(o.logarithmicScale)ln(1+z)/ln(1+max)else z/max;p.color=color(t.toFloat());c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)}}
+    private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){val peak=ies.candela.maxOf{it.maxOrNull()?:0.0}.times(ies.candelaMultiplier).coerceAtLeast(1e-9);val cw=w/ies.horizontalAngles.size;val ch=h/ies.verticalAngles.size;ies.horizontalAngles.indices.forEach{ci->ies.verticalAngles.indices.forEach{gi->p.color=color((ies.candela[ci][gi]*ies.candelaMultiplier/peak).toFloat());c.drawRect(x+ci*cw,y+h-(gi+1)*ch,x+(ci+1)*cw,y+h-gi*ch,p)}};p.color=Color.BLACK;p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);p.style=Paint.Style.FILL}
+    private fun polar(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float){val cx=x+w/2;val cy=y+h/2;val r=min(w,h)*.44f;p.color=0xFFCCD2DD.toInt();p.style=Paint.Style.STROKE;for(i in 1..4)c.drawCircle(cx,cy,r*i/4,p);val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt());val peak=ps.maxOf{it.first.candela.maxOf{row->row.maxOrNull()?:0.0}*it.first.candelaMultiplier}.coerceAtLeast(1e-9);ps.forEach{(ies,col)->p.color=col;p.strokeWidth=1.6f;val path=Path();(0..360 step 2).forEachIndexed{i,g->val cd=(ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5;val rr=(cd/peak).coerceIn(0.0,1.0).toFloat()*r;val angle=Math.toRadians(g-90.0);val px=cx+cos(angle).toFloat()*rr;val py=cy+sin(angle).toFloat()*rr;if(i==0)path.moveTo(px,py)else path.lineTo(px,py)};c.drawPath(path,p)};p.style=Paint.Style.FILL}
+    private fun cartesian(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float){val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt());val peak=ps.maxOf{it.first.candela.maxOf{row->row.maxOrNull()?:0.0}*it.first.candelaMultiplier}.coerceAtLeast(1e-9);p.color=0xFFCCD2DD.toInt();p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);ps.forEach{(ies,col)->p.color=col;p.strokeWidth=1.6f;val path=Path();(0..180).forEachIndexed{i,g->val cd=(ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5*ies.candelaMultiplier;val px=x+w*i/180f;val py=y+h-h*(cd/peak).toFloat();if(i==0)path.moveTo(px,py)else path.lineTo(px,py)};c.drawPath(path,p)};p.style=Paint.Style.FILL}
+
+    fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions):File{
+        val r=requireNotNull(s.result);val bm=Bitmap.createBitmap(1200,800,Bitmap.Config.ARGB_8888);val c=Canvas(bm);c.drawColor(Color.WHITE);val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        txt(c,p,"SimIlu • "+chart.uppercase(Locale.getDefault()),32f,40f,22f,true)
+        when(chart){
+            "polar"->polar(c,p,s,70f,75f,700f,650f);"cartesian"->cartesian(c,p,s,70f,90f,1060f,620f)
+            "isocandela_a"->iso(c,p,s.iesA!!,70f,90f,1060f,620f);"isocandela_b"->iso(c,p,s.iesB!!,70f,90f,1060f,620f)
+            "map_a"->heat(c,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o)
+            "map_b"->heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,70f,90f,1060f,620f,o)
+            "map_difference"->{val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])};heat(c,p,d,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o)}
+            "profiles"->{val pa=ComparisonAnalytics.profiles(r.a);val pb=ComparisonAnalytics.profiles(r.b);line(c,p,listOf(pa.longitudinal,pb.longitudinal),70f,90f,1060f,270f);line(c,p,listOf(pa.underPole,pb.underPole),70f,410f,1060f,250f)}
+        }
+        val f=File(context.cacheDir,"similu-grafico-"+chart+".png");FileOutputStream(f).use{bm.compress(Bitmap.CompressFormat.PNG,100,it)};bm.recycle();return f
+    }
+
+    fun encodeComparison(s:CompareTabState):String{
+        val j=JSONObject().put("format","similu-comparison").put("version",1)
+        j.put("nameA",s.nameA).put("nameB",s.nameB).put("fluxA",s.fluxA).put("mfA",s.mfA).put("rotationA",s.rotationA).put("powerA",s.powerA)
+        j.put("fluxB",s.fluxB).put("mfB",s.mfB).put("rotationB",s.rotationB).put("powerB",s.powerB)
+        j.put("roadConfig",roadJson(s.roadConfig)).put("iesA",iesJson(s.iesA!!)).put("iesB",iesJson(s.iesB!!))
+        j.put("energyHoursPerYear",s.energyHoursPerYear).put("energyTariff",s.energyTariff)
+        j.put("targets",JSONObject().put("em",s.targetEm).put("emin",s.targetEmin).put("u0",s.targetU0).put("ud",s.targetUd))
+        return j.toString(2)
+    }
+    fun decodeComparison(raw:String):CompareTabState{
+        val j=JSONObject(raw);require(j.optString("format")=="similu-comparison"){"Arquivo nao reconhecido como comparacao SimIlu."}
+        val d=br.com.similu.photometry.RoadConfig();val g=j.getJSONObject("roadConfig");val t=j.optJSONObject("targets")?:JSONObject()
+        val cfg=d.copy(roadWidth=g.optDouble("roadWidth",d.roadWidth),spacing=g.optDouble("spacing",d.spacing),mountingHeight=g.optDouble("mountingHeight",d.mountingHeight),poleHeight=g.optDouble("poleHeight",d.poleHeight),armLength=g.optDouble("armLength",d.armLength),outreach=g.optDouble("outreach",d.outreach),armRise=g.optDouble("armRise",d.armRise),sidewalkWidth=g.optDouble("sidewalkWidth",d.sidewalkWidth),curbOffset=g.optDouble("curbOffset",d.curbOffset),medianWidth=g.optDouble("medianWidth",d.medianWidth),arrangement=runCatching{br.com.similu.photometry.Arrangement.valueOf(g.optString("arrangement"))}.getOrDefault(d.arrangement),trafficDirections=g.optInt("trafficDirections",d.trafficDirections),lanesPerDirection=g.optInt("lanesPerDirection",d.lanesPerDirection),polePlacement=runCatching{br.com.similu.photometry.PolePlacement.valueOf(g.optString("polePlacement"))}.getOrDefault(d.polePlacement))
+        return CompareTabState(fluxA=j.optString("fluxA","1,0"),mfA=j.optString("mfA","0,8"),rotationA=j.optString("rotationA","0"),powerA=j.optString("powerA",""),fluxB=j.optString("fluxB","1,0"),mfB=j.optString("mfB","0,8"),rotationB=j.optString("rotationB","0"),powerB=j.optString("powerB",""),iesA=iesFromJson(j.getJSONObject("iesA")),iesB=iesFromJson(j.getJSONObject("iesB")),nameA=j.optString("nameA","Luminaria A"),nameB=j.optString("nameB","Luminaria B"),roadConfig=cfg,configInitialized=true,targetEm=t.optString("em",""),targetEmin=t.optString("emin",""),targetU0=t.optString("u0",""),targetUd=t.optString("ud",""),energyHoursPerYear=j.optString("energyHoursPerYear","4200"),energyTariff=j.optString("energyTariff",""),result=null,stale=true)
+    }
+    private fun roadJson(c:br.com.similu.photometry.RoadConfig)=JSONObject().put("roadWidth",c.roadWidth).put("spacing",c.spacing).put("mountingHeight",c.mountingHeight).put("poleHeight",c.poleHeight).put("armLength",c.armLength).put("outreach",c.outreach).put("armRise",c.armRise).put("sidewalkWidth",c.sidewalkWidth).put("curbOffset",c.curbOffset).put("medianWidth",c.medianWidth).put("arrangement",c.arrangement.name).put("trafficDirections",c.trafficDirections).put("lanesPerDirection",c.lanesPerDirection).put("polePlacement",c.polePlacement.name)
+    private fun iesJson(p:Photometry):JSONObject{val cd=JSONArray();p.candela.forEach{row->cd.put(JSONArray().also{a->row.forEach{a.put(it)}})};val info=JSONObject().put("manufacturer",p.info.manufacturer).put("catalog",p.info.catalog).put("luminaire",p.info.luminaire).put("lamp",p.info.lamp).put("test",p.info.test).put("testLab",p.info.testLab);return JSONObject().put("label",p.label).put("lamps",p.lamps).put("lumensPerLamp",p.lumensPerLamp).put("candelaMultiplier",p.candelaMultiplier).put("verticalAngles",JSONArray(p.verticalAngles.toList())).put("horizontalAngles",JSONArray(p.horizontalAngles.toList())).put("candela",cd).put("tilt",p.tilt).put("photometricType",p.photometricType).put("ballastFactor",p.ballastFactor).put("inputWatts",p.inputWatts).put("info",info).put("warnings",JSONArray(p.warnings))}
+    private fun iesFromJson(j:JSONObject):Photometry{val va=j.getJSONArray("verticalAngles");val ha=j.getJSONArray("horizontalAngles");val src=j.getJSONArray("candela");val cd=Array(src.length()){i->val row=src.getJSONArray(i);DoubleArray(row.length()){k->row.getDouble(k)}};val info=j.optJSONObject("info")?:JSONObject();val warn=j.optJSONArray("warnings")?.let{a->(0 until a.length()).map{a.getString(it)}}?:emptyList();fun str(k:String)=info.optString(k).takeIf{it.isNotBlank()};return Photometry(j.optString("label","IES"),j.optInt("lamps",1),j.optDouble("lumensPerLamp",0.0),j.optDouble("candelaMultiplier",1.0),DoubleArray(va.length()){va.getDouble(it)},DoubleArray(ha.length()){ha.getDouble(it)},cd,j.optString("tilt","NONE"),j.optInt("photometricType",1),j.optDouble("ballastFactor",1.0),j.optDouble("inputWatts",0.0),PhotometryInfo(test=str("test"),testLab=str("testLab"),manufacturer=str("manufacturer"),catalog=str("catalog"),luminaire=str("luminaire"),lamp=str("lamp")),warn)}
+
+    fun share(context:Context,file:File,mime:String,title:String="Compartilhar arquivo SimIlu"){val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val i=Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(i,title))}
+}
