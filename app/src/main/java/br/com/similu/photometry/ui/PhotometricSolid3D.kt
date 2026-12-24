@@ -82,7 +82,7 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
     var mode by remember { mutableStateOf(SolidMode.SHADED) }
     var commonScale by remember { mutableStateOf(true) }
 
-    val mesh by produceState<Pair<List<SolidPhotometricVertex>, List<SolidVertex>>?>(null, a, b) {
+    val mesh by produceState<Pair<List<SolidPhotometricVertex>, List<SolidPhotometricVertex>>?>(null, a, b) {
         value = withContext(Dispatchers.Default) {
             PhotometricSolidProjection.buildVertices(a) to PhotometricSolidProjection.buildVertices(b)
         }
@@ -144,11 +144,11 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                             Offset(centerX.toFloat(), centerY.toFloat()+20.dp.toPx()), 1.5.dp.toPx())
                         // O rótulo textual do nadir fica fora do Canvas.
 
-                        fun triangles(vertices: List<SolidVertex>, localMax: Double, color: Color, offsetX: Double = 0.0): List<SolidTriangle> {
+                        fun triangles(vertices: List<SolidPhotometricVertex>, localMax: Double, color: Color, offsetX: Double = 0.0): List<SolidTriangle> {
                             val rows = 37
                             val cols = 36
                             val result = ArrayList<SolidTriangle>(36 * 36 * 2)
-                            fun project(v: SolidVertex): SolidProjectedPoint =
+                            fun project(v: SolidPhotometricVertex): SolidProjectedPoint =
                                 PhotometricSolidProjection.project(
                                     v.x / localMax, v.y / localMax, v.z / localMax,
                                     yaw.toDouble(), pitch.toDouble(), 4.2 / zoom,
@@ -168,7 +168,7 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                             }
                             return result
                         }
-                        fun drawMesh(vertices: List<SolidVertex>, localMax: Double, color: Color, xOffset: Double = 0.0, wire: Boolean = false) {
+                        fun drawMesh(vertices: List<SolidPhotometricVertex>, localMax: Double, color: Color, xOffset: Double = 0.0, wire: Boolean = false) {
                             val faces = triangles(vertices, localMax, color, xOffset).sortedByDescending { it.depth }
                             faces.forEach { face ->
                                 val path = Path().apply {
