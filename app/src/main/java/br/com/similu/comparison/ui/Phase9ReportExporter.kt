@@ -212,7 +212,7 @@ object Phase9ReportExporter {
             append("<h2>Premissas e completude</h2><table>")
             listOf("Norma / classe" to m.normLabel,"Responsável" to m.responsible.ifBlank{"NÃO INFORMADO"},"CREA/CAU" to m.responsibleCrea.ifBlank{"NÃO INFORMADO"},"ART/RRT" to m.artNumber.ifBlank{"NÃO INFORMADO"},"Pavimento" to m.pavement.ifBlank{"NÃO INFORMADO"},"MF A" to (if(m.maintenanceAStatus==ReportCompleteness.PRESENT)m.mfA else "NÃO INFORMADO"),"MF B" to (if(m.maintenanceBStatus==ReportCompleteness.PRESENT)m.mfB else "NÃO INFORMADO"),"Horas anuais" to (m.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa" to (m.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")).forEach{append("<tr><th>"+esc(it.first)+"</th><td>"+esc(it.second)+"</td></tr>")}
             append("</table><p>Geometria: pista "+g.roadWidth+" m; vão "+g.spacing+" m; altura "+g.mountingHeight+" m; calçada "+g.sidewalkWidth+" m; arranjo "+g.arrangement+"; implantação "+g.polePlacement+"; sentidos "+g.trafficDirections+"; faixas/sentido "+g.lanesPerDirection+".</p>")
-            append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs || indA.kwPerKm==null || indB.kwPerKm==null)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "estimado com os parâmetros informados.")+" "+esc(deltaNote(o.deltaConvention))+" Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
+            append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs || indA.kwPerKm?.isFinite()!=true || indB.kwPerKm?.isFinite()!=true)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "estimado com os parâmetros informados.")+" "+esc(deltaNote(o.deltaConvention))+" Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
             append("<h2>Métricas comparativas</h2><table><thead><tr><th>Métrica</th><th>Unidade</th><th>Luminária A</th><th>Luminária B</th><th>"+deltaLabel(o.deltaConvention)+"</th><th>Melhor</th></tr></thead><tbody>")
             rows(s).forEach{r->append("<tr><td>"+esc(cleanLabel(r.label))+"</td><td>"+esc(unit(r.label))+"</td><td>"+esc(shown(r.valueA))+"</td><td>"+esc(shown(r.valueB))+"</td><td>"+esc(delta(r,o.deltaConvention)?.takeIf { it.isFinite() }?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO")+"</td><td>"+esc(winner(r))+"</td></tr>")}
             append("</tbody></table><p class=\"muted\">Sinal positivo: A maior que B. Sinal negativo: B maior que A. Melhor depende do critério da métrica; máximos e indicadores sem critério único não recebem vencedor.</p>")
@@ -245,7 +245,7 @@ object Phase9ReportExporter {
             val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=9f}
             pg.canvas.drawColor(Color.WHITE);txt(pg.canvas,p,title,32f,40f,17f,true)
             p.color=0xFF9AA3B2.toInt();pg.canvas.drawLine(32f,53f,563f,53f,p);p.color=Color.BLACK
-            draw(pg.canvas,p);txt(pg.canvas,p,"SimIlu • "+o.project+" • "+pageNo,32f,824f,7f);doc.finishPage(pg)
+            draw(pg.canvas,p);txt(pg.canvas,p,"SimIlu • "+o.project+" • "+pageNo+" • "+deltaNote(o.deltaConvention),32f,824f,6.2f);doc.finishPage(pg)
         }
         val date=java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()).format(java.util.Date())
         page(if(o.language=="English")"ROAD LIGHTING COMPARISON REPORT" else "RELATÓRIO DE ILUMINAÇÃO VIÁRIA"){c,p->
