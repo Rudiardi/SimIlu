@@ -195,7 +195,16 @@ object Phase9ReportExporter {
     private fun txt(c:Canvas,p:Paint,t:String,x:Float,y:Float,size:Float=9f,bold:Boolean=false){p.color=Color.BLACK;p.textSize=size;p.typeface=if(bold)Typeface.create(Typeface.DEFAULT,Typeface.BOLD)else Typeface.DEFAULT;c.drawText(t.take(125),x,y,p)}
     private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float){rs.forEachIndexed{i,r->val yy=y+i*h;p.color=if(i%2==0)0xFFF0F2F6.toInt()else Color.WHITE;c.drawRect(x,yy-11f,x+w,yy+4f,p);txt(c,p,r.label,x+3f,yy,7f);txt(c,p,n(r.valueA),x+275f,yy,7f);txt(c,p,n(r.valueB),x+355f,yy,7f);txt(c,p,n(r.deltaAbsolute),x+440f,yy,7f)};p.color=Color.BLACK}
     private fun line(c:Canvas,p:Paint,ss:List<List<Double>>,x:Float,y:Float,w:Float,h:Float){val max=ss.flatten().maxOrNull()?.coerceAtLeast(1e-9)?:1.0;p.color=0xFFB8C0CC.toInt();p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);ss.forEachIndexed{si,v->if(v.size>1){p.color=if(si==0)0xFFE34B4B.toInt()else 0xFF2678D5.toInt();p.strokeWidth=1.8f;val path=Path();v.forEachIndexed{i,z->val px=x+w*i/(v.size-1).toFloat();val py=y+h-h*(z/max).toFloat();if(i==0)path.moveTo(px,py)else path.lineTo(px,py)};c.drawPath(path,p)}};p.style=Paint.Style.FILL;p.color=Color.BLACK}
-    private fun color(t:Float):Int{val v=t.coerceIn(0f,1f)*(palette.size-1);val i=v.toInt().coerceIn(0,palette.lastIndex-1);val f=v-i;fun ch(sh:Int)=(((palette[i] shr sh)and 255)*(1-f)+((palette[i+1] shr sh)and 255)*f).toInt();return Color.rgb(ch(16),ch(8),ch(0))}
+    private fun color(t:Float):Int {
+        val v = t.coerceIn(0f,1f) * (palette.size - 1)
+        val i = v.toInt().coerceIn(0,palette.lastIndex-1)
+        val f = v-i
+        fun channel(shift:Int):Int {
+            return (((palette[i] shr shift) and 255) * (1-f) + ((palette[i+1] shr shift) and 255) * f).toInt()
+        }
+        return Color.rgb(channel(16),channel(8),channel(0))
+    }
+
     private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions){if(nx<=0||ny<=0||v.size<nx*ny)return;val max=o.reachThresholdLux.coerceAtLeast(.01);val cw=w/nx;val ch=h/ny;for(iy in 0 until ny)for(ix in 0 until nx){val z=v[iy*nx+ix].coerceAtLeast(0.0);val t=if(o.logarithmicScale)ln(1+z)/ln(1+max)else z/max;p.color=color(t.toFloat());c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)}}
     private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){val peak=ies.candela.maxOf{it.maxOrNull()?:0.0}.times(ies.candelaMultiplier).coerceAtLeast(1e-9);val cw=w/ies.horizontalAngles.size;val ch=h/ies.verticalAngles.size;ies.horizontalAngles.indices.forEach{ci->ies.verticalAngles.indices.forEach{gi->p.color=color((ies.candela[ci][gi]*ies.candelaMultiplier/peak).toFloat());c.drawRect(x+ci*cw,y+h-(gi+1)*ch,x+(ci+1)*cw,y+h-gi*ch,p)}};p.color=Color.BLACK;p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);p.style=Paint.Style.FILL}
     private fun polar(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float,smooth:Boolean=true){
@@ -253,7 +262,28 @@ object Phase9ReportExporter {
     }
     private fun roadJson(c:br.com.similu.photometry.RoadConfig)=JSONObject().put("roadWidth",c.roadWidth).put("spacing",c.spacing).put("mountingHeight",c.mountingHeight).put("poleHeight",c.poleHeight).put("armLength",c.armLength).put("outreach",c.outreach).put("armRise",c.armRise).put("sidewalkWidth",c.sidewalkWidth).put("curbOffset",c.curbOffset).put("medianWidth",c.medianWidth).put("arrangement",c.arrangement.name).put("trafficDirections",c.trafficDirections).put("lanesPerDirection",c.lanesPerDirection).put("polePlacement",c.polePlacement.name)
     private fun iesJson(p:Photometry):JSONObject{val cd=JSONArray();p.candela.forEach{row->cd.put(JSONArray().also{a->row.forEach{a.put(it)}})};val info=JSONObject().put("manufacturer",p.info.manufacturer).put("catalog",p.info.catalog).put("luminaire",p.info.luminaire).put("lamp",p.info.lamp).put("test",p.info.test).put("testLab",p.info.testLab);return JSONObject().put("label",p.label).put("lamps",p.lamps).put("lumensPerLamp",p.lumensPerLamp).put("candelaMultiplier",p.candelaMultiplier).put("verticalAngles",JSONArray(p.verticalAngles.toList())).put("horizontalAngles",JSONArray(p.horizontalAngles.toList())).put("candela",cd).put("tilt",p.tilt).put("photometricType",p.photometricType).put("ballastFactor",p.ballastFactor).put("inputWatts",p.inputWatts).put("info",info).put("warnings",JSONArray(p.warnings))}
-    private fun iesFromJson(j:JSONObject):Photometry{val va=j.getJSONArray("verticalAngles");val ha=j.getJSONArray("horizontalAngles");val src=j.getJSONArray("candela");val cd=Array(src.length()){i->val row=src.getJSONArray(i);DoubleArray(row.length()){k->row.getDouble(k)}};val info=j.optJSONObject("info")?:JSONObject();val warn=j.optJSONArray("warnings")?.let{a->(0 until a.length()).map{a.getString(it)}}?:emptyList();fun str(k:String)=info.optString(k).takeIf{it.isNotBlank()};return Photometry(j.optString("label","IES"),j.optInt("lamps",1),j.optDouble("lumensPerLamp",0.0),j.optDouble("candelaMultiplier",1.0),DoubleArray(va.length()){va.getDouble(it)},DoubleArray(ha.length()){ha.getDouble(it)},cd,j.optString("tilt","NONE"),j.optInt("photometricType",1),j.optDouble("ballastFactor",1.0),j.optDouble("inputWatts",0.0),PhotometryInfo(test=str("test"),testLab=str("testLab"),manufacturer=str("manufacturer"),catalog=str("catalog"),luminaire=str("luminaire"),lamp=str("lamp")),warn)}
+    private fun iesFromJson(j:JSONObject):Photometry {
+        val va = j.getJSONArray("verticalAngles")
+        val ha = j.getJSONArray("horizontalAngles")
+        val source = j.getJSONArray("candela")
+        val cd = Array(source.length()) { i ->
+            val row = source.getJSONArray(i)
+            DoubleArray(row.length()) { k -> row.getDouble(k) }
+        }
+        val info = j.optJSONObject("info") ?: JSONObject()
+        val warnings = j.optJSONArray("warnings")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+        fun infoValue(key:String):String? = info.optString(key).takeIf { it.isNotBlank() }
+        return Photometry(
+            j.optString("label","IES"), j.optInt("lamps",1), j.optDouble("lumensPerLamp",0.0),
+            j.optDouble("candelaMultiplier",1.0), DoubleArray(va.length()) { va.getDouble(it) },
+            DoubleArray(ha.length()) { ha.getDouble(it) }, cd, j.optString("tilt","NONE"),
+            j.optInt("photometricType",1), j.optDouble("ballastFactor",1.0), j.optDouble("inputWatts",0.0),
+            PhotometryInfo(
+                test=infoValue("test"), testLab=infoValue("testLab"), manufacturer=infoValue("manufacturer"),
+                catalog=infoValue("catalog"), luminaire=infoValue("luminaire"), lamp=infoValue("lamp")
+            ), warnings
+        )
+    }
 
     fun share(context:Context,file:File,mime:String,title:String="Compartilhar arquivo SimIlu"){val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val i=Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(i,title))}
 }
