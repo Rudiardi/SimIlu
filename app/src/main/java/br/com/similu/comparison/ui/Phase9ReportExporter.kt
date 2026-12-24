@@ -199,10 +199,7 @@ object Phase9ReportExporter {
             appendLine("Convenção da diferença;"+q(deltaNote(o.deltaConvention)))
             appendLine(); appendLine("ZONAS E CLASSIFICAÇÃO FOTOMÉTRICA")
             appendLine("Luminária;Código;Descrição;Fluxo (lm);Percentual (%)")
-            listOf("A" to s.iesA!!,"B" to s.iesB!!).forEach{(label,ies)->
-                val flux=if(label=="A")s.fluxA.replace(",",".").toDoubleOrNull()?:1.0 else s.fluxB.replace(",",".").toDoubleOrNull()?:1.0
-                val rot=if(label=="A")s.rotationA.replace(",",".").toDoubleOrNull()?:0.0 else s.rotationB.replace(",",".").toDoubleOrNull()?:0.0
-                val z=PhotometricAnalysis.analyze(ies,flux,g.mountingHeight,rot)
+            listOf("A" to payload.photometryA,"B" to payload.photometryB).forEach{(label,z)->
                 z.zones.forEach{appendLine(label+";"+it.gammaStartDeg+"-"+it.gammaEndDeg+";Zona angular;"+n(it.fluxLumens)+";"+n(it.percentOfLuminaireFlux))}
                 z.lcsZones.forEach{appendLine(label+";"+it.code+";"+q(it.description)+";"+shown(it.fluxLumens)+";"+shown(it.percentOfLuminaireFlux))}
                 appendLine(label+";Tipo IES;"+(z.iesType?:"N/A")+";"+q(z.iesTypeMeasured)+";")
@@ -236,7 +233,7 @@ object Phase9ReportExporter {
         fun esc(v:String)=v.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
         val chartImages=listOf("polar","cartesian","isocandela_a","isocandela_b","map_a","map_b","map_difference","profiles").mapNotNull { key ->
             runCatching {
-                val png=createChartPng(context,s,key,o)
+                val png=createChartPng(context,s,key,o,payload)
                 val encoded=android.util.Base64.encodeToString(png.readBytes(),android.util.Base64.NO_WRAP)
                 "<section><h2>"+esc(chartTitlePtBr(key,s))+"</h2><img alt=\""+esc(chartTitlePtBr(key,s))+"\" style=\"max-width:100%;height:auto\" src=\"data:image/png;base64,"+encoded+"\"/></section>"
             }.getOrNull()
@@ -366,8 +363,8 @@ object Phase9ReportExporter {
             val sa=payload.photometryA
             val sb=payload.photometryB
             txt(c,p,"Tipo IES / alcance / cutoff / CIE",38f,650f,9f,true)
-            txt(c,p,"A: "+(sa.iesType?:"N/A")+" / "+(sa.longitudinalReach?:"N/A")+" / "+sa.cutoffClass+" / "+sa.cieFluxCode,38f,670f,7f)
-            txt(c,p,"B: "+(sb.iesType?:"N/A")+" / "+(sb.longitudinalReach?:"N/A")+" / "+sb.cutoffClass+" / "+sb.cieFluxCode,38f,688f,7f)
+            txt(c,p,"A: "+(sa.iesType?:"NÃO INFORMADO")+" / "+(sa.longitudinalReach?:"NÃO INFORMADO")+" / "+sa.cutoffClass+" / "+sa.cieFluxCode,38f,670f,7f)
+            txt(c,p,"B: "+(sb.iesType?:"NÃO INFORMADO")+" / "+(sb.longitudinalReach?:"NÃO INFORMADO")+" / "+sb.cutoffClass+" / "+sb.cieFluxCode,38f,688f,7f)
             txt(c,p,"Zonas angulares e LCS detalhadas no CSV.",38f,720f,8f)
         }
         page("ZONAS FOTOMÉTRICAS E CLASSIFICAÇÃO") { c,p ->
@@ -665,7 +662,7 @@ object Phase9ReportExporter {
         else -> "Gráfico fotométrico"
     }
 
-    fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions):File{
+    fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions,payload: ReportPayload? = null):File{
         val r=requireNotNull(s.result);val bm=Bitmap.createBitmap(2400,1600,Bitmap.Config.ARGB_8888);val c=Canvas(bm);c.drawColor(Color.WHITE);c.save();c.scale(2f,2f);val p=Paint(Paint.ANTI_ALIAS_FLAG)
         txt(c,p,"SimIlu • "+chartTitlePtBr(chart,s),32f,40f,22f,true)
         when(chart){
@@ -674,7 +671,7 @@ object Phase9ReportExporter {
             "map_a"->heat(c,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o,s.roadConfig)
             "map_b"->heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,70f,90f,1060f,620f,o,s.roadConfig)
             "map_difference"->{if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])};heat(c,p,d,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o,s.roadConfig)}else txt(c,p,"Grades A e B incompativeis",70f,120f,12f,true)}
-            "profiles"->{val pa=ComparisonAnalytics.profiles(r.a);val pb=ComparisonAnalytics.profiles(r.b);txt(c,p,"Perfil longitudinal",70f,78f,12f,true);line(c,p,listOf(pa.longitudinal,pb.longitudinal),70f,88f,1060f,190f,s.roadConfig.spacing,"posição longitudinal (m)",listOf(s.nameA,s.nameB));txt(c,p,"Perfil transversal sob poste",70f,300f,12f,true);line(c,p,listOf(pa.underPole,pb.underPole),70f,310f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB));txt(c,p,"Perfil transversal no meio do vão",70f,522f,12f,true);line(c,p,listOf(pa.midSpan,pb.midSpan),70f,532f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB))}
+            "profiles"->{val pa=payload?.profilesA ?: ComparisonAnalytics.profiles(r.a);val pb=payload?.profilesB ?: ComparisonAnalytics.profiles(r.b);txt(c,p,"Perfil longitudinal",70f,78f,12f,true);line(c,p,listOf(pa.longitudinal,pb.longitudinal),70f,88f,1060f,190f,s.roadConfig.spacing,"posição longitudinal (m)",listOf(s.nameA,s.nameB));txt(c,p,"Perfil transversal sob poste",70f,300f,12f,true);line(c,p,listOf(pa.underPole,pb.underPole),70f,310f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB));txt(c,p,"Perfil transversal no meio do vão",70f,522f,12f,true);line(c,p,listOf(pa.midSpan,pb.midSpan),70f,532f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB))}
         }
         c.restore();val fileKey=when(chart){"polar"->"diagrama-polar";"cartesian"->"diagrama-cartesiano";"isocandela_a"->"isocandela-a";"isocandela_b"->"isocandela-b";"map_a"->"mapa-a";"map_b"->"mapa-b";"map_difference"->"diferenca-mapas";"profiles"->"perfis";else->"grafico"};val f=File(context.cacheDir,"similu-grafico-"+fileKey+".png");FileOutputStream(f).use{bm.compress(Bitmap.CompressFormat.PNG,100,it)};bm.recycle();return f
     }
