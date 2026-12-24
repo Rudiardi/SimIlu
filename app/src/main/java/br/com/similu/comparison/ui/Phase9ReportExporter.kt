@@ -206,7 +206,7 @@ object Phase9ReportExporter {
     private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float){rs.forEachIndexed{i,r->val yy=y+i*h;p.color=if(i%2==0)0xFFF0F2F6.toInt()else Color.WHITE;c.drawRect(x,yy-11f,x+w,yy+4f,p);txt(c,p,r.label,x+3f,yy,7f);txt(c,p,n(r.valueA),x+275f,yy,7f);txt(c,p,n(r.valueB),x+355f,yy,7f);txt(c,p,n(r.deltaAbsolute),x+440f,yy,7f)};p.color=Color.BLACK}
     private fun line(c:Canvas,p:Paint,ss:List<List<Double>>,x:Float,y:Float,w:Float,h:Float,xLength:Double,xLabel:String){
         val max=ss.flatten().maxOrNull()?.coerceAtLeast(1e-9)?:1.0
-        val plotHeight=h-35f
+        val plotHeight=h-60f
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{ChartAnnotations.formatPtBr(xLength*it/4.0)},
             (0..4).map{ChartAnnotations.formatPtBr(max*it/4.0)},xLabel,"iluminancia (lx)",8f)
         ss.forEachIndexed{si,v->if(v.size>1){
@@ -217,7 +217,7 @@ object Phase9ReportExporter {
             };c.drawPath(path,p)
         }}
         p.style=Paint.Style.FILL
-        ChartAnnotations.drawLegend(c,p,x,y+h-18f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf("A","B"),"lx")
+        ChartAnnotations.drawLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf("A","B"),"lx")
     }
     private fun color(t:Float):Int {
         val v = t.coerceIn(0f,1f) * (palette.size - 1)
@@ -231,7 +231,7 @@ object Phase9ReportExporter {
 
     private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions,config:br.com.similu.photometry.RoadConfig){
         if(nx<=0||ny<=0||v.size<nx*ny)return
-        val max=o.reachThresholdLux.coerceAtLeast(.01);val plotHeight=h-36f;val cw=w/nx;val ch=plotHeight/ny
+        val max=o.reachThresholdLux.coerceAtLeast(.01);val plotHeight=h-55f;val cw=w/nx;val ch=plotHeight/ny
         for(iy in 0 until ny)for(ix in 0 until nx){
             val z=v[iy*nx+ix].coerceAtLeast(0.0);val t=if(o.logarithmicScale)ln(1+z)/ln(1+max)else z/max
             p.color=color(t.toFloat());c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)
@@ -240,7 +240,7 @@ object Phase9ReportExporter {
         val worldW=config.roadWidth+2.0*config.sidewalkWidth;val worldL=4.0*config.spacing
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{ChartAnnotations.formatPtBr(worldW*it/4.0)},
             (0..4).map{ChartAnnotations.formatPtBr(worldL*it/4.0)},"x transversal (m)","y longitudinal (m)",7f)
-        ChartAnnotations.drawLegend(c,p,x,y+h-23f,w,palette,listOf("0","25","50","75","100"),"lux")
+        ChartAnnotations.drawLegend(c,p,x,y+h-31f,w,palette,listOf("0","25","50","75","100"),"lux")
     }
 
     private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){val peak=ies.candela.maxOf{it.maxOrNull()?:0.0}.times(ies.candelaMultiplier).coerceAtLeast(1e-9);val cw=w/ies.horizontalAngles.size;val ch=h/ies.verticalAngles.size;ies.horizontalAngles.indices.forEach{ci->ies.verticalAngles.indices.forEach{gi->p.color=color((ies.candela[ci][gi]*ies.candelaMultiplier/peak).toFloat());c.drawRect(x+ci*cw,y+h-(gi+1)*ch,x+(ci+1)*cw,y+h-gi*ch,p)}};p.color=Color.BLACK;p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);p.style=Paint.Style.FILL}
@@ -268,7 +268,7 @@ object Phase9ReportExporter {
     private fun cartesian(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float){
         val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
         val peak=ps.maxOf{pair->pair.first.candela.maxOf{row->row.maxOrNull()?:0.0}*pair.first.candelaMultiplier*1000.0/pair.first.effectiveFluxLumens().coerceAtLeast(1e-9)}.coerceAtLeast(1e-9)
-        val plotHeight=h-34f
+        val plotHeight=h-60f
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map { "${it * 45}°" },
             (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"angulo gamma (°)","intensidade (cd/klm)",8f)
         ps.forEach{(ies,col)->
@@ -281,7 +281,7 @@ object Phase9ReportExporter {
             };c.drawPath(path,p)
         }
         p.style=Paint.Style.FILL
-        ChartAnnotations.drawLegend(c,p,x,y+h-18f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
+        ChartAnnotations.drawLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
     }
     fun createChartPng
     fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions):File{
