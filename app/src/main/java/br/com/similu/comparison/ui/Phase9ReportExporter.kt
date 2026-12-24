@@ -251,7 +251,7 @@ object Phase9ReportExporter {
     }
 
     private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){
-        val values=ies.candela.flatten()
+        val values=ies.candela.asSequence().flatMap { row -> row.asSequence() }.toList()
         if(ies.horizontalAngles.isEmpty()||ies.verticalAngles.isEmpty()||values.isEmpty()){
             txt(c,p,"Matriz de candelas vazia ou indisponível",x,y+16f,9f);return
         }
