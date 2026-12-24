@@ -98,14 +98,17 @@ class MainActivity : ComponentActivity() {
         var metrics by remember { mutableStateOf<Metrics?>(null) }; var busy by remember { mutableStateOf(false) }
         var resultsStale by remember { mutableStateOf(false) }
         var calculationRequest by remember { mutableIntStateOf(0) }
-        var calculationDelay by remember { mutableLongStateOf(2000L) }
+        var calculationDelay by remember { mutableLongStateOf(br.com.similu.settings.normalCalculationDelayMs(persistedSettings)) }
         var manualCalculation by remember { mutableStateOf(false) }
         fun requestAutomaticCalculation(delayMs: Long? = null) {
             calculationDelay = delayMs ?: br.com.similu.settings.normalCalculationDelayMs(persistedSettings)
             manualCalculation = false
             calculationRequest++
         }
-        fun markTextEdited() { resultsStale = true }
+        fun markTextEdited() {
+            resultsStale = true
+            requestAutomaticCalculation(br.com.similu.settings.normalCalculationDelayMs(persistedSettings))
+        }
         var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }; var previewCollapsed by remember { mutableStateOf(false) }; val controlsScrollState = rememberScrollState(); var previousControlsScroll by remember { mutableIntStateOf(0) }
         LaunchedEffect(controlsScrollState.value) { val current = controlsScrollState.value; if (current > previousControlsScroll + 3) previewCollapsed = true else if (current < previousControlsScroll - 3) previewCollapsed = false; previousControlsScroll = current }
         val imeVisible = WindowInsets.isImeVisible
@@ -270,7 +273,7 @@ class MainActivity : ComponentActivity() {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Calçada (m)", sidewalk, Modifier.weight(1f), 0f..10f) { sidewalk = it; markTextEdited() }; NumericField("Recuo (m)", offset, Modifier.weight(1f), 0f..5f) { offset = it; markTextEdited() } }
                                 NumericField("Canteiro central (m)", median, Modifier.fillMaxWidth(), 0f..20f) { median = it; markTextEdited() }
                                 OutlinedButton(onClick = { val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED; if (gpsRunning) { tracker.stop(); gpsRunning = false; gpsDone = true } else if (fine || coarse) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) { Text(if (gpsRunning) "Finalizar caminhada • " + "%.1f".format(gpsMeters) + " m" else "Medir vão entre postes por GPS") }
-                                if (gpsDone && gpsMeters >= 2.0) SimIluActionButton(4, "Aplicar distância medida ao vão", { spacing = gpsMeters.toFloat().coerceIn(2f, 200f); gpsDone = false })
+                                if (gpsDone && gpsMeters >= 2.0) SimIluActionButton(4, "Aplicar distância medida ao vão", { spacing = gpsMeters.toFloat().coerceIn(2f, 200f); gpsDone = false; requestAutomaticCalculation() })
                                 gpsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
                             }
                         }

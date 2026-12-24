@@ -8,6 +8,12 @@ class CalculationDelayPolicyTest {
         assertEquals(5_000L, normalCalculationDelayMs(PersistedSettings(normalDelayMs = 5_000)))
     }
 
+    @Test fun persistedNormalDelayCanBeChangedAndIsUsedByBothScreens() {
+        val settings = PersistedSettings(normalDelayMs = 5_000)
+        assertEquals(5_000L, normalCalculationDelayMs(settings))
+        assertEquals(2_000L, normalCalculationDelayMs(PersistedSettings(normalDelayMs = 2_000)))
+    }
+
     @Test fun persistedRotationDelayIsUsedForNinetyDegreeChanges() {
         assertEquals(1_000L, rotationCalculationDelayMs(PersistedSettings(rotationDelayMs = 1_000)))
     }

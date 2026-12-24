@@ -103,7 +103,7 @@ fun CompareScreen(
         }
     }
 
-    fun updateCalculationParameters(autoDelayMs: Long? = null, transform: (CompareTabState) -> CompareTabState) {
+    fun updateCalculationParameters(autoDelayMs: Long? = br.com.similu.settings.normalCalculationDelayMs(persistedSettings), transform: (CompareTabState) -> CompareTabState) {
         calculationJob?.cancel()
         calculationJob = null
         spanSweepJob?.cancel()
