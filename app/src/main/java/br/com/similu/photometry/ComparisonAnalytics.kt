@@ -21,6 +21,14 @@ data class DistributionData(val thresholds: List<Double>, val areaPercentAtOrAbo
 data class SpanSweepPoint(val spacing: Double, val emA: Double, val eminA: Double, val u0A: Double, val emB: Double, val eminB: Double, val u0B: Double, val udA: Double, val udB: Double)
 
 object ComparisonAnalytics {
+    /** Percentual de pontos da grade da pista em que A supera B; calçadas não entram no denominador. */
+    fun percentAreaWhereAGreaterThanB(a: Metrics, b: Metrics): Double? {
+        if (a.nx <= 0 || a.ny <= 0 || a.nx != b.nx || a.ny != b.ny ||
+            a.grid.size < a.nx * a.ny || b.grid.size < b.nx * b.ny) return null
+        val count = a.nx * a.ny
+        return 100.0 * (0 until count).count { a.grid[it] > b.grid[it] } / count
+    }
+
     fun indicators(metrics: Metrics, ies: Photometry, config: RoadConfig, fluxFactor: Double, inputPowerW: Double?): ComparisonIndicators {
         val flux = ies.effectiveFluxLumens() * fluxFactor.coerceAtLeast(0.0)
         val power = inputPowerW?.takeIf { it > 0.0 }
