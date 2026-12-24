@@ -1,5 +1,7 @@
 package br.com.similu.settings.ui
 import br.com.similu.ui.SimIluChip
+import br.com.similu.ui.SimIluActionButton
+import br.com.similu.ui.SimIluEmphasis
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
