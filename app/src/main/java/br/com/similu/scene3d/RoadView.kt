@@ -12,6 +12,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.*
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicReference
 
 class RoadView(context: Context) : GLSurfaceView(context) {
@@ -182,14 +183,22 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     private var heatTextureIds=IntArray(2)
     private var heatSignature=0
     private var heatMetrics: Metrics? = null
+    @Volatile private var isShutdown = false
     private val heatExecutor = Executors.newSingleThreadExecutor()
     private val pendingHeatPixels = AtomicReference<HeatPixels?>(null)
     @Volatile private var heatGeneration = 0
     @Volatile public var requestFrame: (() -> Unit)? = null
     private data class HeatPixels(val generation: Int, val width: Int, val height: Int, val bytes: ByteBuffer)
     private var aspect=1f
-    fun invalidateHeatmap() { heatSignature = 0; heatMetrics = null; heatGeneration++ }
+    fun invalidateHeatmap() {
+        if (isShutdown) return
+        heatSignature = 0
+        heatMetrics = null
+        heatGeneration++
+    }
     fun shutdown() {
+        if (isShutdown) return
+        isShutdown = true
         heatGeneration++
         pendingHeatPixels.set(null)
         requestFrame = null
@@ -381,11 +390,14 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val m = metrics ?: return
         val nx=m.visualNx; val ny=m.visualNy
         if (nx<2 || ny<2 || m.visualGrid.size<nx*ny || m.visualX.size<nx || m.visualY.size<ny) return
-        if (heatMetrics !== m && heatSignature == 0) {
+        if (!isShutdown && heatMetrics !== m && heatSignature == 0) {
             heatMetrics = m
             val generation = ++heatGeneration
             val snapshot = m
-            heatExecutor.execute {
+            try {
+                heatExecutor.execute task@{
+                    if (isShutdown) return@task
+                    try {
                 val outW=min(2048,max(512,nx*4)); val outH=min(2048,max(512,ny*4))
                 val pixels=ByteBuffer.allocateDirect(outW*outH*4)
                 val stops=arrayOf(
@@ -421,12 +433,19 @@ private class RoadRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 pixels.position(0)
-                if (generation == heatGeneration) {
+                if (!isShutdown && generation == heatGeneration) {
                     pendingHeatPixels.set(HeatPixels(generation,outW,outH,pixels))
-                    requestFrame?.invoke()
+                    if (!isShutdown) requestFrame?.invoke()
                 }
+                    } catch (_: Exception) {
+                        if (generation == heatGeneration) pendingHeatPixels.set(null)
+                    }
+                }
+            } catch (_: RejectedExecutionException) {
+                // A view liberada pode receber o último frame da fila GL; não reenvia tarefas.
             }
         }
+        if (isShutdown) return
         val ready=pendingHeatPixels.get()
         if (ready != null && ready.generation == heatGeneration) {
             if (heatTextureIds[0]==0) GLES20.glGenTextures(1,heatTextureIds,0)

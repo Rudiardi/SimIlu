@@ -1372,15 +1372,17 @@ private fun HeatmapPanel(
             logarithmic = logarithmic, selectedIndex = selectedIndex)
     }
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
-    val renderWidth = 768
-    val renderHeight = if (canvasSize.value.width > 0 && canvasSize.value.height > 0)
-        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 2048) else 768
-    val bitmap by produceState<Bitmap?>(null, signature, canvasSize.value) {
-        value = if (canvasSize.value.width <= 0 || canvasSize.value.height <= 0) null else withContext(Dispatchers.Default) {
-            MapBitmapRenderer.heatmap(values, nx, ny, config, selectedIndex, logarithmic, dashedContours, renderWidth, renderHeight)
-        }
+    val renderWidth = canvasSize.value.width.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
+    val renderHeight = if (renderWidth > 0 && canvasSize.value.height > 0)
+        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 1536) else 0
+    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value) {
+        value = if (renderWidth <= 0 || renderHeight <= 0) null else runCatching {
+            withContext(Dispatchers.Default) {
+                MapBitmapRenderer.heatmap(values, nx, ny, config, selectedIndex, logarithmic, dashedContours, renderWidth, renderHeight)
+            }
+        }.onFailure { if (it is CancellationException) throw it }
     }
-    DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
+    val bitmap = bitmapResult?.getOrNull()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp, maxLines = 1)
         Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
@@ -1398,10 +1400,11 @@ private fun HeatmapPanel(
                     }
                 }
             }) {
-            bitmap?.takeIf { !it.isRecycled }?.let {
+            bitmap?.let {
                 drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
             }
         }
+        if (bitmapResult?.isFailure == true) MapRenderFailureCard()
     }
 }
 @Composable
@@ -1414,15 +1417,17 @@ private fun ComparisonMapCanvas(
             config.roadWidth, config.spacing, config.mountingHeight, "CORTINA", logarithmic, selectedIndex, config.sidewalkWidth)
     }
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
-    val renderWidth = 768
-    val renderHeight = if (canvasSize.value.width > 0 && canvasSize.value.height > 0)
-        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 2048) else 768
-    val bitmap by produceState<Bitmap?>(null, signature, canvasSize.value) {
-        value = if (canvasSize.value.width <= 0 || canvasSize.value.height <= 0) null else withContext(Dispatchers.Default) {
-            MapBitmapRenderer.curtain(a, b, nx, ny, config, selectedIndex, curtain, logarithmic, renderWidth, renderHeight)
-        }
+    val renderWidth = canvasSize.value.width.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
+    val renderHeight = if (renderWidth > 0 && canvasSize.value.height > 0)
+        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 1536) else 0
+    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value) {
+        value = if (renderWidth <= 0 || renderHeight <= 0) null else runCatching {
+            withContext(Dispatchers.Default) {
+                MapBitmapRenderer.curtain(a, b, nx, ny, config, selectedIndex, curtain, logarithmic, renderWidth, renderHeight)
+            }
+        }.onFailure { if (it is CancellationException) throw it }
     }
-    DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
+    val bitmap = bitmapResult?.getOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp)
         Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
@@ -1446,10 +1451,11 @@ private fun ComparisonMapCanvas(
                     onCurtainChange((change.position.x / size.width).coerceIn(0.05f, 0.95f))
                 }
             }) {
-            bitmap?.takeIf { !it.isRecycled }?.let {
+            bitmap?.let {
                 drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
             }
         }
+        if (bitmapResult?.isFailure == true) MapRenderFailureCard()
     }
 }
 @Composable
@@ -1463,15 +1469,18 @@ private fun HeatmapDifferenceCanvas(
             if (ratio) "RAZAO" else "DIFERENCA", logarithmic, selectedIndex, config.sidewalkWidth)
     }
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
-    val renderWidth = 768
-    val renderHeight = if (canvasSize.value.width > 0 && canvasSize.value.height > 0)
-        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 2048) else 768
-    val bitmap by produceState<Bitmap?>(null, signature, canvasSize.value) {
-        value = if (canvasSize.value.width <= 0 || canvasSize.value.height <= 0) null else withContext(Dispatchers.Default) {
-            MapBitmapRenderer.difference(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic, renderWidth, renderHeight)
-        }
+    val renderWidth = canvasSize.value.width.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
+    val renderHeight = if (renderWidth > 0 && canvasSize.value.height > 0)
+        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 1536) else 0
+    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value) {
+        value = if (renderWidth <= 0 || renderHeight <= 0) null else runCatching {
+            withContext(Dispatchers.Default) {
+                MapBitmapRenderer.difference(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic, renderWidth, renderHeight)
+            }
+        }.onFailure { if (it is CancellationException) throw it }
     }
-    DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
+    val bitmap = bitmapResult?.getOrNull()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
         .pointerInput(nx, ny, config) {
             detectTapGestures { tap ->
@@ -1487,11 +1496,23 @@ private fun HeatmapDifferenceCanvas(
                 }
             }
         }) {
-        bitmap?.takeIf { !it.isRecycled }?.let {
+        bitmap?.let {
             drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
         }
     }
+    if (bitmapResult?.isFailure == true) MapRenderFailureCard()
+    }
 }
+@Composable
+private fun MapRenderFailureCard() {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1D24)), modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Não foi possível renderizar o mapa. Tente alternar a visualização ou reabrir a seção Via.",
+            color = Color(0xFFFFC6C6), fontSize = 10.sp, modifier = Modifier.padding(10.dp)
+        )
+    }
+}
+
 private fun DrawScope.drawPhotometricGrid(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, selectedIndex: Int?, logarithmic: Boolean = false) {
     if (nx <= 1 || ny <= 1 || values.size < nx * ny) return
     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
