@@ -34,6 +34,16 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         renderer3d.shutdown()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        onResume()
+    }
+
+    override fun onDetachedFromWindow() {
+        onPause()
+        super.onDetachedFromWindow()
+    }
+
     fun setMetrics(m: Metrics?) {
         if (renderer3d.metrics !== m) {
             renderer3d.metrics = m

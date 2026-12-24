@@ -205,12 +205,12 @@ fun CompareScreen(
 
     val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { loadPhotometry(it, context.contentResolver, scope, { p, n ->
-            updateCalculationParameters(2000L) { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }
+            updateCalculationParameters(2000L) { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), selectedMapIndex = null) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
     val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { loadPhotometry(it, context.contentResolver, scope, { p, n ->
-            updateCalculationParameters(2000L) { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty()) }
+            updateCalculationParameters(2000L) { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), selectedMapIndex = null) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
 
