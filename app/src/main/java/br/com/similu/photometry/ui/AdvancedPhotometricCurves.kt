@@ -66,10 +66,15 @@ fun AdvancedPhotometricCurves(a: Photometry, b: Photometry, mountingHeight: Doub
                 val p = photometries[index]
                 val factor = if (normalized && p.effectiveFluxLumens() > 0.0) 1000.0 / p.effectiveFluxLumens() else 1.0
                 val step = if (smooth) 0.5 else 1.0
-                (0..(180.0 / step).toInt()).map { n ->
+                val right = (0..(180.0 / step).toInt()).map { n ->
                     val gamma = n * step
                     p.intensity(trace.c, gamma) * factor to gamma
                 }
+                val left = (0..(180.0 / step).toInt()).map { n ->
+                    val gamma = n * step
+                    p.intensity((trace.c + 180.0) % 360.0, gamma) * factor to gamma
+                }
+                right to left
             }
         }
     }
@@ -186,11 +191,11 @@ private fun ToggleTrace(label: String, checked: Boolean, color: Color, onClick: 
 
 @Composable
 private fun PolarPlot(
-    data: List<List<Pair<Double, Double>>>, traces: List<Trace>, normalized: Boolean,
+    data: List<Pair<List<Pair<Double, Double>>, List<Pair<Double, Double>>>>, traces: List<Trace>, normalized: Boolean,
     references: Boolean, beam: Boolean, antialias: Boolean, cursor: Float, side: Int,
     onCursor: (Float, Int) -> Unit
 ) {
-    val peak = data.flatten().maxOfOrNull { it.first }?.coerceAtLeast(1.0) ?: 1.0
+    val peak = data.flatMap { it.first + it.second }.maxOfOrNull { it.first }?.coerceAtLeast(1.0) ?: 1.0
     val step = niceStep(peak)
     Canvas(Modifier.fillMaxWidth().height(300.dp).pointerInput(Unit) {
         detectTapGestures { p ->
@@ -221,9 +226,9 @@ private fun PolarPlot(
         }
         data.forEachIndexed { index, series ->
             if (traces[index].visible) {
-                for (sideSign in listOf(1f, -1f)) {
+                listOf(1f to series.first, -1f to series.second).forEach { (sideSign, samples) ->
                     val path = Path()
-                    series.forEachIndexed { sample, pair ->
+                    samples.forEachIndexed { sample, pair ->
                         val rad = Math.toRadians(pair.second)
                         val r = (pair.first / peak).coerceIn(0.0, 1.0) * radius
                         val point = Offset(cx + sideSign * r * sin(rad).toFloat(), cy + r * cos(rad).toFloat())
