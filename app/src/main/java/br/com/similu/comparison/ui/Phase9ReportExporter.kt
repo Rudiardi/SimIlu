@@ -269,7 +269,7 @@ object Phase9ReportExporter {
         val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
         val peak=ps.maxOf{pair->pair.first.candela.maxOf{row->row.maxOrNull()?:0.0}*pair.first.candelaMultiplier*1000.0/pair.first.effectiveFluxLumens().coerceAtLeast(1e-9)}.coerceAtLeast(1e-9)
         val plotHeight=h-34f
-        ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{"$it".let{(it*45).toString()+"°"}},
+        ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map { "${it * 45}°" },
             (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"angulo gamma (°)","intensidade (cd/klm)",8f)
         ps.forEach{(ies,col)->
             val factor=1000.0/ies.effectiveFluxLumens().coerceAtLeast(1e-9)
