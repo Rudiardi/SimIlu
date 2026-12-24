@@ -687,20 +687,25 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
             SimIluSegmentedBar(listOf(SimIluSegmentOption(5,"Lado a lado",CompareMapMode.LADO_A_LADO.name),SimIluSegmentOption(14,"Cortina",CompareMapMode.CORTINA.name),SimIluSegmentOption(6,"Diferença",CompareMapMode.DIFERENCA.name),SimIluSegmentOption(11,"Razão A/B",CompareMapMode.RAZAO.name)),state.mapMode.name,{v->CompareMapMode.values().firstOrNull{it.name==v}?.let{m->vm.update{it.copy(mapMode=m)}}},true,Modifier.fillMaxWidth())
         }
         if (!show3d) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SimIluChip("Escala log", state.logarithmicMapScale, { vm.update { it.copy(logarithmicMapScale = !it.logarithmicMapScale) } })
+            Text(if (state.logarithmicMapScale) "Níveis: 0,5 • 1 • 2 • 5 • 10 • 20 • 30 lx"
+                else "Escala fixa DIALux: 0–10 lx", color = Muted, fontSize = 8.sp)
+        }
         when (state.mapMode) {
             CompareMapMode.LADO_A_LADO -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeatmapPanel("A • " + state.nameA, a.visualGrid, a.visualNx, a.visualNy, Modifier.weight(1f),
-                        state.roadConfig, selectedIndex = index, dashedContours = false, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
+                        state.roadConfig, selectedIndex = index, dashedContours = false, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                     HeatmapPanel("B • " + state.nameB, b.visualGrid, b.visualNx, b.visualNy, Modifier.weight(1f),
-                        state.roadConfig, selectedIndex = index, dashedContours = true, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
+                        state.roadConfig, selectedIndex = index, dashedContours = true, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 }
                 Text("Escala fixa 0–10 lx • A isolinhas contínuas • B isolinhas tracejadas.", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.CORTINA -> {
                 Slider(value = state.curtainPosition, onValueChange = { value -> vm.update { it.copy(curtainPosition = value) } }, valueRange = 0.05f..0.95f)
                 ComparisonMapCanvas("Cortina A | B", a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig,
-                    selectedIndex = index, curtain = state.curtainPosition, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } }, onCurtainChange = { value -> vm.update { it.copy(curtainPosition = value) } })
+                    selectedIndex = index, curtain = state.curtainPosition, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } }, onCurtainChange = { value -> vm.update { it.copy(curtainPosition = value) } })
                 Text("A à esquerda • B à direita", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.DIFERENCA, CompareMapMode.RAZAO -> {
@@ -708,7 +713,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
                 val difference = if (state.mapMode == CompareMapMode.DIFERENCA)
                     a.visualGrid.indices.map { a.visualGrid[it] - b.visualGrid[it] }
                 else a.visualGrid.indices.map { if (b.visualGrid[it] > 1e-9) a.visualGrid[it] / b.visualGrid[it] else 0.0 }
-                HeatmapDifferenceCanvas(difference, a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index,
+                HeatmapDifferenceCanvas(difference, a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index, state.logarithmicMapScale,
                     { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 if (state.mapMode == CompareMapMode.DIFERENCA) CompactField("Limite ± lx", state.differenceLimitLux,
                     { value -> vm.update { it.copy(differenceLimitLux = value) } })
@@ -719,8 +724,10 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
         if (state.mapMode == CompareMapMode.DIFERENCA || state.mapMode == CompareMapMode.RAZAO) {
             DifferenceLegend()
         } else {
-            DialuxLegend()
+            DialuxLegend(state.logarithmicMapScale)
         }
+        val areaBetter = br.com.similu.photometry.ComparisonAnalytics.percentAreaWhereAGreaterThanB(a, b)
+        areaBetter?.let { Text(String.format(Locale.US, "A > B em %.1f%% da área da pista", it), color = Aqua, fontSize = 10.sp) }
         cursorText?.let { Text(it, color = Aqua, fontSize = 10.sp) }
         Text("Toque no mapa para consultar o mesmo ponto em A e B.", color = Muted, fontSize = 9.sp)
         }
@@ -1152,13 +1159,15 @@ private fun EmptySection(title: String, message: String) {
 }
 
 @Composable
-private fun DialuxLegend() {
+private fun DialuxLegend(logarithmic: Boolean = false) {
     val colors = listOf(Color.Black, Color(0xFF7A00B8), Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color(0xFFFF6B00), Color.Red, Color.White)
+    val labels = if (logarithmic) listOf("0", "0,5", "1", "2", "5", "10", "20", "30", "≥30")
+        else listOf("0", "1,25", "2,5", "3,75", "5", "6,25", "7,5", "8,75", "10")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         colors.forEachIndexed { index, color ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(8.dp).background(color))
-                Text((index * 10 / (colors.size - 1)).toString(), color = Muted, fontSize = 8.sp)
+                Text(labels[index], color = Muted, fontSize = 7.sp)
             }
         }
         Text("lx", color = Muted, fontSize = 8.sp)
@@ -1180,7 +1189,7 @@ private fun DifferenceLegend() {
 @Composable
 private fun HeatmapPanel(
     label: String, values: List<Double>, nx: Int, ny: Int, modifier: Modifier,
-    config: RoadConfig, selectedIndex: Int?, dashedContours: Boolean, onTap: (Int) -> Unit
+    config: RoadConfig, selectedIndex: Int?, dashedContours: Boolean, logarithmic: Boolean = false, onTap: (Int) -> Unit
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp, maxLines = 1)
@@ -1201,8 +1210,8 @@ private fun HeatmapPanel(
                     }
                 }
             }) {
-            drawPhotometricGrid(values, nx, ny, config, selectedIndex)
-            drawContours(values, nx, ny, config, Color.White, dashedContours)
+            drawPhotometricGrid(values, nx, ny, config, selectedIndex, logarithmic)
+            drawContours(values, nx, ny, config, Color.White, dashedContours, logarithmic)
         }
     }
 }
@@ -1210,7 +1219,7 @@ private fun HeatmapPanel(
 @Composable
 private fun ComparisonMapCanvas(
     label: String, a: List<Double>, b: List<Double>, nx: Int, ny: Int, config: RoadConfig,
-    selectedIndex: Int?, curtain: Float, onTap: (Int) -> Unit, onCurtainChange: (Float) -> Unit
+    selectedIndex: Int?, curtain: Float, logarithmic: Boolean = false, onTap: (Int) -> Unit, onCurtainChange: (Float) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp)
@@ -1240,15 +1249,15 @@ private fun ComparisonMapCanvas(
             val scale = minOf(size.width / worldW, size.height / worldL)
             val drawW = worldW * scale; val drawH = worldL * scale
             val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
-            drawPhotometricGrid(a, nx, ny, config, selectedIndex)
+            drawPhotometricGrid(a, nx, ny, config, selectedIndex, logarithmic)
             val divider = left + drawW * curtain
             clipRect(divider, top, left + drawW, top + drawH) {
-                drawPhotometricGrid(b, nx, ny, config, selectedIndex)
+                drawPhotometricGrid(b, nx, ny, config, selectedIndex, logarithmic)
             }
             drawLine(Color.White, androidx.compose.ui.geometry.Offset(divider, top),
                 androidx.compose.ui.geometry.Offset(divider, top + drawH), 2.dp.toPx())
-            drawContours(a, nx, ny, config, Color.White, false)
-            drawContours(b, nx, ny, config, Color.White, true)
+            drawContours(a, nx, ny, config, Color.White, false, logarithmic)
+            drawContours(b, nx, ny, config, Color.White, true, logarithmic)
         }
     }
 }
@@ -1256,7 +1265,7 @@ private fun ComparisonMapCanvas(
 @Composable
 private fun HeatmapDifferenceCanvas(
     values: List<Double>, contourA: List<Double>, contourB: List<Double>, nx: Int, ny: Int, config: RoadConfig, limit: Double, ratio: Boolean,
-    selectedIndex: Int?, onTap: (Int) -> Unit
+    selectedIndex: Int?, logarithmic: Boolean = false, onTap: (Int) -> Unit
 ) {
     Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
         .pointerInput(nx, ny, config) {
@@ -1288,8 +1297,8 @@ private fun HeatmapDifferenceCanvas(
             drawRect(color, androidx.compose.ui.geometry.Offset(left + (index % nx) * cw, top + (index / nx) * ch),
                 androidx.compose.ui.geometry.Size(cw + 0.5f, ch + 0.5f))
         }
-        drawContours(contourA, nx, ny, config, Color.White, false)
-        drawContours(contourB, nx, ny, config, Color.White, true)
+        drawContours(contourA, nx, ny, config, Color.White, false, logarithmic)
+        drawContours(contourB, nx, ny, config, Color.White, true, logarithmic)
         selectedIndex?.let { idx ->
             val x = left + ((idx % nx) + .5f) * cw
             val y = top + ((idx / nx) + .5f) * ch
@@ -1298,7 +1307,7 @@ private fun HeatmapDifferenceCanvas(
     }
 }
 
-private fun DrawScope.drawPhotometricGrid(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, selectedIndex: Int?) {
+private fun DrawScope.drawPhotometricGrid(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, selectedIndex: Int?, logarithmic: Boolean = false) {
     if (nx <= 1 || ny <= 1 || values.size < nx * ny) return
     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
     val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
@@ -1307,11 +1316,18 @@ private fun DrawScope.drawPhotometricGrid(values: List<Double>, nx: Int, ny: Int
     val cw = drawW / nx; val ch = drawH / ny
     val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
     val stops = listOf(Color.Black, Color(0xFF7A00B8), Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color(0xFFFF6B00), Color.Red, Color.White)
+    val logLevels = listOf(0.0, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0)
     for (y in 0 until ny) for (x in 0 until nx) {
-        val v = values[y * nx + x].coerceIn(0.0, 10.0)
-        val t = (v / 10.0 * (stops.size - 1)).toFloat()
-        val i = t.toInt().coerceIn(0, stops.lastIndex - 1)
-        drawRect(androidx.compose.ui.graphics.lerp(stops[i], stops[i + 1], t - i),
+        val v = values[y * nx + x].coerceAtLeast(0.0)
+        val t = if (!logarithmic) (v.coerceAtMost(10.0) / 10.0 * (stops.size - 1))
+        else {
+            val segment = (0 until logLevels.lastIndex).firstOrNull { v <= logLevels[it + 1] } ?: (logLevels.lastIndex - 1)
+            val fraction = ((v - logLevels[segment]) / (logLevels[segment + 1] - logLevels[segment])).coerceIn(0.0, 1.0)
+            (segment + fraction) / (logLevels.size - 1) * (stops.size - 1)
+        }
+        val bounded = t.coerceIn(0.0, (stops.size - 1).toDouble()).toFloat()
+        val i = bounded.toInt().coerceIn(0, stops.lastIndex - 1)
+        drawRect(androidx.compose.ui.graphics.lerp(stops[i], stops[i + 1], bounded - i),
             androidx.compose.ui.geometry.Offset(left + x * cw, top + y * ch),
             androidx.compose.ui.geometry.Size(cw + 0.5f, ch + 0.5f))
     }
@@ -1320,7 +1336,7 @@ private fun DrawScope.drawPhotometricGrid(values: List<Double>, nx: Int, ny: Int
     }
 }
 
-private fun DrawScope.drawContours(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, color: Color, dashed: Boolean) {
+private fun DrawScope.drawContours(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, color: Color, dashed: Boolean, logarithmic: Boolean = false) {
     if (nx < 2 || ny < 2 || values.size < nx * ny) return
     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
     val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
@@ -1329,7 +1345,8 @@ private fun DrawScope.drawContours(values: List<Double>, nx: Int, ny: Int, confi
     val cw = drawW / (nx - 1); val ch = drawH / (ny - 1)
     val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
     val effect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5f, 4f)) else null
-    for (threshold in listOf(1.0, 2.0, 3.0, 5.0, 7.0, 10.0)) {
+    val thresholds = if (logarithmic) listOf(0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0) else listOf(1.0, 2.0, 3.0, 5.0, 7.0, 10.0)
+    for (threshold in thresholds) {
         for (y in 0 until ny - 1) for (x in 0 until nx - 1) {
             val v = listOf(values[y*nx+x], values[y*nx+x+1], values[(y+1)*nx+x+1], values[(y+1)*nx+x])
             val p = listOf(
