@@ -210,7 +210,7 @@ object Phase9ReportExporter {
             append("<style>body{font:14px Arial,sans-serif;color:#172033;margin:28px;line-height:1.45}h1,h2{color:#172554}table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e8edf5}.warn{background:#fff2cc;padding:10px;border-left:4px solid #d99a00}.muted{color:#475569}</style></head><body>")
             append("<h1>Relatório técnico de iluminação viária</h1><p>"+esc(o.company)+" • "+esc(o.project)+" • "+esc(o.responsible)+" • CREA/CAU: "+esc(o.responsibleCrea.ifBlank { "NÃO INFORMADO" })+" • ART/RRT: "+esc(o.artNumber.ifBlank { "NÃO INFORMADO" })+"</p>")
             append("<h2>Premissas e completude</h2><table>")
-            listOf("Norma / classe" to m.normLabel,"MF A" to m.mfA.ifBlank{"NÃO INFORMADO"},"MF B" to m.mfB.ifBlank{"NÃO INFORMADO"},"Horas anuais" to (m.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa" to (m.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")).forEach{append("<tr><th>"+esc(it.first)+"</th><td>"+esc(it.second)+"</td></tr>")}
+            listOf("Norma / classe" to m.normLabel,"Responsável" to m.responsible.ifBlank{"NÃO INFORMADO"},"CREA/CAU" to m.responsibleCrea.ifBlank{"NÃO INFORMADO"},"ART/RRT" to m.artNumber.ifBlank{"NÃO INFORMADO"},"Pavimento" to m.pavement.ifBlank{"NÃO INFORMADO"},"MF A" to (if(m.maintenanceAStatus==ReportCompleteness.PRESENT)m.mfA else "NÃO INFORMADO"),"MF B" to (if(m.maintenanceBStatus==ReportCompleteness.PRESENT)m.mfB else "NÃO INFORMADO"),"Horas anuais" to (m.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa" to (m.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")).forEach{append("<tr><th>"+esc(it.first)+"</th><td>"+esc(it.second)+"</td></tr>")}
             append("</table><p>Geometria: pista "+g.roadWidth+" m; vão "+g.spacing+" m; altura "+g.mountingHeight+" m; calçada "+g.sidewalkWidth+" m; arranjo "+g.arrangement+"; implantação "+g.polePlacement+"; sentidos "+g.trafficDirections+"; faixas/sentido "+g.lanesPerDirection+".</p>")
             append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs || indA.kwPerKm==null || indB.kwPerKm==null)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "estimado com os parâmetros informados.")+" "+esc(deltaNote(o.deltaConvention))+" Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
             append("<h2>Métricas comparativas</h2><table><thead><tr><th>Métrica</th><th>Unidade</th><th>Luminária A</th><th>Luminária B</th><th>"+deltaLabel(o.deltaConvention)+"</th><th>Melhor</th></tr></thead><tbody>")
@@ -442,7 +442,8 @@ object Phase9ReportExporter {
         ss.forEachIndexed{si,v->if(v.size>1){
             p.color=if(si==0)0xFFE34B4B.toInt()else 0xFF2678D5.toInt();p.strokeWidth=1.8f;p.style=Paint.Style.STROKE
             val path=Path();v.forEachIndexed{i,z->
-                val px=x+w*i/(v.size-1).toFloat();val py=y+plotHeight-plotHeight*(z/max).toFloat()
+                val safeZ=z.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+                val px=x+w*i/(v.size-1).toFloat();val py=y+plotHeight-plotHeight*(safeZ/max).toFloat()
                 if(i==0)path.moveTo(px,py)else path.lineTo(px,py)
             };c.drawPath(path,p)
         }}
@@ -500,7 +501,7 @@ object Phase9ReportExporter {
         val peak=values.maxOrNull()?.times(ies.candelaMultiplier*1000.0/flux)?.coerceAtLeast(1e-9)?:1e-9
         val plotHeight=h-58f;val cw=w/ies.horizontalAngles.size;val ch=plotHeight/ies.verticalAngles.size
         ies.horizontalAngles.indices.forEach{ci->ies.verticalAngles.indices.forEach{gi->
-            val cd=ies.candela.getOrNull(ci)?.getOrNull(gi)?:0.0
+            val cd=(ies.candela.getOrNull(ci)?.getOrNull(gi)?:0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
             p.color=color((cd*ies.candelaMultiplier*1000.0/flux/peak).toFloat())
             c.drawRect(x+ci*cw,y+plotHeight-(gi+1)*ch,x+(ci+1)*cw,y+plotHeight-gi*ch,p)
         }}
@@ -524,7 +525,7 @@ object Phase9ReportExporter {
         for(angle in 0..360 step 45){val rad=Math.toRadians(angle.toDouble()-90.0);c.drawText("$angle°",cx+cos(rad).toFloat()*(r+12f),cy+sin(rad).toFloat()*(r+12f),label)}
         ps.forEach{(ies,col)->
             val flux=ies.effectiveFluxLumens().coerceAtLeast(1e-9);val factor=1000.0/flux
-            val raw=(0..360 step 2).map{g->(ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5*factor}
+            val raw=(0..360 step 2).map{g->((ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5*factor).takeIf { it.isFinite() && it > 0.0 } ?: 0.0}
             val values=if(smooth)raw.indices.map{i->(raw[(i-1).coerceAtLeast(0)]+2.0*raw[i]+raw[(i+1).coerceAtMost(raw.lastIndex)])/4.0}else raw
             p.color=col;p.strokeWidth=1.6f;p.style=Paint.Style.STROKE
             val path=Path();values.forEachIndexed{i,cd->val rr=(cd/peak).coerceIn(0.0,1.0).toFloat()*r;val angle=Math.toRadians(i*2.0-90.0);val px=cx+cos(angle).toFloat()*rr;val py=cy+sin(angle).toFloat()*rr;if(i==0)path.moveTo(px,py)else path.lineTo(px,py)}
@@ -543,7 +544,7 @@ object Phase9ReportExporter {
             val factor=1000.0/ies.effectiveFluxLumens().coerceAtLeast(1e-9)
             p.color=col;p.strokeWidth=1.6f;p.style=Paint.Style.STROKE
             val path=Path();(0..180).forEachIndexed{i,g->
-                val cd=(ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5*ies.candelaMultiplier*factor
+                val cd=((ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5*ies.candelaMultiplier*factor).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
                 val px=x+w*i/180f;val py=y+plotHeight-plotHeight*(cd/peak).toFloat()
                 if(i==0)path.moveTo(px,py)else path.lineTo(px,py)
             };c.drawPath(path,p)
