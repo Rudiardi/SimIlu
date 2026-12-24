@@ -180,7 +180,7 @@ object CompareExporter {
         }
         paint.pathEffect = null; paint.style = Paint.Style.FILL
         ChartAnnotations.drawColorLegend(canvas, paint, x, y+h-29f, w, colors,
-            listOf("A • C0/180", "A • C90/270", "B • C0/180", "B • C90/270"), "cd/klm")
+            listOf("${state.nameA.take(9)} • C0/180", "${state.nameA.take(9)} • C90/270", "${state.nameB.take(9)} • C0/180", "${state.nameB.take(9)} • C90/270"), "cd/klm")
     }
 
     private fun interpolateColor(a: Int, b: Int, t: Float): Int {

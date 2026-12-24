@@ -279,6 +279,10 @@ private fun ZoneCumulative(a: PhotometricSummary, b: PhotometricSummary) {
         series(a.zones.map{it.percentOfLuminaireFlux}.runningFold(0.0){acc,v->acc+v}.drop(1),P7A)
         series(b.zones.map{it.percentOfLuminaireFlux}.runningFold(0.0){acc,v->acc+v}.drop(1),P7B)
     }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("A • fluxo acumulado", color = P7A, fontSize = 8.sp)
+        Text("B • fluxo acumulado", color = P7B, fontSize = 8.sp)
+    }
 }
 @Composable
 private fun ZoneTable(a: PhotometricSummary, b: PhotometricSummary) {
