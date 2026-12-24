@@ -201,7 +201,7 @@ object PhotometricAnalysis {
             val angle = Math.toRadians(c + rotationDeg)
             val radius = tan(Math.toRadians(g))
             val y = radius * cos(angle)
-            if (y * directionSign < 0.0 || abs(y) < lower || abs(y) >= upper) continue
+            if (y < 0.0 || abs(y) < lower || abs(y) >= upper) continue
             val x = radius * sin(angle)
             if (x >= 0.0) street = maxOf(street, x) else house = maxOf(house, -x)
         }
