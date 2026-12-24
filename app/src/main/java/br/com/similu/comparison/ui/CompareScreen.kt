@@ -214,6 +214,8 @@ fun CompareScreen(
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
 
+    val isTabletLayout = LocalConfiguration.current.screenWidthDp >= 840
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Bg).imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -273,7 +275,7 @@ fun CompareScreen(
         }
         item {
             val sections = CompareSection.values()
-            if (LocalConfiguration.current.screenWidthDp >= 840) {
+            if (isTabletLayout) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NavigationRail(containerColor = CardBg) {
                         sections.forEach { section ->
@@ -299,7 +301,7 @@ fun CompareScreen(
                 )
             }
         }
-        if (LocalConfiguration.current.screenWidthDp < 840) {
+        if (!isTabletLayout) {
             item(key = "section-content") {
                 CompareSectionContent(state, vm, ::startSpanSweep, { spanSweepJob?.cancel(); vm.update { it.copy(spanSweepRunning = false) } })
             }
