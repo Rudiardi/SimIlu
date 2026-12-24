@@ -137,22 +137,25 @@ fun SettingsScreen() {
 @Composable
 private fun DelaySetting(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
     var text by remember(value) { mutableStateOf(value.toString()) }
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("$label", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
-            OutlinedTextField(
-                value = text,
-                onValueChange = { next ->
-                    val digits = next.filter(Char::isDigit).take(5)
-                    text = digits
-                    digits.toIntOrNull()?.let { onChange(it.coerceIn(range)) }
-                },
-                modifier = Modifier.width(112.dp),
-                label = { Text("Tempo (ms)", fontSize = 10.sp) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
-        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // O rótulo ocupa sua própria linha: não disputa largura com o campo em telas estreitas.
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+        OutlinedTextField(
+            value = text,
+            onValueChange = { next ->
+                val digits = next.filter(Char::isDigit).take(5)
+                text = digits
+                digits.toIntOrNull()?.let { onChange(it.coerceIn(range)) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            suffix = { Text("ms") },
+            supportingText = { Text("Faixa: ${range.first}–${range.last} ms") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
         Slider(
             value = value.toFloat(),
             onValueChange = { onChange(it.toInt().coerceIn(range)) },
