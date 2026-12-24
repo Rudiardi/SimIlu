@@ -1203,7 +1203,9 @@ private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
         Text("IDENTIFICACAO DO RELATORIO", color = Aqua, fontSize = 11.sp)
         OutlinedTextField(prefs.company, { changePrefs(prefs.copy(company = it)) }, label = { Text("Empresa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(prefs.project, { changePrefs(prefs.copy(project = it)) }, label = { Text("Projeto") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(prefs.responsible, { changePrefs(prefs.copy(responsible = it)) }, label = { Text("Responsavel tecnico") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.responsible, { changePrefs(prefs.copy(responsible = it)) }, label = { Text("Responsável técnico") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.responsibleCrea, { changePrefs(prefs.copy(responsibleCrea = it)) }, label = { Text("CREA/CAU (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.artNumber, { changePrefs(prefs.copy(artNumber = it)) }, label = { Text("ART/RRT (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             SimIluActionButton(18, if (prefs.logoUri.isBlank()) "Adicionar logo" else "Trocar logo", { logoPicker.launch(arrayOf("image/*")) }, SimIluEmphasis.Secondary)
             if (prefs.logoUri.isNotBlank()) {
@@ -1218,6 +1220,11 @@ private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
         }
         OutlinedTextField(prefs.standardReference, { changePrefs(prefs.copy(standardReference = it)) }, label = { Text("Norma de referência (ex.: ABNT NBR 5101)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(prefs.lightingClass, { changePrefs(prefs.copy(lightingClass = it)) }, label = { Text("Classe de iluminação (ex.: V2, P2)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.pavement, { changePrefs(prefs.copy(pavement = it)) }, label = { Text("Pavimento (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SimIluChip("Delta A − B", prefs.deltaConvention == "A_MINUS_B", { changePrefs(prefs.copy(deltaConvention = "A_MINUS_B")) })
+            SimIluChip("Delta B − A", prefs.deltaConvention == "B_MINUS_A", { changePrefs(prefs.copy(deltaConvention = "B_MINUS_A")) })
+        }
         OutlinedTextField(prefs.reachThresholdLux, { changePrefs(prefs.copy(reachThresholdLux = it)) }, label = { Text("Limiar de alcance (lx)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             SimIluChip("Escala DIALux", !prefs.logarithmicScale, { changePrefs(prefs.copy(logarithmicScale = false)) })
