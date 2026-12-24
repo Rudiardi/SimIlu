@@ -33,7 +33,7 @@ data class Phase9ReportOptions(
 )
 
 object Phase9ReportExporter {
-    private val palette = intArrayOf(0xFF25205C.toInt(),0xFF3156A6.toInt(),0xFF1698C5.toInt(),0xFF27B7A0.toInt(),0xFF83BD48.toInt(),0xFFE5C83A.toInt(),0xFFEC8730.toInt(),0xFFD83C45.toInt())
+    private val palette = intArrayOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
     private fun n(v:Double?):String = v?.takeIf{it.isFinite()}?.let{String.format(Locale.US,"%.4f",it)} ?: ""
     private fun q(v:String)="\"" + v.replace("\"","\"\"").replace("\n"," ") + "\""
     private fun indicators(s:CompareTabState):Pair<br.com.similu.photometry.ComparisonIndicators,br.com.similu.photometry.ComparisonIndicators>{
@@ -113,7 +113,7 @@ object Phase9ReportExporter {
         val f=File(context.cacheDir,"similu-candelas-cd-klm.csv")
         f.writeText(buildString{append('\uFEFF');appendLine("Luminaria;C (graus);Gamma (graus);Intensidade (cd/klm)")
             listOf("A" to s.iesA!!,"B" to s.iesB!!).forEach{(label,p)->val flux=p.effectiveFluxLumens().coerceAtLeast(1e-9)
-                p.horizontalAngles.forEachIndexed{ci,c->p.verticalAngles.forEachIndexed{gi,g->appendLine(label+";"+n(c)+";"+n(g)+";"+n(p.candela[ci][gi]*p.candelaMultiplier*1000.0/flux))}}}
+                p.horizontalAngles.forEachIndexed{ci,c->p.verticalAngles.forEachIndexed{gi,g->appendLine(label+";"+n(c)+";"+n(g)+";"+n((p.candela.getOrNull(ci)?.getOrNull(gi)?:0.0)*p.candelaMultiplier*1000.0/flux))}}}
         },Charsets.UTF_8);return f
     }
 
@@ -230,20 +230,48 @@ object Phase9ReportExporter {
     }
 
     private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions,config:br.com.similu.photometry.RoadConfig){
-        if(nx<=0||ny<=0||v.size<nx*ny)return
-        val max=o.reachThresholdLux.coerceAtLeast(.01);val plotHeight=h-55f;val cw=w/nx;val ch=plotHeight/ny
+        if(nx<2||ny<2||v.size<nx*ny){txt(c,p,"Grade de iluminância indisponível",x,y+16f,9f);return}
+        val levels = if(o.logarithmicScale) doubleArrayOf(0.0,.5,1.0,2.0,5.0,10.0,20.0,30.0)
+            else doubleArrayOf(0.0,1.25,2.5,3.75,5.0,6.25,7.5,8.75,10.0)
+        val plotHeight=h-58f;val cw=w/nx;val ch=plotHeight/ny
         for(iy in 0 until ny)for(ix in 0 until nx){
-            val z=v[iy*nx+ix].coerceAtLeast(0.0);val t=if(o.logarithmicScale)ln(1+z)/ln(1+max)else z/max
+            val z=v[iy*nx+ix].coerceAtLeast(0.0)
+            val t=if(o.logarithmicScale){
+                val segment=(0 until levels.lastIndex).firstOrNull{z<=levels[it+1]}?:levels.lastIndex-1
+                val fraction=((z-levels[segment])/(levels[segment+1]-levels[segment])).coerceIn(0.0,1.0)
+                (segment+fraction)/(levels.size-1)
+            }else (z/10.0).coerceIn(0.0,1.0)
             p.color=color(t.toFloat());c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)
         }
         p.color=Color.BLACK;p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+plotHeight,p);p.style=Paint.Style.FILL
         val worldW=config.roadWidth+2.0*config.sidewalkWidth;val worldL=4.0*config.spacing
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{ChartAnnotations.formatPtBr(worldW*it/4.0)},
             (0..4).map{ChartAnnotations.formatPtBr(worldL*it/4.0)},"x transversal (m)","y longitudinal (m)",7f)
-        ChartAnnotations.drawLegend(c,p,x,y+h-31f,w,palette,listOf("0","25","50","75","100"),"lux")
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-34f,w,palette,levels.map{ChartAnnotations.formatPtBr(it)},"lx")
     }
 
-    private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){val peak=ies.candela.maxOf{it.maxOrNull()?:0.0}.times(ies.candelaMultiplier).coerceAtLeast(1e-9);val cw=w/ies.horizontalAngles.size;val ch=h/ies.verticalAngles.size;ies.horizontalAngles.indices.forEach{ci->ies.verticalAngles.indices.forEach{gi->p.color=color((ies.candela[ci][gi]*ies.candelaMultiplier/peak).toFloat());c.drawRect(x+ci*cw,y+h-(gi+1)*ch,x+(ci+1)*cw,y+h-gi*ch,p)}};p.color=Color.BLACK;p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);p.style=Paint.Style.FILL}
+    private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){
+        val values=ies.candela.flatten()
+        if(ies.horizontalAngles.isEmpty()||ies.verticalAngles.isEmpty()||values.isEmpty()){
+            txt(c,p,"Matriz de candelas vazia ou indisponível",x,y+16f,9f);return
+        }
+        val flux=ies.effectiveFluxLumens().coerceAtLeast(1e-9)
+        val peak=values.maxOrNull()?.times(ies.candelaMultiplier*1000.0/flux)?.coerceAtLeast(1e-9)?:1e-9
+        val plotHeight=h-58f;val cw=w/ies.horizontalAngles.size;val ch=plotHeight/ies.verticalAngles.size
+        ies.horizontalAngles.indices.forEach{ci->ies.verticalAngles.indices.forEach{gi->
+            val cd=ies.candela.getOrNull(ci)?.getOrNull(gi)?:0.0
+            p.color=color((cd*ies.candelaMultiplier*1000.0/flux/peak).toFloat())
+            c.drawRect(x+ci*cw,y+plotHeight-(gi+1)*ch,x+(ci+1)*cw,y+plotHeight-gi*ch,p)
+        }}
+        p.color=Color.BLACK;p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+plotHeight,p);p.style=Paint.Style.FILL
+        val cMin=ies.horizontalAngles.minOrNull()?:0.0;val cMax=ies.horizontalAngles.maxOrNull()?:360.0
+        val gMin=ies.verticalAngles.minOrNull()?:0.0;val gMax=ies.verticalAngles.maxOrNull()?:180.0
+        ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{"${ChartAnnotations.formatPtBr(cMin+(cMax-cMin)*it/4.0)}°"},
+            (0..4).map{"${ChartAnnotations.formatPtBr(gMin+(gMax-gMin)*it/4.0)}°"},"ângulo C (°)","ângulo γ (°)",7f)
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-34f,w,palette,
+            (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"cd/klm")
+    }
+
     private fun polar(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float,smooth:Boolean=true){
         val cx=x+w/2;val cy=y+h/2;val r=min(w,h)*.40f
         val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
@@ -262,6 +290,7 @@ object Phase9ReportExporter {
             c.drawPath(path,p)
         }
         p.style=Paint.Style.FILL
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-30f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
     }
     private fun cartesian(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float){
         val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
@@ -279,20 +308,32 @@ object Phase9ReportExporter {
             };c.drawPath(path,p)
         }
         p.style=Paint.Style.FILL
-        ChartAnnotations.drawLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
     }
+    private fun chartTitlePtBr(chart:String,s:CompareTabState):String = when(chart){
+        "polar" -> "Diagrama polar — cd/klm"
+        "cartesian" -> "Diagrama cartesiano — cd/klm"
+        "isocandela_a" -> "Mapa de isocandela — ${s.nameA}"
+        "isocandela_b" -> "Mapa de isocandela — ${s.nameB}"
+        "map_a" -> "Mapa de iluminância — A • ${s.nameA}"
+        "map_b" -> "Mapa de iluminância — B • ${s.nameB}"
+        "map_difference" -> "Diferença absoluta de iluminância — lx"
+        "profiles" -> "Perfis de iluminância — lx"
+        else -> "Gráfico fotométrico"
+    }
+
     fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions):File{
         val r=requireNotNull(s.result);val bm=Bitmap.createBitmap(1200,800,Bitmap.Config.ARGB_8888);val c=Canvas(bm);c.drawColor(Color.WHITE);val p=Paint(Paint.ANTI_ALIAS_FLAG)
-        txt(c,p,"SimIlu • "+chart.uppercase(Locale.getDefault()),32f,40f,22f,true)
+        txt(c,p,"SimIlu • "+chartTitlePtBr(chart,s),32f,40f,22f,true)
         when(chart){
             "polar"->polar(c,p,s,70f,75f,700f,650f,o.polarSmoothing);"cartesian"->cartesian(c,p,s,70f,90f,1060f,620f)
             "isocandela_a"->iso(c,p,s.iesA!!,70f,90f,1060f,620f);"isocandela_b"->iso(c,p,s.iesB!!,70f,90f,1060f,620f)
             "map_a"->heat(c,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o,s.roadConfig)
             "map_b"->heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,70f,90f,1060f,620f,o,s.roadConfig)
             "map_difference"->{if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])};heat(c,p,d,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o,s.roadConfig)}else txt(c,p,"Grades A e B incompativeis",70f,120f,12f,true)}
-            "profiles"->{val pa=ComparisonAnalytics.profiles(r.a);val pb=ComparisonAnalytics.profiles(r.b);line(c,p,listOf(pa.longitudinal,pb.longitudinal),70f,90f,1060f,270f,s.roadConfig.spacing,"posicao longitudinal (m)");line(c,p,listOf(pa.underPole,pb.underPole),70f,410f,1060f,250f,s.roadConfig.roadWidth,"largura transversal (m)")}
+            "profiles"->{val pa=ComparisonAnalytics.profiles(r.a);val pb=ComparisonAnalytics.profiles(r.b);txt(c,p,"Perfil longitudinal",70f,78f,12f,true);line(c,p,listOf(pa.longitudinal,pb.longitudinal),70f,88f,1060f,190f,s.roadConfig.spacing,"posição longitudinal (m)");txt(c,p,"Perfil transversal sob poste",70f,300f,12f,true);line(c,p,listOf(pa.underPole,pb.underPole),70f,310f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)");txt(c,p,"Perfil transversal no meio do vão",70f,522f,12f,true);line(c,p,listOf(pa.midSpan,pb.midSpan),70f,532f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)")}
         }
-        val f=File(context.cacheDir,"similu-grafico-"+chart+".png");FileOutputStream(f).use{bm.compress(Bitmap.CompressFormat.PNG,100,it)};bm.recycle();return f
+        val fileKey=when(chart){"polar"->"diagrama-polar";"cartesian"->"diagrama-cartesiano";"isocandela_a"->"isocandela-a";"isocandela_b"->"isocandela-b";"map_a"->"mapa-a";"map_b"->"mapa-b";"map_difference"->"diferenca-mapas";"profiles"->"perfis";else->"grafico"};val f=File(context.cacheDir,"similu-grafico-"+fileKey+".png");FileOutputStream(f).use{bm.compress(Bitmap.CompressFormat.PNG,100,it)};bm.recycle();return f
     }
 
     fun encodeComparison(s:CompareTabState):String{
@@ -335,5 +376,5 @@ object Phase9ReportExporter {
         )
     }
 
-    fun share(context:Context,file:File,mime:String,title:String="Compartilhar arquivo SimIlu"){val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val i=Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(i,title))}
+    fun share(context:Context,file:File,mime:String,title:String="Compartilhar arquivo SimIlu"){val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val i=Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(i,title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
 }
