@@ -183,9 +183,9 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                                 if (!wire) {
                                     val ratio = (face.intensity / localMax).coerceIn(0.08, 1.0).toFloat()
                                     drawPath(path, color.copy(alpha = 0.18f + ratio * 0.55f))
+                                } else {
+                                    drawPath(path, color.copy(alpha = .9f), style = Stroke(0.65.dp.toPx()))
                                 }
-                                drawPath(path, color.copy(alpha = if (wire) .9f else .38f),
-                                    style = Stroke(if (wire) 0.65.dp.toPx() else 0.25.dp.toPx()))
                             }
                         }
                         when (mode) {
