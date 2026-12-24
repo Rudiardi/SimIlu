@@ -52,6 +52,7 @@ data class ReportMetadata(
     val hoursStatus: ReportCompleteness get() = if (annualHours?.let { it.isFinite() && it in 0.0..8760.0 } == true) ReportCompleteness.PRESENT else ReportCompleteness.MISSING
     val missingMaintenance: Boolean get() = maintenanceAStatus != ReportCompleteness.PRESENT || maintenanceBStatus != ReportCompleteness.PRESENT
     val missingCostInputs: Boolean get() = hoursStatus != ReportCompleteness.PRESENT || tariffStatus != ReportCompleteness.PRESENT || missingMaintenance
+    val costStatus: ReportCompleteness get() = if (missingCostInputs) ReportCompleteness.PENDING else ReportCompleteness.PRESENT
 }
 
 object Phase9ReportExporter {
@@ -254,7 +255,7 @@ object Phase9ReportExporter {
             txt(c,p,"Luminaria A: "+s.nameA,32f,235f,9f,true);txt(c,p,"Luminaria B: "+s.nameB,32f,255f,9f,true)
             val g=s.roadConfig; val meta=metadata(s,o)
             txt(c,p,"GEOMETRIA E PREMISSAS",32f,292f,11f,true)
-            listOf("Pista "+g.roadWidth+" m | vão "+g.spacing+" m | altura montagem "+g.mountingHeight+" m | poste "+g.poleHeight+" m","Braço "+g.armLength+" m | avanço "+g.outreach+" m | inclinação "+g.armRise+" m","Calçada "+g.sidewalkWidth+" m | recuo "+g.curbOffset+" m | mediana "+g.medianWidth+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+meta.mfA.ifBlank{"NÃO INFORMADO"}+" | MF B: "+meta.mfB.ifBlank{"NÃO INFORMADO"}+" | horas: "+(meta.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa: "+(meta.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | pavimento: "+meta.pavement.ifBlank{"NÃO INFORMADO"}+" | norma/classe: "+meta.normLabel).forEachIndexed{i,v->txt(c,p,v,32f,316f+i*15f,7.1f)}
+            listOf("Pista "+n(g.roadWidth)+" m | vão "+n(g.spacing)+" m | altura montagem "+n(g.mountingHeight)+" m | poste "+n(g.poleHeight)+" m","Braço "+n(g.armLength)+" m | avanço "+n(g.outreach)+" m | inclinação "+n(g.armRise)+" m","Calçada "+n(g.sidewalkWidth)+" m | recuo "+n(g.curbOffset)+" m | mediana "+n(g.medianWidth)+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+(if(meta.maintenanceAStatus==ReportCompleteness.PRESENT)meta.mfA else "NÃO INFORMADO")+" | MF B: "+(if(meta.maintenanceBStatus==ReportCompleteness.PRESENT)meta.mfB else "NÃO INFORMADO")+" | horas: "+(meta.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa: "+(meta.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | pavimento: "+meta.pavement.ifBlank{"NÃO INFORMADO"}+" | norma/classe: "+meta.normLabel).forEachIndexed{i,v->txt(c,p,v,32f,316f+i*15f,7.1f)}
             txt(c,p,"RESUMO COMPARATIVO • DIFERENÇA = A − B",32f,414f,10f,true)
             table(c,p,rows(s).take(8),32f,435f,530f,14f,o.deltaConvention)
             p.color=0xFFFFF3D6.toInt();c.drawRect(32f,575f,563f,790f,p);p.color=0xFF8A5A00.toInt();c.drawRect(32f,575f,36f,790f,p);p.color=Color.BLACK
@@ -262,6 +263,24 @@ object Phase9ReportExporter {
             val notes=listOf("Em: iluminância média; Emin/Emax: menor/maior iluminância da malha.","U0 = Emin/Em (uniformidade geral); Ud = Emin/Emax (uniformidade extrema).","Emax/Em: relação pico/média; valores altos indicam maior concentração de luz.","ULOR: fluxo no hemisfério superior; menor tende a reduzir luz acima da horizontal.","LCS: zonas de distribuição luminosa; Cutoff: controle de intensidade em altos ângulos.","CIE N1–N3: fluxo descendente em cones 41,4°/60°/75,5°; N4: descendente/total; N5: fluxo total/fluxo das lâmpadas.","U0/Ud baixos merecem revisão frente à classe adotada; triagem visual, não limite normativo.")
             notes.forEachIndexed{i,v->txt(c,p,v,45f,614f+i*23f,7.2f)}
             if(meta.missingCostInputs || a.kwPerKm==null || b.kwPerKm==null)txt(c,p,"CUSTO PENDENTE: confira MF A/B, horas, tarifa e potência disponível.",45f,780f,7.5f,true)
+        }
+        page("CROQUI GEOMÉTRICO DA VIA"){c,p->
+            drawRoadSketch(c,p,s.roadConfig,42f,105f,500f,360f)
+            val g=s.roadConfig
+            txt(c,p,"Cotas e parâmetros fornecidos",42f,510f,10f,true)
+            listOf(
+                "Largura da pista: "+n(g.roadWidth)+" m",
+                "Largura da calçada: "+n(g.sidewalkWidth)+" m",
+                "Vão longitudinal: "+n(g.spacing)+" m",
+                "Altura de montagem: "+n(g.mountingHeight)+" m",
+                "Altura do poste: "+n(g.poleHeight)+" m",
+                "Comprimento do braço: "+n(g.armLength)+" m",
+                "Avanço: "+n(g.outreach)+" m",
+                "Inclinação/elevação do braço: "+n(g.armRise)+" m",
+                "Recuo do poste: "+n(g.curbOffset)+" m",
+                "Mediana: "+n(g.medianWidth)+" m"
+            ).forEachIndexed { i, value -> txt(c,p,value,42f,535f+i*19f,8f) }
+            txt(c,p,"Croqui esquemático, sem escala. As dimensões numéricas acima prevalecem.",42f,755f,7.5f)
         }
         page("INDICADORES COMPLEMENTARES"){c,p->
             txt(c,p,"MÉTRICAS COMPLEMENTARES • DIFERENÇA = A − B",38f,82f,9f,true)
@@ -344,6 +363,55 @@ object Phase9ReportExporter {
             data.chunked(48).forEachIndexed{idx,chunk->page("ANEXO DE CANDELAS "+(idx+1)){c,p->txt(c,p,"Luminaria | C (graus) | Gamma (graus) | cd/klm",38f,82f,8f,true);chunk.forEachIndexed{i,v->txt(c,p,v,38f,102f+i*14f,6.5f)}}}
         }
         val f=File(context.cacheDir,"similu-relatorio.pdf");try{FileOutputStream(f).use{doc.writeTo(it)}}finally{doc.close()};return f
+    }
+
+    private fun drawRoadSketch(c: Canvas, p: Paint, g: br.com.similu.photometry.RoadConfig, x: Float, y: Float, w: Float, h: Float) {
+        val left = x + 65f
+        val right = x + w - 35f
+        val roadTop = y + h * 0.48f
+        val roadBottom = y + h * 0.76f
+        val centerX = left + (right - left) * 0.42f
+        val scale = ((right - left) / (g.roadWidth + 2.0 * g.sidewalkWidth).coerceAtLeast(0.1)).toFloat()
+        val roadWidthPx = (g.roadWidth * scale).coerceAtLeast(35f)
+        val sidewalkPx = (g.sidewalkWidth * scale).coerceAtLeast(10f)
+        val roadLeft = centerX - roadWidthPx / 2f
+        val roadRight = centerX + roadWidthPx / 2f
+        p.color = 0xFFE8EDF4.toInt()
+        c.drawRect(roadLeft - sidewalkPx, roadTop, roadLeft, roadBottom, p)
+        c.drawRect(roadRight, roadTop, roadRight + sidewalkPx, roadBottom, p)
+        p.color = 0xFFBCC6D4.toInt()
+        c.drawRect(roadLeft, roadTop, roadRight, roadBottom, p)
+        p.color = 0xFFFFFFFF.toInt()
+        p.strokeWidth = 1.5f
+        p.style = Paint.Style.STROKE
+        c.drawLine(centerX, roadTop + 8f, centerX, roadBottom - 8f, p)
+        p.style = Paint.Style.FILL
+        p.color = Color.DKGRAY
+        val poleX = roadLeft - sidewalkPx * 0.48f
+        val poleBottom = roadTop + 5f
+        val poleTop = poleBottom - (g.mountingHeight.coerceAtLeast(1.0) * 11.0).toFloat().coerceIn(35f, 115f)
+        c.drawRect(poleX - 3f, poleTop, poleX + 3f, poleBottom, p)
+        c.drawLine(poleX, poleTop + 4f, poleX + g.armLength.toFloat().coerceIn(10f, 80f), poleTop + 4f, p)
+        c.drawCircle(poleX + g.armLength.toFloat().coerceIn(10f, 80f), poleTop + 4f, 4f, p)
+        p.color = Color.BLACK
+        txt(c,p,"POSTE",poleX-18f,poleBottom+18f,7f,true)
+        txt(c,p,"LUMINÁRIA",poleX+g.armLength.toFloat().coerceIn(10f,80f)-22f,poleTop-8f,7f)
+        txt(c,p,"CALÇADA",roadLeft-sidewalkPx+2f,roadBottom+18f,7f)
+        txt(c,p,"PISTA",centerX-10f,roadBottom+18f,7f,true)
+        txt(c,p,"CALÇADA",roadRight+2f,roadBottom+18f,7f)
+        p.color = 0xFF1769AA.toInt()
+        p.strokeWidth = 1f
+        c.drawLine(roadLeft,roadBottom+35f,roadRight,roadBottom+35f,p)
+        c.drawLine(roadLeft,roadBottom+29f,roadLeft,roadBottom+41f,p)
+        c.drawLine(roadRight,roadBottom+29f,roadRight,roadBottom+41f,p)
+        txt(c,p,"Pista "+n(g.roadWidth)+" m",centerX-28f,roadBottom+50f,7f)
+        c.drawLine(poleX-24f,poleTop,poleX-24f,poleBottom,p)
+        c.drawLine(poleX-30f,poleTop,poleX-18f,poleTop,p)
+        c.drawLine(poleX-30f,poleBottom,poleX-18f,poleBottom,p)
+        txt(c,p,"H="+n(g.mountingHeight)+" m",poleX-62f,(poleTop+poleBottom)/2f,7f)
+        txt(c,p,"Vão longitudinal: "+n(g.spacing)+" m",x+10f,y+h-12f,8f,true)
+        txt(c,p,"Avanço: "+n(g.outreach)+" m • braço: "+n(g.armLength)+" m • inclinação: "+n(g.armRise)+" m",x+10f,y+h+8f,7f)
+        p.color = Color.BLACK
     }
 
     private fun txt(c:Canvas,p:Paint,t:String,x:Float,y:Float,size:Float=9f,bold:Boolean=false){p.color=Color.BLACK;p.textSize=size;p.typeface=if(bold)Typeface.create(Typeface.DEFAULT,Typeface.BOLD)else Typeface.DEFAULT;c.drawText(t.take(125),x,y,p)}
