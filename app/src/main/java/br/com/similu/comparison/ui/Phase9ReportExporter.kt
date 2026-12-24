@@ -129,7 +129,20 @@ object Phase9ReportExporter {
         if (convention == DeltaConvention.A_MINUS_B) "Diferença = A menos B; positivo indica A maior e negativo indica B maior."
         else "Diferença = B menos A; positivo indica B maior e negativo indica A maior."
     private fun shown(v:Double?):String = v?.takeIf{it.isFinite()}?.let{n(it)} ?: "NÃO INFORMADO"
-    private fun unit(label:String):String = Regex("""\(([^()]*)\)$""").find(label)?.groupValues?.getOrNull(1) ?: "—"
+    private fun unit(label:String):String = when {
+        "(lx)" in label -> "lx"
+        "(lm/W)" in label -> "lm/W"
+        "(cd/klm)" in label -> "cd/klm"
+        "(lm)" in label -> "lm"
+        "(W)" in label -> "W"
+        "(kW/km)" in label -> "kW/km"
+        "(kWh/km.ano)" in label -> "kWh/km.ano"
+        "(W/m2)" in label -> "W/m²"
+        "(W/(lx.m2))" in label -> "W/(lx·m²)"
+        "(%)" in label -> "%"
+        "(m)" in label -> "m"
+        else -> "—"
+    }
     private fun cleanLabel(label:String):String = label.replace(" (Ix)"," (lx)").replace(" (lux)"," (lx)")
     private fun indicators(s:CompareTabState):Pair<br.com.similu.photometry.ComparisonIndicators,br.com.similu.photometry.ComparisonIndicators>{
         val r=requireNotNull(s.result){"Calcule a comparacao antes de exportar."}
@@ -226,8 +239,10 @@ object Phase9ReportExporter {
             appendLine("Tarifa (R$/kWh);"+(m.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO")+";"+(m.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO"))
             appendLine("Custo (R$/km.ano);"+(payload.costA?.let{n(it)}?:"PENDENTE")+";"+(payload.costB?.let{n(it)}?:"PENDENTE"))
             appendLine("Status de custo;"+q(if(payload.costStatusText=="PENDENTE")"PENDENTE — confira MF, horas, tarifa e potência disponível." else "ESTIMADO com os parâmetros informados."))
-            appendLine("Status MF A;"+m.maintenanceAStatus.name); appendLine("Status MF B;"+m.maintenanceBStatus.name)
-            appendLine("Status tarifa;"+m.tariffStatus.name); appendLine("Status horas;"+m.hoursStatus.name)
+            appendLine("Status MF A;"+(if(m.maintenanceAStatus==ReportCompleteness.PRESENT)"INFORMADO" else "NÃO INFORMADO"))
+            appendLine("Status MF B;"+(if(m.maintenanceBStatus==ReportCompleteness.PRESENT)"INFORMADO" else "NÃO INFORMADO"))
+            appendLine("Status tarifa;"+(if(m.tariffStatus==ReportCompleteness.PRESENT)"INFORMADO" else "NÃO INFORMADO"))
+            appendLine("Status horas;"+(if(m.hoursStatus==ReportCompleteness.PRESENT)"INFORMADO" else "NÃO INFORMADO"))
             appendLine(); appendLine("INTERPRETAÇÃO E LIMITAÇÕES")
             appendLine("Equivalência baseada em Em;estimativa com eficácia constante; exige nova simulação para validar.")
             appendLine("Norma;"+q(m.normLabel+" — indicação não constitui declaração automática de conformidade."))
@@ -262,6 +277,7 @@ object Phase9ReportExporter {
             append("<h1>Relatório técnico de iluminação viária</h1><p>"+esc(o.company)+" • "+esc(o.project)+" • "+esc(o.responsible)+" • CREA/CAU: "+esc(o.responsibleCrea.ifBlank { "NÃO INFORMADO" })+" • ART/RRT: "+esc(o.artNumber.ifBlank { "NÃO INFORMADO" })+"</p>")
             append("<h2>Premissas e completude</h2><table>")
             listOf("Norma / classe" to m.normLabel,"Responsável" to m.responsible.ifBlank{"NÃO INFORMADO"},"CREA/CAU" to m.responsibleCrea.ifBlank{"NÃO INFORMADO"},"ART/RRT" to m.artNumber.ifBlank{"NÃO INFORMADO"},"Pavimento" to m.pavement.ifBlank{"NÃO INFORMADO"},"MF A" to (if(m.maintenanceAStatus==ReportCompleteness.PRESENT)m.mfA else "NÃO INFORMADO"),"MF B" to (if(m.maintenanceBStatus==ReportCompleteness.PRESENT)m.mfB else "NÃO INFORMADO"),"Horas anuais" to (m.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa" to (m.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")).forEach{append("<tr><th>"+esc(it.first)+"</th><td>"+esc(it.second)+"</td></tr>")}
+            append("<tr><th>Status MF A</th><td>"+(if(m.maintenanceAStatus==ReportCompleteness.PRESENT)"INFORMADO" else "NÃO INFORMADO")+"</td></tr><tr><th>Status MF B</th><td>"+(if(m.maintenanceBStatus==ReportCompleteness.PRESENT)"INFORMADO" else "NÃO INFORMADO")+"</td></tr><tr><th>Status tarifa</th><td>"+(if(m.tariffStatus==ReportCompleteness.PRESENT)"INFORMADO" else "NÃO INFORMADO")+"</td></tr><tr><th>Status horas</th><td>"+(if(m.hoursStatus==ReportCompleteness.PRESENT)"INFORMADO" else "NÃO INFORMADO")+"</td></tr>")
             append("</table><p>Geometria: pista "+g.roadWidth+" m; vão "+g.spacing+" m; altura "+g.mountingHeight+" m; calçada "+g.sidewalkWidth+" m; arranjo "+g.arrangement+"; implantação "+g.polePlacement+"; sentidos "+g.trafficDirections+"; faixas/sentido "+g.lanesPerDirection+".</p>")
             append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs || indA.kwPerKm?.isFinite()!=true || indB.kwPerKm?.isFinite()!=true)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "estimado com os parâmetros informados.")+" "+esc(deltaNote(o.deltaConvention))+" Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
             append("<h2>Métricas comparativas</h2><table><thead><tr><th>Métrica</th><th>Unidade</th><th>Luminária A</th><th>Luminária B</th><th>"+deltaLabel(o.deltaConvention)+"</th><th>Melhor</th></tr></thead><tbody>")
@@ -269,7 +285,6 @@ object Phase9ReportExporter {
             append("</tbody></table><p class=\"muted\">Sinal positivo: A maior que B. Sinal negativo: B maior que A. Melhor depende do critério da métrica; máximos e indicadores sem critério único não recebem vencedor.</p>")
             append("<h2>Energia e custo</h2><table><tr><th>Indicador</th><th>Luminária A</th><th>Luminária B</th></tr>")
             val energyRows=listOf("Potência (kW/km)" to shown(indA.kwPerKm) to shown(indB.kwPerKm),"Energia (kWh/km.ano)" to (payload.energyA?.let{shown(it)}?:"PENDENTE") to (payload.energyB?.let{shown(it)}?:"PENDENTE"),"Custo (R$/km.ano)" to (payload.costA?.let{n(it)}?:"PENDENTE") to (payload.costB?.let{n(it)}?:"PENDENTE"))
-            energyRows.forEach{append("<tr><td>"+esc(it.first.first)+"</td><td>"+esc(it.first.second)+"</td><td>"+esc(it.second)+"</td></tr>")}
             energyRows.forEach { row -> append("<tr><td>"+esc(row.first.first)+"</td><td>"+esc(row.first.second)+"</td><td>"+esc(row.second)+"</td></tr>") }
             append("<tr><td>Status de custo</td><td colspan=\"2\">"+esc(payload.costStatusText)+"</td></tr>")
             append("</table>")
@@ -633,7 +648,7 @@ object Phase9ReportExporter {
         val peak=ps.maxOf{pair->pair.first.candela.maxOf{row->row.maxOrNull()?:0.0}*pair.first.candelaMultiplier*1000.0/pair.first.effectiveFluxLumens().coerceAtLeast(1e-9)}.coerceAtLeast(1e-9)
         val plotHeight=h-60f
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map { "${it * 45}°" },
-            (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"angulo gamma (°)","intensidade (cd/klm)",8f)
+            (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"Ângulo gama (°)","Intensidade (cd/klm)",8f)
         ps.forEach{(ies,col)->
             val factor=1000.0/ies.effectiveFluxLumens().coerceAtLeast(1e-9)
             p.color=col;p.strokeWidth=1.6f;p.style=Paint.Style.STROKE
