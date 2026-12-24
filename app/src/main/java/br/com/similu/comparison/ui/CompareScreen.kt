@@ -1051,7 +1051,7 @@ private fun CompareSectionContent(
         CompareSection.CURVAS -> CurvesSection(state, vm)
         CompareSection.SOLIDO_3D -> PhotometricSolidSection(state)
         CompareSection.VIA -> MapsSection(state, vm, forced3d = false)
-        CompareSection.RENDER -> MapsSection(state, vm, forced3d = false)
+        CompareSection.RENDER -> br.com.similu.photometry.ui.PhotometricRenderSection(state)
         CompareSection.CLASSIFICACAO -> PhotometricClassificationSection(state)
         CompareSection.UTILIZACAO -> UtilizationSection(state)
         CompareSection.EQUIVALENCIA -> EquivalenceSection(state)
