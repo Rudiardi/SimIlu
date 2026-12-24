@@ -19,6 +19,8 @@ class PhotometricSolidProjectionTest {
             val radius = sqrt(vertex.x * vertex.x + vertex.y * vertex.y + vertex.z * vertex.z)
             assertEquals(250.0, radius, 1e-6)
         }
+        assertEquals(-250.0, mesh[0].y, 1e-6)
+        assertEquals(250.0, mesh[36 * 36].y, 1e-6)
     }
 
     @Test fun projectionIsDeterministicAndCentersOrigin() {

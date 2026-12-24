@@ -39,7 +39,7 @@ object PhotometricSolidProjection {
                 val intensity = photometry.intensity(c.toDouble(), gamma.toDouble()).coerceAtLeast(0.0)
                 output += SolidPhotometricVertex(
                     intensity * sin(gr) * cos(cr),
-                    intensity * cos(gr),
+                    -intensity * cos(gr),
                     intensity * sin(gr) * sin(cr),
                     intensity
                 )
