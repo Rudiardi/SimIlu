@@ -243,9 +243,18 @@ object Phase9ReportExporter {
         fun page(title:String,draw:(Canvas,Paint)->Unit){
             pageNo++;val pg=doc.startPage(PdfDocument.PageInfo.Builder(595,842,pageNo).create())
             val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=9f}
-            pg.canvas.drawColor(Color.WHITE);txt(pg.canvas,p,title,32f,40f,17f,true)
-            p.color=0xFF9AA3B2.toInt();pg.canvas.drawLine(32f,53f,563f,53f,p);p.color=Color.BLACK
-            draw(pg.canvas,p);txt(pg.canvas,p,"SimIlu • "+o.project+" • "+pageNo+" • "+deltaNote(o.deltaConvention),32f,824f,6.2f);doc.finishPage(pg)
+            val canvas = pg.canvas
+            canvas.drawColor(Color.WHITE)
+            canvas.save()
+            canvas.clipRect(28f,58f,567f,808f)
+            txt(canvas,p,title,32f,40f,17f,true)
+            p.color=0xFF9AA3B2.toInt();canvas.drawLine(32f,53f,563f,53f,p);p.color=Color.BLACK
+            canvas.save()
+            draw(canvas,p)
+            canvas.restore()
+            canvas.restore()
+            txt(canvas,p,"SimIlu • "+o.project+" • "+pageNo+" • "+deltaNote(o.deltaConvention),32f,824f,6.2f)
+            doc.finishPage(pg)
         }
         val date=java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()).format(java.util.Date())
         page(if(o.language=="English")"ROAD LIGHTING COMPARISON REPORT" else "RELATÓRIO DE ILUMINAÇÃO VIÁRIA"){c,p->
@@ -299,26 +308,18 @@ object Phase9ReportExporter {
             txt(c,p,"Os valores 0,40 / 0,50 e a diferença 0,15 são alertas internos de triagem, não limites normativos.",38f,790f,7f)
         }
         page("CURVAS FOTOMÉTRICAS E ISOCANDELA"){c,p->
-            txt(c,p,"Diagrama polar (cd/klm)",38f,82f,9f,true);polar(c,p,s,35f,92f,245f,245f,o.polarSmoothing)
-            txt(c,p,"Diagrama cartesiano (cd/klm)",315f,82f,9f,true);cartesian(c,p,s,315f,95f,240f,220f)
-            txt(c,p,"Isocandela A",38f,390f,9f,true);iso(c,p,s.iesA!!,38f,405f,245f,300f)
-            txt(c,p,"Isocandela B",315f,390f,9f,true);iso(c,p,s.iesB!!,315f,405f,240f,300f)
+            drawChartBitmap(context,c,s,"polar",o,android.graphics.RectF(32f,65f,280f,405f))
+            drawChartBitmap(context,c,s,"cartesian",o,android.graphics.RectF(300f,65f,563f,405f))
+            drawChartBitmap(context,c,s,"isocandela_a",o,android.graphics.RectF(32f,420f,280f,790f))
+            drawChartBitmap(context,c,s,"isocandela_b",o,android.graphics.RectF(300f,420f,563f,790f))
         }
         page("MAPAS DE ILUMINÂNCIA"){c,p->
-            txt(c,p,"Mapa A (lux)",38f,82f,9f,true);heat(c,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,38f,95f,245f,250f,o,s.roadConfig)
-            txt(c,p,"Mapa B (lux)",315f,82f,9f,true);heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,315f,95f,240f,250f,o,s.roadConfig)
-            txt(c,p,"Diferenca absoluta |A-B| (lux)",38f,390f,9f,true)
-            if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){
-                val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])}
-                heat(c,p,d,r.a.visualNx,r.a.visualNy,38f,405f,517f,300f,o,s.roadConfig)
-            }else txt(c,p,"Grades A e B incompativeis para diferenca pixel a pixel.",38f,425f,8f)
-            txt(c,p,"Escala "+(if(o.logarithmicScale)"logaritmica" else "DIALux/linear")+" | limiar "+o.reachThresholdLux+" lx",38f,730f,8f)
+            drawChartBitmap(context,c,s,"map_a",o,android.graphics.RectF(32f,65f,280f,390f))
+            drawChartBitmap(context,c,s,"map_b",o,android.graphics.RectF(300f,65f,563f,390f))
+            drawChartBitmap(context,c,s,"map_difference",o,android.graphics.RectF(32f,405f,563f,790f))
         }
         page("PERFIS E CLASSIFICAÇÃO"){c,p->
-            val pa=ComparisonAnalytics.profiles(r.a);val pb=ComparisonAnalytics.profiles(r.b)
-            txt(c,p,"Perfil longitudinal (lux)",38f,82f,9f,true);line(c,p,listOf(pa.longitudinal,pb.longitudinal),38f,94f,515f,145f,s.roadConfig.spacing,"posição longitudinal (m)",listOf(s.nameA,s.nameB))
-            txt(c,p,"Perfil transversal sob poste",38f,275f,9f,true);line(c,p,listOf(pa.underPole,pb.underPole),38f,287f,515f,135f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB))
-            txt(c,p,"Perfil transversal no meio do vao",38f,460f,9f,true);line(c,p,listOf(pa.midSpan,pb.midSpan),38f,472f,515f,135f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB))
+            drawChartBitmap(context,c,s,"profiles",o,android.graphics.RectF(32f,65f,563f,610f))
             val sa=PhotometricAnalysis.analyze(s.iesA!!,s.fluxA.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationA.replace(",",".").toDoubleOrNull()?:0.0)
             val sb=PhotometricAnalysis.analyze(s.iesB!!,s.fluxB.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationB.replace(",",".").toDoubleOrNull()?:0.0)
             txt(c,p,"Tipo IES / alcance / cutoff / CIE",38f,650f,9f,true)
@@ -598,6 +599,17 @@ object Phase9ReportExporter {
         p.style=Paint.Style.FILL
         ChartAnnotations.drawColorLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
     }
+    private fun drawChartBitmap(context: Context, canvas: Canvas, state: CompareTabState, key: String, options: Phase9ReportOptions, destination: android.graphics.RectF) {
+        val png = createChartPng(context, state, key, options)
+        val bitmap = BitmapFactory.decodeFile(png.absolutePath) ?: return
+        try {
+            canvas.drawBitmap(bitmap, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG))
+        } finally {
+            bitmap.recycle()
+            png.delete()
+        }
+    }
+
     private fun chartTitlePtBr(chart:String,s:CompareTabState):String = when(chart){
         "polar" -> "Diagrama polar — cd/klm"
         "cartesian" -> "Diagrama cartesiano — cd/klm"
@@ -611,7 +623,7 @@ object Phase9ReportExporter {
     }
 
     fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions):File{
-        val r=requireNotNull(s.result);val bm=Bitmap.createBitmap(1200,800,Bitmap.Config.ARGB_8888);val c=Canvas(bm);c.drawColor(Color.WHITE);val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        val r=requireNotNull(s.result);val bm=Bitmap.createBitmap(2400,1600,Bitmap.Config.ARGB_8888);val c=Canvas(bm);c.drawColor(Color.WHITE);c.save();c.scale(2f,2f);val p=Paint(Paint.ANTI_ALIAS_FLAG)
         txt(c,p,"SimIlu • "+chartTitlePtBr(chart,s),32f,40f,22f,true)
         when(chart){
             "polar"->polar(c,p,s,70f,75f,700f,650f,o.polarSmoothing);"cartesian"->cartesian(c,p,s,70f,90f,1060f,620f)
@@ -621,7 +633,7 @@ object Phase9ReportExporter {
             "map_difference"->{if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])};heat(c,p,d,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o,s.roadConfig)}else txt(c,p,"Grades A e B incompativeis",70f,120f,12f,true)}
             "profiles"->{val pa=ComparisonAnalytics.profiles(r.a);val pb=ComparisonAnalytics.profiles(r.b);txt(c,p,"Perfil longitudinal",70f,78f,12f,true);line(c,p,listOf(pa.longitudinal,pb.longitudinal),70f,88f,1060f,190f,s.roadConfig.spacing,"posição longitudinal (m)",listOf(s.nameA,s.nameB));txt(c,p,"Perfil transversal sob poste",70f,300f,12f,true);line(c,p,listOf(pa.underPole,pb.underPole),70f,310f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB));txt(c,p,"Perfil transversal no meio do vão",70f,522f,12f,true);line(c,p,listOf(pa.midSpan,pb.midSpan),70f,532f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB))}
         }
-        val fileKey=when(chart){"polar"->"diagrama-polar";"cartesian"->"diagrama-cartesiano";"isocandela_a"->"isocandela-a";"isocandela_b"->"isocandela-b";"map_a"->"mapa-a";"map_b"->"mapa-b";"map_difference"->"diferenca-mapas";"profiles"->"perfis";else->"grafico"};val f=File(context.cacheDir,"similu-grafico-"+fileKey+".png");FileOutputStream(f).use{bm.compress(Bitmap.CompressFormat.PNG,100,it)};bm.recycle();return f
+        c.restore();val fileKey=when(chart){"polar"->"diagrama-polar";"cartesian"->"diagrama-cartesiano";"isocandela_a"->"isocandela-a";"isocandela_b"->"isocandela-b";"map_a"->"mapa-a";"map_b"->"mapa-b";"map_difference"->"diferenca-mapas";"profiles"->"perfis";else->"grafico"};val f=File(context.cacheDir,"similu-grafico-"+fileKey+".png");FileOutputStream(f).use{bm.compress(Bitmap.CompressFormat.PNG,100,it)};bm.recycle();return f
     }
 
     fun encodeComparison(s:CompareTabState):String{
