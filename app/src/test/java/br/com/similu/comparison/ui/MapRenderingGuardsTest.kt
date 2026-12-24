@@ -3,6 +3,8 @@ package br.com.similu.comparison.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class MapRenderingGuardsTest {
@@ -16,6 +18,16 @@ class MapRenderingGuardsTest {
         assertEquals(0, safeSelectedMapIndex(-3, 4))
         assertEquals(3, safeSelectedMapIndex(9, 4))
         assertEquals(2, safeSelectedMapIndex(2, 4))
+    }
+
+    @Test fun visualGridRequiresPositiveDimensionsAndExactArraySizes() {
+        assertTrue(isValidVisualGrid(2, 3, 6, 2, 3))
+        assertFalse(isValidVisualGrid(0, 3, 6, 2, 3))
+        assertFalse(isValidVisualGrid(2, 0, 6, 2, 3))
+        assertFalse(isValidVisualGrid(2, 3, 5, 2, 3))
+        assertFalse(isValidVisualGrid(2, 3, 6, 1, 3))
+        assertFalse(isValidVisualGrid(2, 3, 6, 2, 2))
+        assertFalse(isValidVisualGrid(Int.MAX_VALUE, Int.MAX_VALUE, 6, 2, 3))
     }
 
     @Test fun renderSignatureChangesWhenSidewalkWidthChanges() {
