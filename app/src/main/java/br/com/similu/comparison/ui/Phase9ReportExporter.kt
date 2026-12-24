@@ -477,6 +477,7 @@ object Phase9ReportExporter {
             val z=v[iy*nx+ix].takeIf{it.isFinite()}?:minValue
             p.color=color(normalized(z));c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)
         }
+        drawHeatContours(c,p,v,nx,ny,x,y,w,plotHeight,minValue,maxValue)
         p.color=0x556B7890;p.strokeWidth=.45f;p.style=Paint.Style.STROKE
         for(ix in 1 until nx)if(ix%5==0)c.drawLine(x+ix*cw,y,x+ix*cw,y+plotHeight,p)
         for(iy in 1 until ny)if(iy%5==0)c.drawLine(x,y+iy*ch,x+w,y+iy*ch,p)
@@ -490,6 +491,51 @@ object Phase9ReportExporter {
         val scaleName=if(o.logarithmicScale)"log" else "linear"
         c.drawText("Escala "+scaleName+" • mín "+ChartAnnotations.formatPtBr(minValue)+" lx • máx "+ChartAnnotations.formatPtBr(maxValue)+" lx • limiar "+ChartAnnotations.formatPtBr(o.reachThresholdLux)+" lx",x,y+h-3f,p)
         p.color=Color.BLACK
+    }
+
+    private fun drawHeatContours(
+        c: Canvas, p: Paint, values: List<Double>, nx: Int, ny: Int,
+        x: Float, y: Float, w: Float, h: Float, minValue: Double, maxValue: Double
+    ) {
+        if (nx < 2 || ny < 2 || values.size < nx.toLong() * ny.toLong() || !minValue.isFinite() || !maxValue.isFinite() || maxValue <= minValue) return
+        val cw = w / nx
+        val ch = h / ny
+        val levels = (1..3).map { minValue + (maxValue - minValue) * it / 4.0 }
+        p.color = 0xAA172033.toInt()
+        p.strokeWidth = 0.75f
+        p.style = Paint.Style.STROKE
+        levels.forEach { threshold ->
+            for (row in 0 until ny - 1) for (col in 0 until nx - 1) {
+                val indexes = intArrayOf(row * nx + col, row * nx + col + 1, (row + 1) * nx + col + 1, (row + 1) * nx + col)
+                val vals = indexes.map { values[it].takeIf { value -> value.isFinite() } ?: Double.NaN }
+                if (vals.any { !it.isFinite() }) continue
+                val points = listOf(
+                    android.graphics.PointF(x + col * cw, y + row * ch),
+                    android.graphics.PointF(x + (col + 1) * cw, y + row * ch),
+                    android.graphics.PointF(x + (col + 1) * cw, y + (row + 1) * ch),
+                    android.graphics.PointF(x + col * cw, y + (row + 1) * ch)
+                )
+                val crossings = mutableListOf<android.graphics.PointF>()
+                for (edge in 0..3) {
+                    val next = (edge + 1) % 4
+                    val v0 = vals[edge]
+                    val v1 = vals[next]
+                    if ((v0 < threshold && v1 >= threshold) || (v0 >= threshold && v1 < threshold)) {
+                        val denominator = v1 - v0
+                        if (kotlin.math.abs(denominator) > 1e-12) {
+                            val t = ((threshold - v0) / denominator).toFloat().coerceIn(0f, 1f)
+                            crossings += android.graphics.PointF(
+                                points[edge].x + (points[next].x - points[edge].x) * t,
+                                points[edge].y + (points[next].y - points[edge].y) * t
+                            )
+                        }
+                    }
+                }
+                if (crossings.size >= 2) c.drawLine(crossings[0].x, crossings[0].y, crossings[1].x, crossings[1].y, p)
+                if (crossings.size == 4) c.drawLine(crossings[2].x, crossings[2].y, crossings[3].x, crossings[3].y, p)
+            }
+        }
+        p.style = Paint.Style.FILL
     }
 
     private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){
