@@ -9,8 +9,8 @@ enum class CompareSection { RESUMO, CURVAS, SOLIDO_3D, VIA, RENDER, CLASSIFICACA
 enum class CompareMapMode { LADO_A_LADO, CORTINA, DIFERENCA, RAZAO }
 
 data class CompareTabState(
-    val fluxA: String = "1,0", val mfA: String = "0,8", val rotationA: String = "0",
-    val fluxB: String = "1,0", val mfB: String = "0,8", val rotationB: String = "0",
+    val fluxA: String = "1,0", val mfA: String = "0,8", val rotationA: String = "90",
+    val fluxB: String = "1,0", val mfB: String = "0,8", val rotationB: String = "90",
     val powerA: String = "", val powerB: String = "",
     val iesA: br.com.similu.ies.Photometry? = null,
     val iesB: br.com.similu.ies.Photometry? = null,
