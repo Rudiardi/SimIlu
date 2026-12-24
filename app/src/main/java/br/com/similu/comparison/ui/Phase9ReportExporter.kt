@@ -152,6 +152,13 @@ object Phase9ReportExporter {
     fun createHtml(context:Context,s:CompareTabState,o:Phase9ReportOptions):File {
         val m=metadata(s,o); val g=s.roadConfig
         fun esc(v:String)=v.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
+        val chartImages=listOf("polar","cartesian","map_a","map_b","map_difference","profiles").mapNotNull { key ->
+            runCatching {
+                val png=createChartPng(context,s,key,o)
+                val encoded=android.util.Base64.encodeToString(png.readBytes(),android.util.Base64.NO_WRAP)
+                "<section><h2>"+esc(chartTitlePtBr(key,s))+"</h2><img alt=\""+esc(chartTitlePtBr(key,s))+"\" style=\"max-width:100%;height:auto\" src=\"data:image/png;base64,"+encoded+"\"/></section>"
+            }.getOrNull()
+        }
         fun winner(r:MetricComparisonRow)=when {
             r.valueA==null||r.valueB==null -> "NÃO DISPONÍVEL"
             r.higherIsBetter==null -> "NÃO SE APLICA"
@@ -172,6 +179,7 @@ object Phase9ReportExporter {
             rows(s).forEach{r->append("<tr><td>"+esc(cleanLabel(r.label))+"</td><td>"+esc(unit(r.label))+"</td><td>"+esc(shown(r.valueA))+"</td><td>"+esc(shown(r.valueB))+"</td><td>"+esc(r.deltaAbsolute?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO")+"</td><td>"+esc(winner(r))+"</td></tr>")}
             append("</tbody></table><p class=\"muted\">Sinal positivo: A maior que B. Sinal negativo: B maior que A. Melhor depende do critério da métrica; máximos e indicadores sem critério único não recebem vencedor.</p>")
             append("<h2>Como ler este relatório</h2><p>Em: iluminância média; Emin/Emax: menor/maior iluminância; U0: Emin/Em; Ud: Emin/Emax; Emax/Em: relação entre pico e média. ULOR: fluxo emitido para o hemisfério superior. LCS: classificação de distribuição luminosa por zonas. Cutoff: classificação de controle da luz em altos ângulos. CIE N1–N3: frações do fluxo descendente em cones de 41,4°, 60° e 75,5°; N4: fluxo descendente/fluxo total; N5: fluxo total/fluxo das lâmpadas, conforme as definições implementadas no SimIlu.</p>")
+            chartImages.forEach{append(it)}
             append("<p>As classes normativas devem ser avaliadas para a via e a edição normativa aplicável. Este relatório não certifica conformidade por si só.</p></body></html>")
         },Charsets.UTF_8)
         return f

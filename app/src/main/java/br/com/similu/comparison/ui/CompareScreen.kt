@@ -1240,6 +1240,13 @@ private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
                 Phase9ReportExporter.share(context, file, "application/pdf")
             }
         }, SimIluEmphasis.Primary, Modifier.fillMaxWidth())
+        SimIluActionButton(18, "Exportar relatório HTML", {
+            if (state.result == null || state.stale) android.widget.Toast.makeText(context, "Atualize a comparacao antes de exportar.", android.widget.Toast.LENGTH_SHORT).show()
+            else exportFile {
+                val file = withContext(Dispatchers.IO) { Phase9ReportExporter.createHtml(context, reportState, options) }
+                Phase9ReportExporter.share(context, file, "text/html", "Compartilhar relatório HTML SimIlu")
+            }
+        }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
         SimIluActionButton(18, "Exportar metricas CSV", {
             if (state.result == null || state.stale) android.widget.Toast.makeText(context, "Atualize a comparacao antes de exportar.", android.widget.Toast.LENGTH_SHORT).show()
             else exportFile {
