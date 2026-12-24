@@ -151,6 +151,7 @@ object Phase9ReportExporter {
 
     fun createHtml(context:Context,s:CompareTabState,o:Phase9ReportOptions):File {
         val m=metadata(s,o); val g=s.roadConfig
+        val (indA,indB)=indicators(s)
         fun esc(v:String)=v.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
         val chartImages=listOf("polar","cartesian","isocandela_a","isocandela_b","map_a","map_b","map_difference","profiles").mapNotNull { key ->
             runCatching {
@@ -179,7 +180,6 @@ object Phase9ReportExporter {
             rows(s).forEach{r->append("<tr><td>"+esc(cleanLabel(r.label))+"</td><td>"+esc(unit(r.label))+"</td><td>"+esc(shown(r.valueA))+"</td><td>"+esc(shown(r.valueB))+"</td><td>"+esc(r.deltaAbsolute?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO")+"</td><td>"+esc(winner(r))+"</td></tr>")}
             append("</tbody></table><p class=\"muted\">Sinal positivo: A maior que B. Sinal negativo: B maior que A. Melhor depende do critério da métrica; máximos e indicadores sem critério único não recebem vencedor.</p>")
             append("<h2>Energia e custo</h2><table><tr><th>Indicador</th><th>Luminária A</th><th>Luminária B</th></tr>")
-            val (indA,indB)=indicators(s)
             val h=m.annualHours
             val costA=if(m.missingCostInputs)null else indA.kwPerKm?.times(h!!)?.times(m.tariffPerKwh!!)
             val costB=if(m.missingCostInputs)null else indB.kwPerKm?.times(h!!)?.times(m.tariffPerKwh!!)
