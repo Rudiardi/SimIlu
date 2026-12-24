@@ -60,7 +60,7 @@ fun AdvancedPhotometricCurves(a: Photometry, b: Photometry, mountingHeight: Doub
         Trace("B C90–C270", B90, 90.0, true, b90 && sourceMode != 1)
     )
     val photometries = listOf(a, a, b, b)
-    val curves by produceState<List<List<Pair<Double, Double>>>?>(null, a, b, normalized, smooth) {
+    val curves by produceState<List<Pair<List<Pair<Double, Double>>, List<Pair<Double, Double>>>>?>(null, a, b, normalized, smooth) {
         value = withContext(Dispatchers.Default) {
             traces.mapIndexed { index, trace ->
                 val p = photometries[index]
@@ -231,7 +231,7 @@ private fun PolarPlot(
                     samples.forEachIndexed { sample, pair ->
                         val rad = Math.toRadians(pair.second)
                         val r = (pair.first / peak).coerceIn(0.0, 1.0) * radius
-                        val point = Offset(cx + sideSign * r * sin(rad).toFloat(), cy + r * cos(rad).toFloat())
+                        val point = Offset((cx + sideSign * r * sin(rad).toFloat()).toFloat(), (cy + r * cos(rad).toFloat()).toFloat())
                         if (sample == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
                     }
                     drawPath(path, traces[index].color, style = Stroke(2.dp.toPx(),
@@ -290,7 +290,7 @@ private fun IsocandelaMap(data: List<List<Triple<Double, Double, Double>>>, heig
     Canvas(Modifier.fillMaxWidth().height(260.dp).pointerInput(data, mode) {
         detectTapGestures { tap ->
             selected = data.flatten().minByOrNull { point ->
-                val pos = mapIsoPoint(point, size.width, size.height, height, mode)
+                val pos = mapIsoPoint(point, size.width.toFloat(), size.height.toFloat(), height, mode)
                 hypot((pos.x - tap.x).toDouble(), (pos.y - tap.y).toDouble())
             }
         }
