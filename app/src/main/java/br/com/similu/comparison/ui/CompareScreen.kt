@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -1298,15 +1299,19 @@ private fun HeatmapPanel(
             mapMode = if (dashedContours) "AUXILIAR_TRACEJADA" else "MAPA",
             logarithmic = logarithmic, selectedIndex = selectedIndex)
     }
-    val bitmap by produceState<Bitmap?>(null, signature) {
-        value = withContext(Dispatchers.Default) {
-            MapBitmapRenderer.heatmap(values, nx, ny, config, selectedIndex, logarithmic, dashedContours)
+    val canvasSize = remember { mutableStateOf(IntSize.Zero) }
+    val renderWidth = 768
+    val renderHeight = if (canvasSize.value.width > 0 && canvasSize.value.height > 0)
+        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 2048) else 768
+    val bitmap by produceState<Bitmap?>(null, signature, canvasSize.value) {
+        value = if (canvasSize.value.width <= 0 || canvasSize.value.height <= 0) null else withContext(Dispatchers.Default) {
+            MapBitmapRenderer.heatmap(values, nx, ny, config, selectedIndex, logarithmic, dashedContours, renderWidth, renderHeight)
         }
     }
     DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp, maxLines = 1)
-        Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
+        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
             .pointerInput(nx, ny, config) {
                 detectTapGestures { tap ->
                     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
@@ -1338,15 +1343,19 @@ private fun ComparisonMapCanvas(
         mapRenderSignature(nx, ny, a.size, a.hashCode(), b.hashCode(), curtain,
             config.roadWidth, config.spacing, config.mountingHeight, "CORTINA", logarithmic, selectedIndex)
     }
-    val bitmap by produceState<Bitmap?>(null, signature) {
-        value = withContext(Dispatchers.Default) {
-            MapBitmapRenderer.curtain(a, b, nx, ny, config, selectedIndex, curtain, logarithmic)
+    val canvasSize = remember { mutableStateOf(IntSize.Zero) }
+    val renderWidth = 768
+    val renderHeight = if (canvasSize.value.width > 0 && canvasSize.value.height > 0)
+        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 2048) else 768
+    val bitmap by produceState<Bitmap?>(null, signature, canvasSize.value) {
+        value = if (canvasSize.value.width <= 0 || canvasSize.value.height <= 0) null else withContext(Dispatchers.Default) {
+            MapBitmapRenderer.curtain(a, b, nx, ny, config, selectedIndex, curtain, logarithmic, renderWidth, renderHeight)
         }
     }
     DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp)
-        Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
+        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
             .pointerInput(nx, ny, config) {
                 detectTapGestures { tap ->
                     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
@@ -1385,13 +1394,17 @@ private fun HeatmapDifferenceCanvas(
             limit.toFloat(), config.roadWidth, config.spacing, config.mountingHeight,
             if (ratio) "RAZAO" else "DIFERENCA", logarithmic, selectedIndex)
     }
-    val bitmap by produceState<Bitmap?>(null, signature) {
-        value = withContext(Dispatchers.Default) {
-            MapBitmapRenderer.difference(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic)
+    val canvasSize = remember { mutableStateOf(IntSize.Zero) }
+    val renderWidth = 768
+    val renderHeight = if (canvasSize.value.width > 0 && canvasSize.value.height > 0)
+        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 2048) else 768
+    val bitmap by produceState<Bitmap?>(null, signature, canvasSize.value) {
+        value = if (canvasSize.value.width <= 0 || canvasSize.value.height <= 0) null else withContext(Dispatchers.Default) {
+            MapBitmapRenderer.difference(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic, renderWidth, renderHeight)
         }
     }
     DisposableEffect(bitmap) { onDispose { bitmap?.takeIf { !it.isRecycled }?.recycle() } }
-    Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF080D17), RoundedCornerShape(8.dp))
+    Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
         .pointerInput(nx, ny, config) {
             detectTapGestures { tap ->
                 val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
