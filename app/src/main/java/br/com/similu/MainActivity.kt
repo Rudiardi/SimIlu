@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(controlsScrollState.value) { val current = controlsScrollState.value; if (current > previousControlsScroll + 3) previewCollapsed = true else if (current < previousControlsScroll - 3) previewCollapsed = false; previousControlsScroll = current }
         val imeVisible = WindowInsets.isImeVisible
         var roadView by remember { mutableStateOf<RoadView?>(null) }
-        LaunchedEffect(imeVisible, roadView, selectedTab) { roadView?.let { if (imeVisible || selectedTab != SimIluTab.SIMULACAO) it.onPause() else it.onResume() } }
+        LaunchedEffect(imeVisible, roadView, selectedTab) { roadView?.setRenderingEnabled(!imeVisible && selectedTab == SimIluTab.SIMULACAO) }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
         val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
         val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsError = "Permita o acesso à localização." }
@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
                     Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else if (previewCollapsed) Modifier.height(56.dp) else Modifier.weight(0.82f).heightIn(min = 280.dp)).padding(12.dp).clipToBounds()) {
-                        AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat); view.setThemeDark(darkTheme) })
+                        AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat); view.setThemeDark(darkTheme) }, onRelease = { view -> view.shutdown(); if (roadView === view) roadView = null })
                         Row(
                             Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,

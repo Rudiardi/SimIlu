@@ -16,6 +16,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 class RoadView(context: Context) : GLSurfaceView(context) {
     private val renderer3d = RoadRenderer()
+    private var attached = false
+    private var renderingRequested = true
     private var resumed = false
     private var shutDown = false
     private var lastX = 0f
@@ -31,29 +33,40 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         preserveEGLContextOnPause = true
     }
     /** Encerra recursos auxiliares quando a AndroidView é definitivamente liberada. */
-    fun shutdown() {
-        if (shutDown) return
-        shutDown = true
-        if (resumed) {
+    private fun syncRenderingLifecycle() {
+        val shouldResume = attached && renderingRequested && !shutDown
+        if (shouldResume && !resumed) {
+            onResume()
+            resumed = true
+        } else if (!shouldResume && resumed) {
             onPause()
             resumed = false
         }
+    }
+
+    /** Controla a renderização somente enquanto a view está anexada à janela. */
+    fun setRenderingEnabled(enabled: Boolean) {
+        if (shutDown) return
+        renderingRequested = enabled
+        syncRenderingLifecycle()
+    }
+
+    fun shutdown() {
+        if (shutDown) return
+        shutDown = true
+        syncRenderingLifecycle()
         renderer3d.shutdown()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!shutDown && !resumed) {
-            onResume()
-            resumed = true
-        }
+        attached = true
+        syncRenderingLifecycle()
     }
 
     override fun onDetachedFromWindow() {
-        if (resumed) {
-            onPause()
-            resumed = false
-        }
+        attached = false
+        syncRenderingLifecycle()
         super.onDetachedFromWindow()
     }
 
@@ -179,6 +192,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     fun shutdown() {
         heatGeneration++
         pendingHeatPixels.set(null)
+        requestFrame = null
         heatExecutor.shutdownNow()
     }
 
