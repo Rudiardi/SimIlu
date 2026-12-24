@@ -3,8 +3,13 @@ package br.com.similu.comparison.ui
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -59,9 +64,24 @@ internal fun DrawScope.drawAxisTicks(left: Float, top: Float, width: Float, heig
     ChartAnnotations.drawAxes(drawContext.canvas.nativeCanvas, paint, left, top, width, height, xLabels, yLabels, xUnit, yUnit, px)
 }
 
-internal fun DrawScope.drawValueLabel(text: String, x: Float, y: Float, color: Int? = null) {
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9.sp.toPx(); if (color != null) this.color = color }
+internal fun DrawScope.drawValueLabel(text: String, x: Float, y: Float, color: Int? = null, textSizeSp: Float = 9f) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = textSizeSp.sp.toPx(); if (color != null) this.color = color }
     drawContext.canvas.nativeCanvas.drawText(text, x, y, paint)
+}
+
+/** Legenda de séries para gráficos Compose; usa o mesmo Canvas nativo dos PNGs e PDFs. */
+internal fun DrawScope.drawColorLegend(x: Float, y: Float, width: Float, colors: List<Color>, labels: List<String>, unit: String) {
+    if (colors.isEmpty() || labels.isEmpty() || width <= 0f) return
+    val segment = width / colors.size
+    colors.forEachIndexed { index, color ->
+        drawRect(color, Offset(x + index * segment, y), Size(segment, 6.dp.toPx()))
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.sp.toPx(); textAlign = Paint.Align.CENTER; color = 0xFFB9C4D5.toInt() }
+    labels.forEachIndexed { index, label ->
+        drawContext.canvas.nativeCanvas.drawText(label, x + segment * (index + .5f), y + 17.dp.toPx(), paint)
+    }
+    paint.textAlign = Paint.Align.RIGHT
+    drawContext.canvas.nativeCanvas.drawText(unit, x + width, y + 28.dp.toPx(), paint)
 }
 
 internal fun areMapGridsCompatible(sizeA: Int, nxA: Int, nyA: Int, sizeB: Int, nxB: Int, nyB: Int) =

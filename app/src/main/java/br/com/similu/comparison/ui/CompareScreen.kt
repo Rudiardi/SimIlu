@@ -492,6 +492,7 @@ private fun PerformanceRadar(a: br.com.similu.photometry.ComparisonIndicators, b
                         if(i==0)path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y)
                     }
                     path.close(); drawPath(path,Color(0xFF526078),style=Stroke(0.7.dp.toPx()))
+                    drawValueLabel("${ring * 25}%", center.x + radius * ring / 4f + 2.dp.toPx(), center.y - 2.dp.toPx(), android.graphics.Color.LTGRAY, 7f)
                 }
                 fun polygon(values:List<Double>, color:Color) {
                     val path=Path()
@@ -847,7 +848,7 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
         Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("HISTOGRAMA DE ILUMINÂNCIA", color = Aqua, fontSize = 10.sp)
-                HistogramChart(distributionA.histogram, distributionB.histogram)
+                HistogramChart(distributionA.histogram, distributionB.histogram, distributionA.thresholds)
                 Text("Classes de lux com a mesma faixa para A e B.", color = Muted, fontSize = 9.sp)
             }
         }
@@ -953,22 +954,35 @@ private fun NormalizedMetricsChart(metrics: List<Pair<String, Pair<Double, Doubl
     }
 }
 @Composable
-private fun HistogramChart(a: List<Int>, b: List<Int>) {
-    Canvas(Modifier.fillMaxWidth().height(148.dp)) {
-        val max = (a + b).maxOrNull()?.coerceAtLeast(1) ?: 1
+private fun HistogramChart(a: List<Int>, b: List<Int>, thresholds: List<Double>) {
+    Canvas(Modifier.fillMaxWidth().height(164.dp)) {
+        val maximum = (a + b).maxOrNull()?.coerceAtLeast(1) ?: 1
         val n = maxOf(a.size, b.size).coerceAtLeast(1)
-        val left = 42.dp.toPx(); val top = 8.dp.toPx()
-        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 32.dp.toPx()
+        val left = 42.dp.toPx(); val top = 12.dp.toPx()
+        val width = size.width - left - 8.dp.toPx(); val height = size.height - top - 48.dp.toPx()
         val group = width / n
-        drawAxisTicks(left, top, width, height,
-            listOf("0°","45°","90°","135°","180°"),
-            (0..4).map { ChartAnnotations.formatPtBr(max.toDouble() * it / 4.0) }, "ângulo γ (°)", "contagem")
-        for (i in 0 until n) {
-            val av = a.getOrElse(i) { 0 }.toFloat() / max; val bv = b.getOrElse(i) { 0 }.toFloat() / max
-            val ah = height * av; val bh = height * bv; val x = left + i * group
-            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(x + group * .08f, top + height - ah), androidx.compose.ui.geometry.Size(group * .38f, ah))
-            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(x + group * .52f, top + height - bh), androidx.compose.ui.geometry.Size(group * .38f, bh))
+        val tickIndices = (0..4).map { (n * it / 4).coerceIn(0, n) }
+        val xLabels = tickIndices.map { index ->
+            ChartAnnotations.formatPtBr(thresholds.getOrNull(index) ?: 0.0)
         }
+        drawAxisTicks(left, top, width, height, xLabels,
+            (0..4).map { ChartAnnotations.formatPtBr(maximum.toDouble() * it / 4.0) },
+            "iluminância (lx)", "quantidade de pontos")
+        for (i in 0 until n) {
+            val av = a.getOrElse(i) { 0 }
+            val bv = b.getOrElse(i) { 0 }
+            val ah = height * av / maximum.toFloat()
+            val bh = height * bv / maximum.toFloat()
+            val x = left + i * group
+            val xa = x + group * .08f
+            val xb = x + group * .52f
+            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(group * .38f, ah))
+            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(group * .38f, bh))
+            if (av > 0) drawValueLabel(av.toString(), xa + group * .19f, top + height - ah - 2.dp.toPx(), android.graphics.Color.RED, 6f)
+            if (bv > 0) drawValueLabel(bv.toString(), xb + group * .19f, top + height - bh - 2.dp.toPx(), android.graphics.Color.BLUE, 6f)
+        }
+        drawColorLegend(left + width - 116.dp.toPx(), top + 2.dp.toPx(), 108.dp.toPx(),
+            listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)), listOf("A", "B"), "pontos")
     }
 }
 @Composable
@@ -1046,6 +1060,7 @@ private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>
             val y = top + height - ((target - min) / (max - min)).toFloat().coerceIn(0f,1f) * height
             drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(left,y), androidx.compose.ui.geometry.Offset(left+width,y), 1.dp.toPx(),
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f,4f)))
+            drawValueLabel("Meta ${ChartAnnotations.formatPtBr(target)} ${if (plotEm) "lx" else "U₀"}", left + 4.dp.toPx(), y - 3.dp.toPx(), android.graphics.Color.YELLOW, 7f)
         }
         listOf(maxA to Color(0xFFFF3B30), maxB to Color(0xFF0A84FF)).forEach { (limit,color) ->
             val index = limit?.let { v -> points.indexOfLast { it.spacing <= v } } ?: -1
@@ -1054,6 +1069,8 @@ private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>
                 drawLine(color, androidx.compose.ui.geometry.Offset(x,top), androidx.compose.ui.geometry.Offset(x,top+height), 1.2.dp.toPx())
             }
         }
+        drawColorLegend(left + width - 105.dp.toPx(), top + 2.dp.toPx(), 98.dp.toPx(),
+            listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)), listOf("A", "B"), if (plotEm) "lx" else "U₀")
         listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)).forEachIndexed { index,color ->
             val path = Path()
             points.forEachIndexed { i,p ->
