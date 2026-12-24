@@ -201,10 +201,29 @@ object Phase9ReportExporter {
             txt(c,p,"Responsavel: "+o.responsible.ifBlank{"Nao informado"},32f,165f,10f);txt(c,p,"Data: "+date,32f,188f,10f)
             if(o.logoUri.isNotBlank())runCatching{context.contentResolver.openInputStream(android.net.Uri.parse(o.logoUri))?.use{BitmapFactory.decodeStream(it)}}.getOrNull()?.let{bm->c.drawBitmap(bm,null,android.graphics.Rect(420,75,550,150),p);bm.recycle()}
             txt(c,p,"Luminaria A: "+s.nameA,32f,235f,9f,true);txt(c,p,"Luminaria B: "+s.nameB,32f,255f,9f,true)
-            val g=s.roadConfig;txt(c,p,"GEOMETRIA E PREMISSAS",32f,300f,11f,true)
-            listOf("Pista "+g.roadWidth+" m | vão "+g.spacing+" m | altura de montagem "+g.mountingHeight+" m | altura do poste "+g.poleHeight+" m","Braço "+g.armLength+" m | avanço "+g.outreach+" m | inclinação "+g.armRise+" m","Calçada "+g.sidewalkWidth+" m | recuo "+g.curbOffset+" m | mediana "+g.medianWidth+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+s.mfA.ifBlank{"NÃO INFORMADO"}+" | MF B: "+s.mfB.ifBlank{"NÃO INFORMADO"}+" | horas: "+n(o.hoursPerYear)+" h/ano","Tarifa: "+(o.tariff?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | critério normativo: NÃO INFORMADO (conferir ABNT NBR 5101 vigente)").forEachIndexed{i,v->txt(c,p,v,32f,325f+i*16f,7.4f)}
-            txt(c,p,"RESUMO COMPARATIVO",32f,435f,11f,true);table(c,p,rows(s).take(16),32f,455f,530f,17f)
-            txt(c,p,"Horas anuais consideradas: "+n(o.hoursPerYear)+" h/ano. MF informado separadamente para A e B.",32f,790f,8f)
+            val g=s.roadConfig; val meta=metadata(s,o)
+            txt(c,p,"GEOMETRIA E PREMISSAS",32f,292f,11f,true)
+            listOf("Pista "+g.roadWidth+" m | vão "+g.spacing+" m | altura montagem "+g.mountingHeight+" m | poste "+g.poleHeight+" m","Braço "+g.armLength+" m | avanço "+g.outreach+" m | inclinação "+g.armRise+" m","Calçada "+g.sidewalkWidth+" m | recuo "+g.curbOffset+" m | mediana "+g.medianWidth+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+meta.mfA.ifBlank{"NÃO INFORMADO"}+" | MF B: "+meta.mfB.ifBlank{"NÃO INFORMADO"}+" | horas: "+(meta.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa: "+(meta.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | norma/classe: "+meta.normLabel).forEachIndexed{i,v->txt(c,p,v,32f,316f+i*15f,7.1f)}
+            txt(c,p,"RESUMO COMPARATIVO • DIFERENÇA = A − B",32f,414f,10f,true)
+            table(c,p,rows(s).take(8),32f,435f,530f,14f)
+            p.color=0xFFFFF3D6.toInt();c.drawRect(32f,575f,563f,790f,p);p.color=0xFF8A5A00.toInt();c.drawRect(32f,575f,36f,790f,p);p.color=Color.BLACK
+            txt(c,p,"COMO LER ESTE RELATÓRIO",45f,594f,9f,true)
+            val notes=listOf("Em: iluminância média; Emin/Emax: menor/maior iluminância da malha.","U0 = Emin/Em (uniformidade geral); Ud = Emin/Emax (uniformidade extrema).","Emax/Em: relação pico/média; valores altos indicam maior concentração de luz.","ULOR: fluxo no hemisfério superior; menor tende a reduzir luz acima da horizontal.","LCS: zonas de distribuição luminosa; Cutoff: controle de intensidade em altos ângulos.","CIE N1–N3: fluxo descendente em cones 41,4°/60°/75,5°; N4: descendente/total; N5: fluxo total/fluxo das lâmpadas.","U0/Ud baixos merecem revisão frente à classe adotada; triagem visual, não limite normativo.")
+            notes.forEachIndexed{i,v->txt(c,p,v,45f,614f+i*23f,7.2f)}
+            if(meta.missingCostInputs)txt(c,p,"CUSTO PENDENTE: informe MF A/B, horas anuais e tarifa.",45f,780f,7.5f,true)
+        }
+        page("INDICADORES COMPLEMENTARES"){c,p->
+            txt(c,p,"MÉTRICAS COMPLEMENTARES • DIFERENÇA = A − B",38f,82f,9f,true)
+            table(c,p,rows(s).drop(8),32f,105f,530f,20f)
+            val (ia,ib)=indicators(s)
+            val u0Low=ia.roadSurface.u0<0.4 || ib.roadSurface.u0<0.4
+            val udLow=ia.roadSurface.ud<0.5 || ib.roadSurface.ud<0.5
+            val u0Diff=abs(ia.roadSurface.u0-ib.roadSurface.u0)>0.15
+            val udDiff=abs(ia.roadSurface.ud-ib.roadSurface.ud)>0.15
+            txt(c,p,"NOTAS DE AUDITORIA",38f,700f,9f,true)
+            val alerts=listOf(if(u0Low)"U0 abaixo de 0,40 em pelo menos uma alternativa: revisar distribuição e classe aplicável." else "U0: comparar com o requisito da classe de iluminação adotada.",if(udLow)"Ud abaixo de 0,50 em pelo menos uma alternativa: verificar uniformidade extrema." else "Ud: avaliar junto ao critério normativo e à geometria da via.",if(u0Diff||udDiff)"Há divergência relevante de uniformidade entre A e B; revisar pontos críticos e mapas." else "Não foi detectada divergência absoluta superior a 0,15 em U0/Ud.")
+            alerts.forEachIndexed{i,v->txt(c,p,"• "+v,38f,720f+i*20f,7.5f)}
+            txt(c,p,"Os valores 0,40 / 0,50 e a diferença 0,15 são alertas internos de triagem, não limites normativos.",38f,790f,7f)
         }
         page("CURVAS FOTOMÉTRICAS E ISOCANDELA"){c,p->
             txt(c,p,"Diagrama polar (cd/klm)",38f,82f,9f,true);polar(c,p,s,35f,92f,245f,245f,o.polarSmoothing)
@@ -254,13 +273,19 @@ object Phase9ReportExporter {
         }
         page("EQUIVALÊNCIA E ENERGIA"){c,p->
             val ratio=if(b.mean>0.0)a.mean/b.mean else 0.0
+            val meta=metadata(s,o)
             txt(c,p,"Fator de fluxo B para substituir A: "+n(ratio),38f,100f,10f,true)
             txt(c,p,"Fator de fluxo A para substituir B: "+n(if(ratio>0.0)1.0/ratio else null),38f,125f,10f,true)
-            txt(c,p,"Estimativa por Em; eficacia considerada constante. Execute nova simulacao para validar.",38f,150f,8f)
-            txt(c,p,"Indicador",38f,220f,9f,true);txt(c,p,"A",330f,220f,9f,true);txt(c,p,"B",440f,220f,9f,true)
-            val h=o.hoursPerYear
-            val data=listOf("Postes/km" to n(a.polesPerKm) to n(b.polesPerKm),"Potencia (kW/km)" to n(a.kwPerKm) to n(b.kwPerKm),"Horas/ano" to n(h) to n(h),"Energia (kWh/km.ano)" to n(a.kwPerKm?.times(h)) to n(b.kwPerKm?.times(h)),"Tarifa (R$/kWh)" to (o.tariff?.let{n(it)}?: "NÃO INFORMADO") to n(o.tariff),"Custo (R$/km.ano)" to n(o.tariff?.let{a.kwPerKm?.times(h)?.times(it)}) to n(o.tariff?.let{b.kwPerKm?.times(h)?.times(it)}))
-            data.forEachIndexed{i,v->txt(c,p,v.first.first,38f,245f+i*25f,8f);txt(c,p,v.first.second,330f,245f+i*25f,8f);txt(c,p,v.second,440f,245f+i*25f,8f)}
+            txt(c,p,"Estimativa baseada em Em e eficácia constante; exige nova simulação para validar.",38f,150f,8f)
+            txt(c,p,"Indicador",38f,220f,9f,true);txt(c,p,"Luminária A",300f,220f,9f,true);txt(c,p,"Luminária B",430f,220f,9f,true)
+            val h=meta.annualHours
+            val costA=if(meta.missingCostInputs)null else a.kwPerKm?.times(h!!)?.times(meta.tariffPerKwh!!)
+            val costB=if(meta.missingCostInputs)null else b.kwPerKm?.times(h!!)?.times(meta.tariffPerKwh!!)
+            val data=listOf("Postes/km" to n(a.polesPerKm) to n(b.polesPerKm),"Potência (kW/km)" to shown(a.kwPerKm) to shown(b.kwPerKm),"Horas/ano" to (h?.let{n(it)}?:"NÃO INFORMADO") to (h?.let{n(it)}?:"NÃO INFORMADO"),"Energia (kWh/km.ano)" to (h?.let{shown(a.kwPerKm?.times(it))}?:"PENDENTE") to (h?.let{shown(b.kwPerKm?.times(it))}?:"PENDENTE"),"Tarifa (R$/kWh)" to (meta.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO") to (meta.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO"),"Custo (R$/km.ano)" to (costA?.let{n(it)}?:"PENDENTE") to (costB?.let{n(it)}?:"PENDENTE"))
+            data.forEachIndexed{i,v->txt(c,p,v.first.first,38f,245f+i*28f,8f);txt(c,p,v.first.second,300f,245f+i*28f,8f);txt(c,p,v.second,430f,245f+i*28f,8f)}
+            txt(c,p,"Norma/classe: "+meta.normLabel,38f,455f,8f,true)
+            if(meta.missingCostInputs)txt(c,p,"CUSTO PENDENTE — informe MF A/B, horas anuais e tarifa.",38f,480f,8f,true)
+            txt(c,p,"A indicação de norma/classe não representa certificação automática de conformidade.",38f,510f,7.5f)
         }
         if(o.includeCandelaAppendix){
             val all=listOf("A" to s.iesA!!,"B" to s.iesB!!)
@@ -272,18 +297,19 @@ object Phase9ReportExporter {
 
     private fun txt(c:Canvas,p:Paint,t:String,x:Float,y:Float,size:Float=9f,bold:Boolean=false){p.color=Color.BLACK;p.textSize=size;p.typeface=if(bold)Typeface.create(Typeface.DEFAULT,Typeface.BOLD)else Typeface.DEFAULT;c.drawText(t.take(125),x,y,p)}
     private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float){
-        val headerY=y-13f
-        p.color=0xFFE3E8F0.toInt();c.drawRect(x,headerY-11f,x+w,headerY+5f,p)
-        txt(c,p,"Métrica",x+3f,headerY,7f,true);txt(c,p,"Unid.",x+177f,headerY,7f,true)
-        txt(c,p,"A",x+229f,headerY,7f,true);txt(c,p,"B",x+292f,headerY,7f,true)
-        txt(c,p,"Dif. A-B",x+350f,headerY,7f,true);txt(c,p,"Vencedor",x+438f,headerY,7f,true)
+        val headerY=y-12f
+        p.color=0xFFE3E8F0.toInt();c.drawRect(x,headerY-10f,x+w,headerY+4f,p)
+        txt(c,p,"Métrica",x+3f,headerY,6.4f,true);txt(c,p,"Unidade",x+157f,headerY,6.4f,true)
+        txt(c,p,"Luminária A",x+204f,headerY,6.4f,true);txt(c,p,"Luminária B",x+268f,headerY,6.4f,true)
+        txt(c,p,"Dif. (A-B)",x+338f,headerY,6.4f,true);txt(c,p,"Melhor",x+433f,headerY,6.4f,true)
         rs.forEachIndexed{i,r->
-            val yy=y+i*h;p.color=if(i%2==0)0xFFF0F2F6.toInt()else Color.WHITE;c.drawRect(x,yy-11f,x+w,yy+4f,p)
-            val unit=Regex("""\s*\(([^()]*)\)$""").find(r.label)?.groupValues?.getOrNull(1)?: "—"
-            val metric=r.label.replace(Regex("""\s*\([^()]*\)$"""),"")
-            txt(c,p,metric,x+3f,yy,6.8f);txt(c,p,unit,x+177f,yy,6.8f)
-            txt(c,p,n(r.valueA),x+229f,yy,6.8f);txt(c,p,n(r.valueB),x+292f,yy,6.8f)
-            txt(c,p,n(r.deltaAbsolute),x+350f,yy,6.8f);txt(c,p,r.winner?: "—",x+438f,yy,6.8f)
+            val yy=y+i*h;p.color=if(i%2==0)0xFFF0F2F6.toInt()else Color.WHITE;c.drawRect(x,yy-10f,x+w,yy+3f,p)
+            val metric=cleanLabel(r.label).replace(Regex("""\s*\([^()]*\)$"""),"")
+            val better=when{r.valueA==null||r.valueB==null->"N/D";r.higherIsBetter==null->"N/A";abs(r.valueA-r.valueB)<1e-9->"Empate";r.winner=="A"->"A";else->"B"}
+            txt(c,p,metric,x+3f,yy,6.3f);txt(c,p,unit(r.label),x+157f,yy,6.3f)
+            txt(c,p,shown(r.valueA),x+204f,yy,6.3f);txt(c,p,shown(r.valueB),x+268f,yy,6.3f)
+            txt(c,p,r.deltaAbsolute?.let{String.format(Locale.US,"%+.3f",it)}?:"N/I",x+338f,yy,6.3f)
+            txt(c,p,better,x+433f,yy,6.3f)
         };p.color=Color.BLACK
     }
     private fun line(c:Canvas,p:Paint,ss:List<List<Double>>,x:Float,y:Float,w:Float,h:Float,xLength:Double,xLabel:String,seriesNames:List<String> = listOf("A","B")){

@@ -19,7 +19,7 @@ data class ReportPreferences(
 ) {
     fun options()=Phase9ReportOptions(
         company=company,project=project,responsible=responsible,logoUri=logoUri,
-        hoursPerYear=hoursPerYear.replace(",",".").toDoubleOrNull()?.coerceIn(0.0,8760.0)?:4200.0,
+        hoursPerYear=hoursPerYear.replace(",",".").toDoubleOrNull()?.takeIf{it in 0.0..8760.0},
         tariff=tariff.replace(",",".").toDoubleOrNull()?.takeIf{it>=0.0},
         reachThresholdLux=reachThresholdLux.replace(",",".").toDoubleOrNull()?.coerceIn(0.01,100000.0)?:1.0,
         logarithmicScale=logarithmicScale,polarSmoothing=polarSmoothing,
