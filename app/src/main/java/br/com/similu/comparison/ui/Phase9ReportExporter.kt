@@ -263,8 +263,6 @@ object Phase9ReportExporter {
         }
         p.style=Paint.Style.FILL
     }
-
-    private fun cartesian
     private fun cartesian(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float){
         val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
         val peak=ps.maxOf{pair->pair.first.candela.maxOf{row->row.maxOrNull()?:0.0}*pair.first.candelaMultiplier*1000.0/pair.first.effectiveFluxLumens().coerceAtLeast(1e-9)}.coerceAtLeast(1e-9)
@@ -283,7 +281,6 @@ object Phase9ReportExporter {
         p.style=Paint.Style.FILL
         ChartAnnotations.drawLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
     }
-    fun createChartPng
     fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions):File{
         val r=requireNotNull(s.result);val bm=Bitmap.createBitmap(1200,800,Bitmap.Config.ARGB_8888);val c=Canvas(bm);c.drawColor(Color.WHITE);val p=Paint(Paint.ANTI_ALIAS_FLAG)
         txt(c,p,"SimIlu • "+chart.uppercase(Locale.getDefault()),32f,40f,22f,true)
