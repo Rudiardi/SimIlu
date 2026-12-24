@@ -82,6 +82,9 @@ object Phase9ReportExporter {
             append('\uFEFF');appendLine("SIMILU - RELATORIO DE COMPARACAO")
             appendLine("Empresa;"+q(o.company));appendLine("Projeto;"+q(o.project));appendLine("Responsavel;"+q(o.responsible))
             appendLine("Data;"+q(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.getDefault()).format(java.util.Date())))
+            appendLine("MF A;"+q(s.mfA.ifBlank{"NÃO INFORMADO"}))
+            appendLine("MF B;"+q(s.mfB.ifBlank{"NÃO INFORMADO"}))
+            appendLine("Critério normativo;"+q("NÃO INFORMADO — verificar classe aplicável na ABNT NBR 5101 vigente"))
             appendLine();appendLine("GEOMETRIA")
             appendLine("Largura pista;Vao;Altura montagem;Altura poste;Braco;Avanco;Inclinacao braco;Calcada;Recuo;Mediana;Arranjo;Implantacao;Sentidos;Faixas")
             appendLine(listOf(g.roadWidth,g.spacing,g.mountingHeight,g.poleHeight,g.armLength,g.outreach,g.armRise,g.sidewalkWidth,g.curbOffset,g.medianWidth).joinToString(";"){n(it)}+";"+g.arrangement.name+";"+g.polePlacement.name+";"+g.trafficDirections+";"+g.lanesPerDirection)
@@ -103,7 +106,7 @@ object Phase9ReportExporter {
             appendLine("Horas anuais assumidas;"+n(o.hoursPerYear)+";"+n(o.hoursPerYear))
             appendLine("Potencia (kW/km);"+n(a.kwPerKm)+";"+n(b.kwPerKm))
             appendLine("Energia (kWh/km.ano);"+n(a.kwPerKm?.times(o.hoursPerYear))+";"+n(b.kwPerKm?.times(o.hoursPerYear)))
-            appendLine("Tarifa (R$/kWh);"+n(o.tariff)+";"+n(o.tariff))
+            appendLine("Tarifa (R$/kWh);"+(o.tariff?.let{n(it)}?:q("NÃO INFORMADO"))+";"+(o.tariff?.let{n(it)}?:q("NÃO INFORMADO")))
             appendLine("Custo anual (R$/km);"+n(o.tariff?.let{a.kwPerKm?.times(o.hoursPerYear)?.times(it)})+";"+n(o.tariff?.let{b.kwPerKm?.times(o.hoursPerYear)?.times(it)}))
             appendLine();appendLine("OBSERVACAO;Indicadores de calcada sao estimativa pela malha visual e nao substituem verificacao normativa.")
         },Charsets.UTF_8);return f
@@ -133,10 +136,10 @@ object Phase9ReportExporter {
             txt(c,p,"Responsavel: "+o.responsible.ifBlank{"Nao informado"},32f,165f,10f);txt(c,p,"Data: "+date,32f,188f,10f)
             if(o.logoUri.isNotBlank())runCatching{context.contentResolver.openInputStream(android.net.Uri.parse(o.logoUri))?.use{BitmapFactory.decodeStream(it)}}.getOrNull()?.let{bm->c.drawBitmap(bm,null,android.graphics.Rect(420,75,550,150),p);bm.recycle()}
             txt(c,p,"Luminaria A: "+s.nameA,32f,235f,9f,true);txt(c,p,"Luminaria B: "+s.nameB,32f,255f,9f,true)
-            val g=s.roadConfig;txt(c,p,"GEOMETRIA",32f,300f,11f,true)
-            listOf("Pista "+g.roadWidth+" m | vao "+g.spacing+" m | altura "+g.mountingHeight+" m | poste "+g.poleHeight+" m","Braco "+g.armLength+" m | avanco "+g.outreach+" m | inclinacao "+g.armRise+" m","Calcada "+g.sidewalkWidth+" m | recuo "+g.curbOffset+" m | mediana "+g.medianWidth+" m","Arranjo "+g.arrangement+" | implantacao "+g.polePlacement+" | sentidos "+g.trafficDirections).forEachIndexed{i,v->txt(c,p,v,32f,325f+i*18f,8f)}
-            txt(c,p,"RESUMO COMPARATIVO",32f,425f,11f,true);table(c,p,rows(s).take(16),32f,445f,530f,17f)
-            txt(c,p,"Horas anuais consideradas: "+o.hoursPerYear+" h/ano (premissa editavel).",32f,790f,8f)
+            val g=s.roadConfig;txt(c,p,"GEOMETRIA E PREMISSAS",32f,300f,11f,true)
+            listOf("Pista "+g.roadWidth+" m | vão "+g.spacing+" m | altura de montagem "+g.mountingHeight+" m | altura do poste "+g.poleHeight+" m","Braço "+g.armLength+" m | avanço "+g.outreach+" m | inclinação "+g.armRise+" m","Calçada "+g.sidewalkWidth+" m | recuo "+g.curbOffset+" m | mediana "+g.medianWidth+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+s.mfA.ifBlank{"NÃO INFORMADO"}+" | MF B: "+s.mfB.ifBlank{"NÃO INFORMADO"}+" | horas: "+n(o.hoursPerYear)+" h/ano","Tarifa: "+(o.tariff?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | critério normativo: NÃO INFORMADO (conferir ABNT NBR 5101 vigente)").forEachIndexed{i,v->txt(c,p,v,32f,325f+i*16f,7.4f)}
+            txt(c,p,"RESUMO COMPARATIVO",32f,435f,11f,true);table(c,p,rows(s).take(16),32f,455f,530f,17f)
+            txt(c,p,"Horas anuais consideradas: "+n(o.hoursPerYear)+" h/ano. MF informado separadamente para A e B.",32f,790f,8f)
         }
         page("CURVAS FOTOMÉTRICAS E ISOCANDELA"){c,p->
             txt(c,p,"Diagrama polar (cd/klm)",38f,82f,9f,true);polar(c,p,s,35f,92f,245f,245f,o.polarSmoothing)
@@ -191,7 +194,7 @@ object Phase9ReportExporter {
             txt(c,p,"Estimativa por Em; eficacia considerada constante. Execute nova simulacao para validar.",38f,150f,8f)
             txt(c,p,"Indicador",38f,220f,9f,true);txt(c,p,"A",330f,220f,9f,true);txt(c,p,"B",440f,220f,9f,true)
             val h=o.hoursPerYear
-            val data=listOf("Postes/km" to n(a.polesPerKm) to n(b.polesPerKm),"Potencia (kW/km)" to n(a.kwPerKm) to n(b.kwPerKm),"Horas/ano" to n(h) to n(h),"Energia (kWh/km.ano)" to n(a.kwPerKm?.times(h)) to n(b.kwPerKm?.times(h)),"Tarifa (R$/kWh)" to n(o.tariff) to n(o.tariff),"Custo (R$/km.ano)" to n(o.tariff?.let{a.kwPerKm?.times(h)?.times(it)}) to n(o.tariff?.let{b.kwPerKm?.times(h)?.times(it)}))
+            val data=listOf("Postes/km" to n(a.polesPerKm) to n(b.polesPerKm),"Potencia (kW/km)" to n(a.kwPerKm) to n(b.kwPerKm),"Horas/ano" to n(h) to n(h),"Energia (kWh/km.ano)" to n(a.kwPerKm?.times(h)) to n(b.kwPerKm?.times(h)),"Tarifa (R$/kWh)" to (o.tariff?.let{n(it)}?: "NÃO INFORMADO") to n(o.tariff),"Custo (R$/km.ano)" to n(o.tariff?.let{a.kwPerKm?.times(h)?.times(it)}) to n(o.tariff?.let{b.kwPerKm?.times(h)?.times(it)}))
             data.forEachIndexed{i,v->txt(c,p,v.first.first,38f,245f+i*25f,8f);txt(c,p,v.first.second,330f,245f+i*25f,8f);txt(c,p,v.second,440f,245f+i*25f,8f)}
         }
         if(o.includeCandelaAppendix){
@@ -203,7 +206,21 @@ object Phase9ReportExporter {
     }
 
     private fun txt(c:Canvas,p:Paint,t:String,x:Float,y:Float,size:Float=9f,bold:Boolean=false){p.color=Color.BLACK;p.textSize=size;p.typeface=if(bold)Typeface.create(Typeface.DEFAULT,Typeface.BOLD)else Typeface.DEFAULT;c.drawText(t.take(125),x,y,p)}
-    private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float){rs.forEachIndexed{i,r->val yy=y+i*h;p.color=if(i%2==0)0xFFF0F2F6.toInt()else Color.WHITE;c.drawRect(x,yy-11f,x+w,yy+4f,p);txt(c,p,r.label,x+3f,yy,7f);txt(c,p,n(r.valueA),x+275f,yy,7f);txt(c,p,n(r.valueB),x+355f,yy,7f);txt(c,p,n(r.deltaAbsolute),x+440f,yy,7f)};p.color=Color.BLACK}
+    private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float){
+        val headerY=y-13f
+        p.color=0xFFE3E8F0.toInt();c.drawRect(x,headerY-11f,x+w,headerY+5f,p)
+        txt(c,p,"Métrica",x+3f,headerY,7f,true);txt(c,p,"Unid.",x+177f,headerY,7f,true)
+        txt(c,p,"A",x+229f,headerY,7f,true);txt(c,p,"B",x+292f,headerY,7f,true)
+        txt(c,p,"Dif. A-B",x+350f,headerY,7f,true);txt(c,p,"Vencedor",x+438f,headerY,7f,true)
+        rs.forEachIndexed{i,r->
+            val yy=y+i*h;p.color=if(i%2==0)0xFFF0F2F6.toInt()else Color.WHITE;c.drawRect(x,yy-11f,x+w,yy+4f,p)
+            val unit=Regex("""\s*\(([^()]*)\)$""").find(r.label)?.groupValues?.getOrNull(1)?: "—"
+            val metric=r.label.replace(Regex("""\s*\([^()]*\)$"""),"")
+            txt(c,p,metric,x+3f,yy,6.8f);txt(c,p,unit,x+177f,yy,6.8f)
+            txt(c,p,n(r.valueA),x+229f,yy,6.8f);txt(c,p,n(r.valueB),x+292f,yy,6.8f)
+            txt(c,p,n(r.deltaAbsolute),x+350f,yy,6.8f);txt(c,p,r.winner?: "—",x+438f,yy,6.8f)
+        };p.color=Color.BLACK
+    }
     private fun line(c:Canvas,p:Paint,ss:List<List<Double>>,x:Float,y:Float,w:Float,h:Float,xLength:Double,xLabel:String,seriesNames:List<String> = listOf("A","B")){
         val max=ss.flatten().maxOrNull()?.coerceAtLeast(1e-9)?:1.0
         val plotHeight=h-60f
