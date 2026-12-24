@@ -63,6 +63,14 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    /** Restaura um enquadramento inicial que privilegia a leitura da via e dos postes. */
+    fun resetCamera() {
+        renderer3d.yaw = 35f
+        renderer3d.pitch = 48f
+        renderer3d.distance = 7.5f
+        requestRender()
+    }
+
     fun setThemeDark(dark: Boolean) { if (renderer3d.darkTheme != dark) { renderer3d.darkTheme = dark; requestRender() } }
     fun setDisplayMode(top: Boolean, heat: Boolean) {
         if (renderer3d.topView != top || renderer3d.heatMode != heat) {
@@ -171,12 +179,14 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val halfW=roadWidth/2f
         val halfL=spacing*2f
         val totalW=roadWidth+2f*sidewalkWidth+medianWidth
-        val sceneRadius=max(halfL,totalW/2f).coerceAtLeast(4f)
-        val cameraDistance=(sceneRadius*2.8f*(distance/7.5f)).coerceIn(sceneRadius*0.9f,sceneRadius*8f)
+        // Enquadramento baseado no volume real da via, incluindo largura e altura dos postes.
+        // O fator menor aproxima a cena por padrão; o gesto de pinça continua ajustando distance.
+        val sceneRadius = sqrt(halfL * halfL + (totalW * 0.5f).pow(2) + (poleHeight * 0.35f).pow(2)).coerceAtLeast(4f)
+        val cameraDistance = (sceneRadius * 1.48f * (distance / 7.5f)).coerceIn(sceneRadius * 0.72f, sceneRadius * 4.5f)
         val farPlane = cameraDistance + sqrt((spacing * 2f) * (spacing * 2f) + totalW * totalW + poleHeight * poleHeight) * 2.5f + 20f
         perspective(projection, if(topView) 52f else 43f, aspect, 1.0f, farPlane)
         val view=FloatArray(16)
-        val targetY=0.2f
+        val targetY = (poleHeight * 0.28f).coerceAtLeast(0.2f)
         val az=Math.toRadians(yaw.toDouble())
         val el=Math.toRadians(if(topView) 87.0 else pitch.toDouble())
         val ex=(cameraDistance*cos(el)*cos(az)).toFloat()

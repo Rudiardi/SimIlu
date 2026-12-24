@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -144,11 +145,35 @@ class MainActivity : ComponentActivity() {
                         Column { Text("SIMILU", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp); Text("SIMULAÇÃO VIÁRIA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 1.5.sp) }
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = AQUA, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
-                    Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else if (previewCollapsed) Modifier.height(56.dp) else Modifier.weight(0.47f).heightIn(min = 220.dp)).padding(12.dp).clipToBounds()) {
+                    Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else if (previewCollapsed) Modifier.height(56.dp) else Modifier.weight(0.82f).heightIn(min = 280.dp)).padding(12.dp).clipToBounds()) {
                         AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat); view.setThemeDark(darkTheme) })
-                        Row(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)).clickable { previewCollapsed = !previewCollapsed }.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (previewCollapsed) "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m • ${spacing.toUi()} m • ${height.toUi()} m" else "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m pista • ${spacing.toUi()} m vão • ${height.toUi()} m altura", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold); if (previewCollapsed) Text("  ↑", color = AQUA, fontSize = 12.sp) }
-                        Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ModeChip(if (topView) "3D" else "2D", topView) { topView = !topView }; ModeChip(if (heat) "Lux" else "Cena", heat) { heat = !heat }
+                        Row(
+                            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { previewCollapsed = !previewCollapsed },
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                shape = RoundedCornerShape(9.dp),
+                                border = BorderStroke(1.dp, Color(0x5542D9D0))
+                            ) {
+                                Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        if (previewCollapsed) "PRÉ-VISUALIZAÇÃO 3D" else "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m pista  ·  ${spacing.toUi()} m vão  ·  ${height.toUi()} m altura",
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = if (previewCollapsed) 1 else 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(if (previewCollapsed) "＋" else "−", color = AQUA, fontSize = 15.sp)
+                                }
+                            }
+                            ModeChip(if (topView) "Topo" else "3D", true) { topView = !topView }
+                            ModeChip(if (heat) "Cena" else "Lux", heat) { heat = !heat }
+                            ModeChip("Ajustar", false) { roadView?.resetCamera() }
                         }
                         if (heat && metrics != null) {
                             Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = Color(0xCC101827), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
