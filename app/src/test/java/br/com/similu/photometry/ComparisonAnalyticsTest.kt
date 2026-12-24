@@ -84,6 +84,10 @@ class ComparisonAnalyticsTest {
 
     @Test fun areaPercentageRejectsIncompatibleGrids() {
         assertNull(ComparisonAnalytics.percentAreaWhereAGreaterThanB(metrics(), metrics(listOf(1.0, 2.0))))
+        assertNull(ComparisonAnalytics.percentAreaWhereAGreaterThanB(
+            metrics().copy(nx = Int.MAX_VALUE, ny = Int.MAX_VALUE),
+            metrics().copy(nx = Int.MAX_VALUE, ny = Int.MAX_VALUE)
+        ))
     }
 
     @Test fun cumulativeDistributionAndHistogramCountArea() {
