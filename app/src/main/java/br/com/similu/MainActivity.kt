@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         var fileName by remember { mutableStateOf("Nenhuma curva IES selecionada") }
         var errorMessage by remember { mutableStateOf<String?>(null) }
         var mf by remember { mutableFloatStateOf(0.8f) }; var flux by remember { mutableFloatStateOf(1f) }
-        var tilt by remember { mutableFloatStateOf(0f) }; var azimuth by remember { mutableFloatStateOf(0f) }
+        var tilt by remember { mutableFloatStateOf(0f) }; var azimuth by remember { mutableFloatStateOf(90f) }
         var road by remember { mutableFloatStateOf(7f) }; var spacing by remember { mutableFloatStateOf(30f) }
         var height by remember { mutableFloatStateOf(9f) }; var arm by remember { mutableFloatStateOf(2f) }
         var pole by remember { mutableFloatStateOf(9f) }; var outreach by remember { mutableFloatStateOf(1f) }
