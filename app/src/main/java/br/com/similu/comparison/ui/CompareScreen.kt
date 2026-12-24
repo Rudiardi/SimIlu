@@ -1317,7 +1317,7 @@ private fun HeatmapPanel(
 ) {
     val signature = remember(values, nx, ny, config, selectedIndex, logarithmic, dashedContours) {
         mapRenderSignature(nx, ny, values.size, values.hashCode(), roadWidth = config.roadWidth,
-            spacing = config.spacing, mountingHeight = config.mountingHeight,
+            spacing = config.spacing, mountingHeight = config.mountingHeight, sidewalkWidth = config.sidewalkWidth,
             mapMode = if (dashedContours) "AUXILIAR_TRACEJADA" else "MAPA",
             logarithmic = logarithmic, selectedIndex = selectedIndex)
     }
@@ -1361,7 +1361,7 @@ private fun ComparisonMapCanvas(
 ) {
     val signature = remember(a, b, nx, ny, config, selectedIndex, curtain, logarithmic) {
         mapRenderSignature(nx, ny, a.size, a.hashCode(), b.hashCode(), curtain,
-            config.roadWidth, config.spacing, config.mountingHeight, "CORTINA", logarithmic, selectedIndex)
+            config.roadWidth, config.spacing, config.mountingHeight, "CORTINA", logarithmic, selectedIndex, config.sidewalkWidth)
     }
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
     val renderWidth = 768
@@ -1410,7 +1410,7 @@ private fun HeatmapDifferenceCanvas(
     val signature = remember(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic) {
         mapRenderSignature(nx, ny, values.size, values.hashCode(), 31 * contourA.hashCode() + contourB.hashCode(),
             limit.toFloat(), config.roadWidth, config.spacing, config.mountingHeight,
-            if (ratio) "RAZAO" else "DIFERENCA", logarithmic, selectedIndex)
+            if (ratio) "RAZAO" else "DIFERENCA", logarithmic, selectedIndex, config.sidewalkWidth)
     }
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
     val renderWidth = 768

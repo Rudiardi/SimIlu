@@ -19,9 +19,10 @@ internal fun mapRenderSignature(
     mountingHeight: Double,
     mapMode: String,
     logarithmic: Boolean,
-    selectedIndex: Int?
+    selectedIndex: Int?,
+    sidewalkWidth: Double = 0.0
 ): String = listOf(
     nx, ny, gridSize, gridContentHash, secondaryContentHash, modeParameter.toBits(),
-    roadWidth.toBits(), spacing.toBits(), mountingHeight.toBits(),
+    roadWidth.toBits(), spacing.toBits(), mountingHeight.toBits(), sidewalkWidth.toBits(),
     mapMode, logarithmic, selectedIndex ?: -1
 ).joinToString("|")

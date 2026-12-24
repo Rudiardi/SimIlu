@@ -19,14 +19,14 @@ class MapRenderingGuardsTest {
     }
 
     @Test fun renderSignatureChangesWhenGeometryOrPresentationChanges() {
-        val base = mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = null)
-        assertEquals(base, mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = null))
+        val base = mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, sidewalkWidth = 1.5, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = null)
+        assertEquals(base, mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, sidewalkWidth = 1.5, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = null))
         listOf(
-            mapRenderSignature(20, 30, 600, 0, roadWidth = 8.0, spacing = 30.0, mountingHeight = 9.0, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = null),
-            mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 31.0, mountingHeight = 9.0, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = null),
-            mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, mapMode = "CORTINA", logarithmic = false, selectedIndex = null),
-            mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, mapMode = "LADO_A_LADO", logarithmic = true, selectedIndex = null),
-            mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = 12)
+            mapRenderSignature(20, 30, 600, 0, roadWidth = 8.0, spacing = 30.0, mountingHeight = 9.0, sidewalkWidth = 1.5, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = null),
+            mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 31.0, mountingHeight = 9.0, sidewalkWidth = 1.5, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = null),
+            mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, sidewalkWidth = 1.5, mapMode = "CORTINA", logarithmic = false, selectedIndex = null),
+            mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, sidewalkWidth = 1.5, mapMode = "LADO_A_LADO", logarithmic = true, selectedIndex = null),
+            mapRenderSignature(20, 30, 600, 0, roadWidth = 7.0, spacing = 30.0, mountingHeight = 9.0, sidewalkWidth = 1.5, mapMode = "LADO_A_LADO", logarithmic = false, selectedIndex = 12)
         ).forEach { assertNotEquals(base, it) }
     }
 }

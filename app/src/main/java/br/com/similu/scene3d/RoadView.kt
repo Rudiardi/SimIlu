@@ -16,6 +16,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 class RoadView(context: Context) : GLSurfaceView(context) {
     private val renderer3d = RoadRenderer()
+    private var resumed = false
+    private var shutDown = false
     private var lastX = 0f
     private var lastY = 0f
     private var lastSpan = 0f
@@ -30,17 +32,28 @@ class RoadView(context: Context) : GLSurfaceView(context) {
     }
     /** Encerra recursos auxiliares quando a AndroidView é definitivamente liberada. */
     fun shutdown() {
-        onPause()
+        if (shutDown) return
+        shutDown = true
+        if (resumed) {
+            onPause()
+            resumed = false
+        }
         renderer3d.shutdown()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        onResume()
+        if (!shutDown && !resumed) {
+            onResume()
+            resumed = true
+        }
     }
 
     override fun onDetachedFromWindow() {
-        onPause()
+        if (resumed) {
+            onPause()
+            resumed = false
+        }
         super.onDetachedFromWindow()
     }
 
