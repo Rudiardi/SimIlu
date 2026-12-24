@@ -74,6 +74,18 @@ class ComparisonAnalyticsTest {
         assertNull(maximum.winner)
     }
 
+    @Test fun areaPercentageUsesOnlyRoadGridAndStrictlyGreaterComparison() {
+        val a = metrics(listOf(3.0, 2.0, 4.0, 4.0)).copy(
+            visualGrid = listOf(100.0, 100.0, 100.0, 100.0))
+        val b = metrics(listOf(2.0, 2.0, 5.0, 1.0)).copy(
+            visualGrid = listOf(0.0, 0.0, 0.0, 0.0))
+        assertEquals(50.0, ComparisonAnalytics.percentAreaWhereAGreaterThanB(a, b)!!, 1e-9)
+    }
+
+    @Test fun areaPercentageRejectsIncompatibleGrids() {
+        assertNull(ComparisonAnalytics.percentAreaWhereAGreaterThanB(metrics(), metrics(listOf(1.0, 2.0))))
+    }
+
     @Test fun cumulativeDistributionAndHistogramCountArea() {
         val distribution = ComparisonAnalytics.distribution(listOf(0.0, 1.0, 2.0, 3.0), maxLux = 4.0, bins = 4)
         assertEquals(listOf(100.0, 75.0, 50.0, 25.0, 0.0), distribution.areaPercentAtOrAbove)
