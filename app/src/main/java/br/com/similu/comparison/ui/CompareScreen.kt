@@ -731,77 +731,16 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
 private fun CurvesSection(state: CompareTabState, vm: CompareViewModel) {
     val a = state.iesA
     val b = state.iesB
-    if (a == null || b == null) { EmptySection("Curvas", "Importe as duas curvas IES."); return }
-    val showA0 = state.curveA0Visible
-    val showA90 = state.curveA90Visible
-    val showB0 = state.curveB0Visible
-    val showB90 = state.curveB90Visible
-    val normalized = state.curvesNormalized
-    val curves by produceState<List<List<Double>>?>(null, a, b, normalized) {
-        value = withContext(Dispatchers.Default) {
-            (0..180).map { gamma ->
-                val scaleA = if (normalized && a.effectiveFluxLumens() > 0.0) 1000.0 / a.effectiveFluxLumens() else 1.0
-                val scaleB = if (normalized && b.effectiveFluxLumens() > 0.0) 1000.0 / b.effectiveFluxLumens() else 1.0
-                listOf(
-                    (a.intensity(0.0, gamma.toDouble()) + a.intensity(180.0, gamma.toDouble())) * 0.5 * scaleA,
-                    (a.intensity(90.0, gamma.toDouble()) + a.intensity(270.0, gamma.toDouble())) * 0.5 * scaleA,
-                    (b.intensity(0.0, gamma.toDouble()) + b.intensity(180.0, gamma.toDouble())) * 0.5 * scaleB,
-                    (b.intensity(90.0, gamma.toDouble()) + b.intensity(270.0, gamma.toDouble())) * 0.5 * scaleB
-                )
-            }
-        }
-    }
-    if (curves == null) {
-        Text("Calculando curvas fotométricas…", color = Muted, fontSize = 10.sp)
+    if (a == null || b == null) {
+        EmptySection("Curvas", "Importe as duas curvas IES para visualizar os diagramas fotométricos.")
         return
     }
-    val curveValues = curves!!
-    val colors = listOf(Color(0xFFFF3B30), Color(0xFFFFD60A), Color(0xFF0A84FF), Color(0xFF30D158))
-    val visible = listOf(showA0, showA90, showB0, showB90)
-    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            PolarPhotometryChart(
-                listOf(
-                    PolarCurve("A C0–C180", a, 0.0, 180.0, Color(0xFFFF3B30), normalizedCdPerKlm = true),
-                    PolarCurve("A C90–C270", a, 90.0, 270.0, Color(0xFFFFD60A), dashed = true, normalizedCdPerKlm = true),
-                    PolarCurve("B C0–C180", b, 0.0, 180.0, Color(0xFF0A84FF), normalizedCdPerKlm = true),
-                    PolarCurve("B C90–C270", b, 90.0, 270.0, Color(0xFF30D158), dashed = true, normalizedCdPerKlm = true)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Text("INTENSIDADE I × ÂNGULO γ", color = Aqua, fontSize = 10.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                SimIluChip("cd/klm",normalized,{vm.update{it.copy(curvesNormalized=true)}})
-                SimIluChip("cd",!normalized,{vm.update{it.copy(curvesNormalized=false)}})
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                SimIluChip("A C0–180",showA0,{vm.update{it.copy(curveA0Visible=!it.curveA0Visible)}})
-                SimIluChip("A C90–270",showA90,{vm.update{it.copy(curveA90Visible=!it.curveA90Visible)}})
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                SimIluChip("B C0–180",showB0,{vm.update{it.copy(curveB0Visible=!it.curveB0Visible)}})
-                SimIluChip("B C90–270",showB90,{vm.update{it.copy(curveB90Visible=!it.curveB90Visible)}})
-            }
-            Canvas(Modifier.fillMaxWidth().height(190.dp)) {
-                val peak = curveValues.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
-                val flags = listOf(showA0, showA90, showB0, showB90)
-                curveValues.first().indices.forEach { curve ->
-                    if (flags[curve]) {
-                        val path = Path()
-                        curveValues.forEachIndexed { index, values ->
-                            val x = size.width * index / 180f
-                            val y = size.height - (values[curve] / peak).toFloat() * size.height
-                            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        }
-                        drawPath(path, colors[curve], style = Stroke(2.dp.toPx(), pathEffect = if (curve == 1 || curve == 3) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 5f)) else null))
-                    }
-                }
-            }
-            Text("A C0–C180 • vermelho sólido   A C90–C270 • amarelo tracejado", color = Muted, fontSize = 9.sp)
-            Text("B C0–C180 • azul sólido   B C90–C270 • verde tracejado", color = Muted, fontSize = 9.sp)
-        }
-    }
+    br.com.similu.photometry.ui.AdvancedPhotometricCurves(
+        a = a,
+        b = b,
+        mountingHeight = state.roadConfig.mountingHeight,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable
