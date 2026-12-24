@@ -1,4 +1,10 @@
 package br.com.similu.comparison.ui
+import br.com.similu.ui.SimIluActionButton
+import br.com.similu.ui.SimIluIconButton
+import br.com.similu.ui.SimIluChip
+import br.com.similu.ui.SimIluEmphasis
+import br.com.similu.ui.SimIluSegmentedBar
+import br.com.similu.ui.SimIluSegmentOption
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -219,7 +225,7 @@ fun CompareScreen(
                     Text(state.nameA + "  ×  " + state.nameB, color = Muted, fontSize = 10.sp, maxLines = 1)
                     Text(state.roadConfig.summary(), color = Aqua, fontSize = 10.sp)
                 }
-                TextButton(onClick = onEditSimulation) { Text("Simulação", color = Aqua) }
+                SimIluActionButton(0, "Simulação", onEditSimulation)
             }
         }
         item {
@@ -240,10 +246,7 @@ fun CompareScreen(
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { calculate(state) }, enabled = !state.calculationRunning,
-                    modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Bg)) {
-                    Text(if (state.calculationRunning) "Comparando…" else "Comparar")
-                }
+                SimIluActionButton(1, if (state.calculationRunning) "Comparando…" else "Comparar", { calculate(state) }, SimIluEmphasis.Primary, Modifier.weight(1f), !state.calculationRunning)
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { vm.update { it.copy(geometryExpanded = !it.geometryExpanded) } }) {
                     Text(if (state.geometryExpanded) "Geometria ▲" else "Geometria ▼")
@@ -259,19 +262,7 @@ fun CompareScreen(
             Text("Parâmetros alterados — resultado anterior preservado. Compare para atualizar.", color = Color(0xFFFFC66D), fontSize = 10.sp)
         }
         item {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                val sections = CompareSection.values().toList()
-                SingleChoiceSegmentedButtonRow {
-                    sections.forEachIndexed { index, section ->
-                        SegmentedButton(
-                            selected = state.section == section,
-                            onClick = { vm.update { it.copy(section = section) } },
-                            shape = SegmentedButtonDefaults.itemShape(index, sections.size),
-                            label = { Text(section.label(), fontSize = 12.sp, maxLines = 1) }
-                        )
-                    }
-                }
-            }
+            SimIluSegmentedBar(CompareSection.values().map { section -> SimIluSegmentOption(when(section){CompareSection.RESUMO->4;CompareSection.MAPAS->5;CompareSection.CURVAS->6;CompareSection.PERFIS->7;CompareSection.VAO_MAXIMO->10;CompareSection.METAS->11},section.label(),section.name)},state.section.name,{value->CompareSection.values().firstOrNull{it.name==value}?.let{vm.update{old->old.copy(section=it)}}},true,Modifier.fillMaxWidth())
         }
         item(key = "section-content") {
             when (state.section) {
@@ -536,13 +527,13 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            FilterChip(!state.show3d, { vm.update { it.copy(show3d = false) } }, label = { Text("2D", fontSize = 10.sp) })
-            FilterChip(state.show3d, { vm.update { it.copy(show3d = true) } }, label = { Text("3D", fontSize = 10.sp) })
+            SimIluIconButton(12,"Vista 2D",{vm.update{it.copy(show3d=false)}},!state.show3d)
+            SimIluIconButton(13,"Vista 3D",{vm.update{it.copy(show3d=true)}},state.show3d)
             if (state.show3d) {
-                FilterChip(state.selected3dA, { vm.update { it.copy(selected3dA = true) } }, label = { Text("A", fontSize = 10.sp) })
-                FilterChip(!state.selected3dA, { vm.update { it.copy(selected3dA = false) } }, label = { Text("B", fontSize = 10.sp) })
-                FilterChip(!state.heat3d, { vm.update { it.copy(heat3d = false) } }, label = { Text("Cena", fontSize = 10.sp) })
-                FilterChip(state.heat3d, { vm.update { it.copy(heat3d = true) } }, label = { Text("Lux", fontSize = 10.sp) })
+                SimIluChip("A",state.selected3dA,{vm.update{it.copy(selected3dA=true)}})
+                SimIluChip("B",!state.selected3dA,{vm.update{it.copy(selected3dA=false)}})
+                SimIluChip("Cena",!state.heat3d,{vm.update{it.copy(heat3d=false)}})
+                SimIluChip("Lux",state.heat3d,{vm.update{it.copy(heat3d=true)}})
                 TextButton(onClick = { vm.update { it.copy(map3dCompact = !it.map3dCompact) } }) {
                     Text(if (state.map3dCompact) "Ampliar painel" else "Compactar", color = Aqua, fontSize = 10.sp)
                 }
@@ -577,10 +568,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             }
         }
         if (!state.show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            FilterChip(state.mapMode == CompareMapMode.LADO_A_LADO, { vm.update { it.copy(mapMode = CompareMapMode.LADO_A_LADO) } }, label = { Text("Lado a lado", fontSize = 10.sp) })
-            FilterChip(state.mapMode == CompareMapMode.CORTINA, { vm.update { it.copy(mapMode = CompareMapMode.CORTINA) } }, label = { Text("Cortina", fontSize = 10.sp) })
-            FilterChip(state.mapMode == CompareMapMode.DIFERENCA, { vm.update { it.copy(mapMode = CompareMapMode.DIFERENCA) } }, label = { Text("Diferença", fontSize = 10.sp) })
-            FilterChip(state.mapMode == CompareMapMode.RAZAO, { vm.update { it.copy(mapMode = CompareMapMode.RAZAO) } }, label = { Text("Razão A/B", fontSize = 10.sp) })
+            SimIluSegmentedBar(listOf(SimIluSegmentOption(5,"Lado a lado",CompareMapMode.LADO_A_LADO.name),SimIluSegmentOption(14,"Cortina",CompareMapMode.CORTINA.name),SimIluSegmentOption(6,"Diferença",CompareMapMode.DIFERENCA.name),SimIluSegmentOption(11,"Razão A/B",CompareMapMode.RAZAO.name)),state.mapMode.name,{v->CompareMapMode.values().firstOrNull{it.name==v}?.let{m->vm.update{it.copy(mapMode=m)}}},true,Modifier.fillMaxWidth())
         }
         if (!state.show3d) {
         when (state.mapMode) {
@@ -668,16 +656,16 @@ private fun CurvesSection(state: CompareTabState, vm: CompareViewModel) {
 
             Text("INTENSIDADE I × ÂNGULO γ", color = Aqua, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                FilterChip(selected = normalized, onClick = { vm.update { it.copy(curvesNormalized = true) } }, label = { Text("cd/klm", fontSize = 10.sp) })
-                FilterChip(selected = !normalized, onClick = { vm.update { it.copy(curvesNormalized = false) } }, label = { Text("cd", fontSize = 10.sp) })
+                SimIluChip("cd/klm",normalized,{vm.update{it.copy(curvesNormalized=true)}})
+                SimIluChip("cd",!normalized,{vm.update{it.copy(curvesNormalized=false)}})
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(selected = showA0, onClick = { vm.update { it.copy(curveA0Visible = !it.curveA0Visible) } }, label = { Text("A C0–180", color = colors[0], fontSize = 9.sp) })
-                FilterChip(selected = showA90, onClick = { vm.update { it.copy(curveA90Visible = !it.curveA90Visible) } }, label = { Text("A C90–270", color = colors[1], fontSize = 9.sp) })
+                SimIluChip("A C0–180",showA0,{vm.update{it.copy(curveA0Visible=!it.curveA0Visible)}})
+                SimIluChip("A C90–270",showA90,{vm.update{it.copy(curveA90Visible=!it.curveA90Visible)}})
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(selected = showB0, onClick = { vm.update { it.copy(curveB0Visible = !it.curveB0Visible) } }, label = { Text("B C0–180", color = colors[2], fontSize = 9.sp) })
-                FilterChip(selected = showB90, onClick = { vm.update { it.copy(curveB90Visible = !it.curveB90Visible) } }, label = { Text("B C90–270", color = colors[3], fontSize = 9.sp) })
+                SimIluChip("B C0–180",showB0,{vm.update{it.copy(curveB0Visible=!it.curveB0Visible)}})
+                SimIluChip("B C90–270",showB90,{vm.update{it.copy(curveB90Visible=!it.curveB90Visible)}})
             }
             Canvas(Modifier.fillMaxWidth().height(190.dp)) {
                 val peak = curveValues.flatten().maxOrNull()?.coerceAtLeast(1.0) ?: 1.0

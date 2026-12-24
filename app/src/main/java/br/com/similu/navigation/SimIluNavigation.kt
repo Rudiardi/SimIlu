@@ -1,4 +1,5 @@
 package br.com.similu.navigation
+import br.com.similu.ui.SimIluTabButton
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -75,7 +76,7 @@ private fun FloatingNavigationBar(selected: SimIluTab, onSelected: (SimIluTab) -
             verticalAlignment = Alignment.CenterVertically
         ) {
             SimIluTab.entries.forEach { tab ->
-                NavigationItem(tab, selected == tab, Modifier.weight(1f)) { onSelected(tab) }
+                SimIluTabButton(tab.glyph, tab.label, selected == tab, { onSelected(tab) }, Modifier.weight(1f))
             }
         }
     }
@@ -85,26 +86,8 @@ private fun FloatingNavigationBar(selected: SimIluTab, onSelected: (SimIluTab) -
 private fun NavigationRail(selected: SimIluTab, onSelected: (SimIluTab) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxHeight().width(92.dp), shadowElevation = 8.dp) {
         Column(Modifier.fillMaxHeight().padding(vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            SimIluTab.entries.forEach { tab -> NavigationItem(tab, selected == tab, Modifier.fillMaxWidth().padding(horizontal = 5.dp)) { onSelected(tab) } }
+            SimIluTab.entries.forEach { tab -> SimIluTabButton(tab.glyph, tab.label, selected == tab, { onSelected(tab) }, Modifier.fillMaxWidth().padding(horizontal = 5.dp)) }
         }
-    }
-}
-
-@Composable
-private fun NavigationItem(tab: SimIluTab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        modifier.clip(RoundedCornerShape(16.dp))
-            .background(if (selected) color.copy(alpha = 0.13f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 3.dp, vertical = 3.dp)
-            .semantics { contentDescription = tab.description },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        SimIluGlyph(tab.glyph, color, selected, Modifier.size(24.dp))
-        Text(tab.label, color = color, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 
@@ -139,12 +122,31 @@ fun SimIluGlyph(glyph: Int, tint: Color, filled: Boolean = false, modifier: Modi
                 for(i in 0..8){ val x=size.width*(.12f+i*.095f); val h=if(i%2==0).32f else .20f; drawLine(tint,Offset(x,cy-size.height*h),Offset(x,cy+size.height*h),sw,StrokeCap.Round) }
                 if(filled) drawRoundRect(tint,Offset(size.width*.08f,cy-size.height*.07f),Size(size.width*.84f,size.height*.14f),androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
             }
-            else -> {
+            3 -> {
                 val outer=Path()
                 for(i in 0 until 32){ val a=Math.PI*i/16.0; val r=if(i%4==0||i%4==1) 0.46f else 0.37f; val x=cx+kotlin.math.cos(a).toFloat()*size.width*r; val y=cy+kotlin.math.sin(a).toFloat()*size.height*r; if(i==0)outer.moveTo(x,y) else outer.lineTo(x,y) }
                 outer.close()
                 if(filled) drawPath(outer,tint) else drawPath(outer,tint,style=stroke)
                 drawCircle(if(filled) surfaceColor else tint, size.minDimension*.14f, style=if(filled) androidx.compose.ui.graphics.drawscope.Fill else stroke)
+            }
+            else -> {
+                val p=Path()
+                when(glyph){
+                    4->{for(i in 0..2){val y=size.height*(.25f+i*.25f);drawCircle(tint,size.minDimension*.045f,Offset(size.width*.18f,y));drawLine(tint,Offset(size.width*.34f,y),Offset(size.width*.86f,y),sw)}}
+                    5->{for(r in 0..1)for(c in 0..2)drawRoundRect(tint,Offset(size.width*(.1f+c*.28f),size.height*(.12f+r*.4f)),Size(size.width*.22f,size.height*.3f),androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),style=stroke)}
+                    6,7,8,9->{drawArc(tint,180f,180f,false,Offset(size.width*.1f,size.height*.15f),Size(size.width*.8f,size.height*.7f),style=stroke);drawLine(tint,Offset(size.width*.5f,size.height*.5f),Offset(size.width*.8f,size.height*.28f),sw)}
+                    10->{drawLine(tint,Offset(size.width*.2f,size.height*.5f),Offset(size.width*.8f,size.height*.5f),sw);drawLine(tint,Offset(size.width*.2f,size.height*.5f),Offset(size.width*.32f,size.height*.38f),sw);drawLine(tint,Offset(size.width*.2f,size.height*.5f),Offset(size.width*.32f,size.height*.62f),sw);drawLine(tint,Offset(size.width*.8f,size.height*.5f),Offset(size.width*.68f,size.height*.38f),sw);drawLine(tint,Offset(size.width*.8f,size.height*.5f),Offset(size.width*.68f,size.height*.62f),sw)}
+                    11->{drawCircle(tint,size.minDimension*.34f,style=stroke);drawCircle(tint,size.minDimension*.17f,style=stroke);drawCircle(tint,size.minDimension*.04f)}
+                    12->{drawRect(tint,Offset(size.width*.12f,size.height*.12f),Size(size.width*.76f,size.height*.76f),style=stroke);for(i in 1..2){drawLine(tint,Offset(size.width*(.12f+i*.253f),size.height*.12f),Offset(size.width*(.12f+i*.253f),size.height*.88f),sw);drawLine(tint,Offset(size.width*.12f,size.height*(.12f+i*.253f)),Offset(size.width*.88f,size.height*(.12f+i*.253f)),sw)}}
+                    13->{p.moveTo(size.width*.5f,size.height*.08f);p.lineTo(size.width*.9f,size.height*.35f);p.lineTo(size.width*.9f,size.height*.72f);p.lineTo(size.width*.5f,size.height*.94f);p.lineTo(size.width*.1f,size.height*.72f);p.lineTo(size.width*.1f,size.height*.35f);p.close();drawPath(p,tint,style=stroke)}
+                    14->{for((a,b) in listOf(Offset(.12f,.12f) to Offset(.38f,.38f),Offset(.88f,.12f) to Offset(.62f,.38f),Offset(.12f,.88f) to Offset(.38f,.62f),Offset(.88f,.88f) to Offset(.62f,.62f)))drawLine(tint,Offset(size.width*a.x,size.height*a.y),Offset(size.width*b.x,size.height*b.y),sw)}
+                    15->{drawLine(tint,Offset(size.width*.2f,size.height*.2f),Offset(size.width*.8f,size.height*.8f),sw,StrokeCap.Round);drawLine(tint,Offset(size.width*.8f,size.height*.2f),Offset(size.width*.2f,size.height*.8f),sw,StrokeCap.Round)}
+                    16->{drawArc(tint,210f,300f,false,Offset(size.width*.12f,size.height*.12f),Size(size.width*.76f,size.height*.76f),style=stroke)}
+                    17,18->{drawRoundRect(tint,Offset(size.width*.12f,size.height*.5f),Size(size.width*.76f,size.height*.36f),androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),style=stroke);drawLine(tint,Offset(size.width*.5f,size.height*.68f),Offset(size.width*.5f,size.height*.12f),sw,StrokeCap.Round);drawLine(tint,Offset(size.width*.5f,size.height*.12f),Offset(size.width*.32f,size.height*.3f),sw);drawLine(tint,Offset(size.width*.5f,size.height*.12f),Offset(size.width*.68f,size.height*.3f),sw)}
+                    19->{drawCircle(tint,size.minDimension*.11f,Offset(size.width*.2f,size.height*.5f));drawCircle(tint,size.minDimension*.11f,Offset(size.width*.8f,size.height*.2f));drawCircle(tint,size.minDimension*.11f,Offset(size.width*.8f,size.height*.8f));drawLine(tint,Offset(size.width*.2f,size.height*.5f),Offset(size.width*.8f,size.height*.2f),sw);drawLine(tint,Offset(size.width*.2f,size.height*.5f),Offset(size.width*.8f,size.height*.8f),sw)}
+                    20->{p.moveTo(size.width*.5f,size.height*.08f);p.lineTo(size.width*.92f,size.height*.88f);p.lineTo(size.width*.08f,size.height*.88f);p.close();drawPath(p,tint,style=stroke);drawLine(tint,Offset(size.width*.5f,size.height*.32f),Offset(size.width*.5f,size.height*.58f),sw)}
+                    else->{drawLine(tint,Offset(size.width*.25f,size.height*.9f),Offset(size.width*.25f,size.height*.2f),sw);drawLine(tint,Offset(size.width*.25f,size.height*.2f),Offset(size.width*.85f,size.height*.2f),sw);drawCircle(tint,size.minDimension*.1f,Offset(size.width*.5f,size.height*.65f))}
+                }
             }
         }
     }

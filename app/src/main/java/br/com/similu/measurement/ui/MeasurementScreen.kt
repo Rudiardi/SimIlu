@@ -1,4 +1,6 @@
 package br.com.similu.measurement.ui
+import br.com.similu.ui.SimIluActionButton
+import br.com.similu.ui.SimIluEmphasis
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,7 +52,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
             NumberSetting("Origem Y (m)", state.originY, Modifier.weight(1f)) { v -> vm.update { it.copy(originY = v, generated = false) } }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = {
+            SimIluActionButton(17,"Colar",{
                 try {
                     val parsed = MeasurementEngine.parseClipboard(clipboard.getText()?.text.orEmpty())
                     val values = buildMap {
@@ -61,16 +63,16 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
                     vm.update { it.copy(cells = values, generated = false, result = null) }
                     error = null
                 } catch (e: Exception) { error = e.message }
-            }) { Text("Colar") }
-            OutlinedButton(onClick = { vm.update { it.copy(cells = emptyMap(), generated = false, result = null) }; error = null }) { Text("Limpar") }
-            Button(onClick = {
+            },SimIluEmphasis.Secondary)
+            SimIluActionButton(15,"Limpar",{vm.update{it.copy(cells=emptyMap(),generated=false,result=null)};error=null},SimIluEmphasis.Secondary)
+            SimIluActionButton(4,"Gerar",{
                 try {
                     val values = (0 until state.rows * state.columns).map { state.cells[it]?.replace(",", ".")?.toDoubleOrNull() }
                     val result = MeasurementEngine.calculate(state.rows, state.columns, values)
                     vm.update { it.copy(generated = true, result = result) }
                     error = if (result.emptyCount > 0) "Atenção: ${result.emptyCount} célula(s) vazia(s) foram ignoradas." else null
                 } catch (e: Exception) { error = e.message }
-            }, colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Bg)) { Text("Gerar") }
+            },SimIluEmphasis.Primary)
         }
         error?.let { Text(it, color = Color(0xFFFFC66D), fontSize = 11.sp) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -1,5 +1,11 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package br.com.similu
+import br.com.similu.ui.SimIluActionButton
+import br.com.similu.ui.SimIluIconButton
+import br.com.similu.ui.SimIluChip
+import br.com.similu.ui.SimIluEmphasis
+import br.com.similu.ui.SimIluSegmentedBar
+import br.com.similu.ui.SimIluSegmentOption
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -171,9 +177,9 @@ class MainActivity : ComponentActivity() {
                                     Text(if (previewCollapsed) "＋" else "−", color = AQUA, fontSize = 15.sp)
                                 }
                             }
-                            ModeChip(if (topView) "Topo" else "3D", true) { topView = !topView }
-                            ModeChip(if (heat) "Cena" else "Lux", heat) { heat = !heat }
-                            ModeChip("Ajustar", false) { roadView?.resetCamera() }
+                            SimIluIconButton(if (topView) 12 else 13, "Alternar vista 2D e 3D", { topView = !topView }, topView)
+                            SimIluIconButton(20, "Alternar Cena e Lux", { heat = !heat }, heat)
+                            SimIluIconButton(14, "Ajustar enquadramento", { roadView?.resetCamera() })
                         }
                         if (heat && metrics != null) {
                             Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = Color(0xCC101827), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
@@ -192,16 +198,16 @@ class MainActivity : ComponentActivity() {
                         }
                         metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (resultsStale) Text("Resultados desatualizados – toque em Simular", color = Color(0xFFFFC66D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Box(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }) { MetricPanel(m) }; OutlinedButton(onClick = { showMatrix = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = AQUA), border = BorderStroke(1.dp, AQUA), shape = RoundedCornerShape(11.dp)) { Text("Ver matriz detalhada e resultados") } } }
+                            Box(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }) { MetricPanel(m) }; SimIluActionButton(5, "Ver matriz detalhada e resultados", { showMatrix = true }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth()) } }
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(0, AQUA); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) }
                                 Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar arquivo .IES") }
+                                SimIluActionButton(18, "Importar IES / LDT", { picker.launch(arrayOf("*/*")) }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it; markTextEdited() }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it; markTextEdited() } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it; markTextEdited() }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     NumericField("Rotação (°)", azimuth, Modifier.fillMaxWidth(), 0f..359f) { azimuth = it; markTextEdited() }
-                                    OutlinedButton(onClick = { requestAutomaticCalculation(300L); azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, modifier = Modifier.fillMaxWidth()) { Text("Girar luminária 90° • ${azimuth.toInt()}°") }
+                                    SimIluActionButton(16, "Girar luminária 90° • ${azimuth.toInt()}°", { requestAutomaticCalculation(300L); azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
                                 } }
                             }
                         }
@@ -244,12 +250,12 @@ class MainActivity : ComponentActivity() {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Calçada (m)", sidewalk, Modifier.weight(1f), 0f..10f) { sidewalk = it; markTextEdited() }; NumericField("Recuo (m)", offset, Modifier.weight(1f), 0f..5f) { offset = it; markTextEdited() } }
                                 NumericField("Canteiro central (m)", median, Modifier.fillMaxWidth(), 0f..20f) { median = it; markTextEdited() }
                                 OutlinedButton(onClick = { val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED; if (gpsRunning) { tracker.stop(); gpsRunning = false; gpsDone = true } else if (fine || coarse) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) { Text(if (gpsRunning) "Finalizar caminhada • " + "%.1f".format(gpsMeters) + " m" else "Medir vão entre postes por GPS") }
-                                if (gpsDone && gpsMeters >= 2.0) TextButton(onClick = { spacing = gpsMeters.toFloat().coerceIn(2f, 200f); gpsDone = false }) { Text("Aplicar distância medida ao vão") }
+                                if (gpsDone && gpsMeters >= 2.0) SimIluActionButton(4, "Aplicar distância medida ao vão", { spacing = gpsMeters.toFloat().coerceIn(2f, 200f); gpsDone = false })
                                 gpsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
                             }
                         }
                         errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
-                        if (ies != null) OutlinedButton(onClick = { manualCalculation = true; calculationRequest++; resultsStale = true }, modifier = Modifier.fillMaxWidth(), enabled = ies != null) { Text(if (busy) "Recalcular agora" else "Simular") }
+                        if (ies != null) SimIluActionButton(4, if (busy) "Recalculando…" else "Simular", { manualCalculation = true; calculationRequest++; resultsStale = true }, SimIluEmphasis.Primary, Modifier.fillMaxWidth(), enabled = ies != null)
                         Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                     }
                 }

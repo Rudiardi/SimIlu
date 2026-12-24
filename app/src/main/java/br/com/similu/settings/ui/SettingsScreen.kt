@@ -1,4 +1,5 @@
 package br.com.similu.settings.ui
+import br.com.similu.ui.SimIluChip
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -34,14 +35,14 @@ fun SettingsScreen() {
                 Text("Tema do aplicativo",color=Aqua,fontSize=12.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     listOf("Sistema", "Claro", "Escuro").forEach { mode ->
-                        FilterChip(selected = settings.themeMode == mode, onClick = { scope.launch { repository.update { it.copy(themeMode = mode) } } }, label = { Text(mode) })
+                        SimIluChip(mode,settings.themeMode==mode,{scope.launch{repository.update{it.copy(themeMode=mode)}}})
                     }
                 }
                 Text("Unidades e apresentação",color=Aqua,fontSize=12.sp)
                 Text("Unidade de comprimento: metros (m)",color=txt,fontSize=13.sp)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     Text("Separador decimal",color=txt)
-                    TextButton(onClick={scope.launch{repository.update{it.copy(decimalSeparator=if(it.decimalSeparator=="Vírgula")"Ponto" else "Vírgula")}}}) { Text(settings.decimalSeparator,color=Aqua) }
+                    SimIluActionButton(11,settings.decimalSeparator,{scope.launch{repository.update{it.copy(decimalSeparator=if(it.decimalSeparator=="Vírgula")"Ponto" else "Vírgula")}}},SimIluEmphasis.Secondary)
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) { Text("Escala DIALux fixa",color=txt); Text("Paleta fixa de 0 a 10 lux",color=muted,fontSize=10.sp) }
