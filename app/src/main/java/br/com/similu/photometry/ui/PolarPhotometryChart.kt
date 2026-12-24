@@ -28,6 +28,8 @@ import kotlin.math.sin
 import kotlin.math.cos
 import kotlin.math.min
 
+internal fun <T> polarSnapshotMatches(current: List<T>, snapshotCurves: List<T>): Boolean = current == snapshotCurves
+
 data class PolarCurve(
     val name: String,
     val photometry: Photometry,
@@ -60,7 +62,7 @@ fun PolarPhotometryChart(
         }
     }
     val snapshot = plotDataState.value
-    val plotData = snapshot?.takeIf { it.first == curves }?.let { it.second to it.third }
+    val plotData = snapshot?.takeIf { polarSnapshotMatches(curves, it.first) }?.let { it.second to it.third }
     if (plotData == null) {
         Text("Calculando diagrama polar…", color = mutedColor, fontSize = 9.sp, modifier = modifier)
         return
