@@ -26,3 +26,19 @@ internal fun mapRenderSignature(
     roadWidth.toBits(), spacing.toBits(), mountingHeight.toBits(), sidewalkWidth.toBits(),
     mapMode, logarithmic, selectedIndex ?: -1
 ).joinToString("|")
+
+
+/** Confere a coerência da malha visual antes de qualquer índice ou renderização. */
+internal fun isValidVisualGrid(
+    nx: Int,
+    ny: Int,
+    gridSize: Int,
+    xSize: Int,
+    ySize: Int
+): Boolean {
+    if (nx < 2 || ny < 2 || gridSize <= 0) return false
+    val expected = nx.toLong() * ny.toLong()
+    return expected <= Int.MAX_VALUE.toLong() &&
+        expected == gridSize.toLong() &&
+        xSize == nx && ySize == ny
+}
