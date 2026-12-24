@@ -979,8 +979,9 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                         val percent = if (polesB > 0.0) saving / polesB * 100.0 else 0.0
                         Text("Postes/km nos vãos máximos: A ${String.format(Locale.US, "%.1f", polesA)} • B ${String.format(Locale.US, "%.1f", polesB)}. Diferença A−B: ${String.format(Locale.US, "%+.1f", polesA - polesB)} postes/km (${String.format(Locale.US, "%+.1f%%", -percent)} de A em relação a B).",
                             color = Aqua, fontSize = 10.sp)
-                    } else if (maxA == null && maxB == null) Text("Nenhuma das duas luminárias atende às metas informadas dentro da faixa varrida.", color = Muted, fontSize = 9.sp)
-                    else Text("Preencha metas em Metas para identificar o maior vão/altura admissível.", color = Muted, fontSize = 9.sp)
+                    } else if (!hasTargets) Text("Preencha pelo menos uma meta em Metas para identificar o maior vão/altura admissível.", color = Muted, fontSize = 9.sp)
+                    else if (maxA == null && maxB == null) Text("Nenhuma das duas luminárias atende às metas informadas dentro da faixa varrida.", color = Muted, fontSize = 9.sp)
+                    else Text("Somente uma das luminárias atende às metas na faixa varrida; consulte o maior vão/altura acima.", color = Muted, fontSize = 9.sp)
                 }
             }
         }
