@@ -1064,70 +1064,12 @@ private fun CompareSectionContent(
 
 @Composable
 private fun PhotometricClassificationSection(state: CompareTabState) {
-    val a = state.iesA
-    val b = state.iesB
-    if (a == null || b == null) { EmptySection("Classificação", "Importe as duas fotometrias."); return }
-    val summaries by produceState<Pair<br.com.similu.photometry.analysis.PhotometricSummary, br.com.similu.photometry.analysis.PhotometricSummary>?>(null, a, b, state.fluxA, state.fluxB) {
-        value = withContext(Dispatchers.Default) {
-            br.com.similu.photometry.analysis.PhotometricAnalysis.analyze(a, state.fluxA.toDecimalOrNull() ?: 1.0) to
-                br.com.similu.photometry.analysis.PhotometricAnalysis.analyze(b, state.fluxB.toDecimalOrNull() ?: 1.0)
-        }
-    }
-    if (summaries == null) { Text("Calculando classificação fotométrica…", color = Muted, fontSize = 10.sp); return }
-    val summaryA = summaries!!.first
-    val summaryB = summaries!!.second
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Classificações indicativas. Confirme os critérios na edição vigente das normas aplicáveis.", color = Muted, fontSize = 10.sp)
-        Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("CORTE IES E CÓDIGO DE FLUXO CIE", color = Aqua, fontSize = 11.sp)
-                Text("A: ${summaryA.iesCutoff} • ${summaryA.cieFluxCode}", color = Txt, fontSize = 12.sp)
-                Text("B: ${summaryB.iesCutoff} • ${summaryB.cieFluxCode}", color = Txt, fontSize = 12.sp)
-                Text(summaryA.cutoffNote, color = Muted, fontSize = 9.sp)
-                Text(summaryA.cieDefinitionNote, color = Muted, fontSize = 9.sp)
-            }
-        }
-        listOf("A" to summaryA, "B" to summaryB).forEach { (name, summary) ->
-            Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("LUMINÁRIA $name", color = Aqua, fontSize = 11.sp)
-                    Text("Imax: ${summary.maximumCandela.toUi()} cd • ${summary.maximumCandelaPerKlm?.toUi() ?: "—"} cd/klm em C=${summary.maximumC.toInt()}°, γ=${summary.maximumGamma.toInt()}°", color = Txt, fontSize = 10.sp)
-                    summary.planeAngles.forEach { Text("${it.plane}: feixe ${it.beamAngleDeg?.toUi() ?: "—"}° • campo ${it.fieldAngleDeg?.toUi() ?: "—"}°", color = Txt, fontSize = 10.sp) }
-                    Text("DLOR ${summary.dlorPercent.toUi()}% • ULOR ${summary.ulorPercent.toUi()}% • LOR ${summary.lorPercent?.toUi() ?: "—"}%", color = Txt, fontSize = 10.sp)
-                    Text("I70/I80/I85/I88/I90: " + listOf(70,80,85,88,90).joinToString(" / ") { summary.glareCandelaPerKlm[it]?.toUi() ?: "—" } + " cd/klm", color = Txt, fontSize = 9.sp)
-                }
-            }
-        }
-    }
+    Phase7ClassificationSection(state)
 }
 
 @Composable
 private fun UtilizationSection(state: CompareTabState) {
-    val a = state.indicatorsA
-    val b = state.indicatorsB
-    if (state.stale || a == null || b == null) { EmptySection("Utilização", "Compare A e B para calcular os indicadores de instalação."); return }
-    val rows = listOf(
-        Triple("Fator de utilização", a.utilizationFactor, b.utilizationFactor),
-        Triple("Potência específica (W/m²)", a.wattsPerSquareMeter, b.wattsPerSquareMeter),
-        Triple("Dp (W/(lx·m²))", a.dp, b.dp),
-        Triple("Postes/km", a.polesPerKm, b.polesPerKm),
-        Triple("Potência (kW/km)", a.kwPerKm, b.kwPerKm),
-        Triple("Fluxo (lm/km)", a.lumensPerKm, b.lumensPerKm)
-    )
-    Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("INDICADORES DE INSTALAÇÃO", color = Aqua, fontSize = 11.sp)
-            rows.forEach { (label, av, bv) ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(label, color = Txt, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    Text(av?.toUi() ?: "—", color = Txt, fontSize = 10.sp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(bv?.toUi() ?: "—", color = Txt, fontSize = 10.sp)
-                }
-            }
-        }
-    }
-    if (a.inputPowerW == null || b.inputPowerW == null) Text("Informe a potência de entrada de A e B para completar os indicadores dependentes de potência.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+    Phase7UtilizationSection(state)
 }
 
 @Composable
