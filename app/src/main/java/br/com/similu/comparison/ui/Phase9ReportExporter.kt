@@ -91,40 +91,90 @@ object Phase9ReportExporter {
         )
     }
 
-    fun createCsv(context:Context,s:CompareTabState,o:Phase9ReportOptions):File{
-        val (a,b)=indicators(s);val g=s.roadConfig;val f=File(context.cacheDir,"similu-relatorio.csv")
-        f.writeText(buildString{
-            append('\uFEFF');appendLine("SIMILU - RELATORIO DE COMPARACAO")
-            appendLine("Empresa;"+q(o.company));appendLine("Projeto;"+q(o.project));appendLine("Responsavel;"+q(o.responsible))
+    fun createCsv(context:Context,s:CompareTabState,o:Phase9ReportOptions):File {
+        val (a,b)=indicators(s); val g=s.roadConfig; val m=metadata(s,o)
+        val f=File(context.cacheDir,"similu-relatorio.csv")
+        fun winner(r:MetricComparisonRow):String = when {
+            r.valueA==null || r.valueB==null -> "NÃO DISPONÍVEL"
+            r.higherIsBetter==null -> "NÃO SE APLICA"
+            abs(r.valueA-r.valueB)<1e-9 -> "EMPATE"
+            r.winner=="A" -> "A"
+            else -> "B"
+        }
+        f.writeText(buildString {
+            append('\uFEFF'); appendLine("SIMILU - RELATÓRIO TÉCNICO DE COMPARAÇÃO")
+            appendLine("Empresa;"+q(o.company)); appendLine("Projeto;"+q(o.project)); appendLine("Responsável;"+q(o.responsible))
             appendLine("Data;"+q(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.getDefault()).format(java.util.Date())))
-            appendLine("MF A;"+q(s.mfA.ifBlank{"NÃO INFORMADO"}))
-            appendLine("MF B;"+q(s.mfB.ifBlank{"NÃO INFORMADO"}))
-            appendLine("Critério normativo;"+q("NÃO INFORMADO — verificar classe aplicável na ABNT NBR 5101 vigente"))
-            appendLine();appendLine("GEOMETRIA")
-            appendLine("Largura pista;Vao;Altura montagem;Altura poste;Braco;Avanco;Inclinacao braco;Calcada;Recuo;Mediana;Arranjo;Implantacao;Sentidos;Faixas")
+            appendLine("Norma de referência;"+q(m.standardReference.ifBlank{"SEM NORMA DEFINIDA"}))
+            appendLine("Classe de iluminação;"+q(m.lightingClass.ifBlank{"SEM NORMA DEFINIDA"}))
+            appendLine("MF A;"+q(m.mfA.ifBlank{"NÃO INFORMADO"})); appendLine("MF B;"+q(m.mfB.ifBlank{"NÃO INFORMADO"}))
+            appendLine("Horas anuais (h/ano);"+(m.annualHours?.let{n(it)}?:q("NÃO INFORMADO")))
+            appendLine("Tarifa (R$/kWh);"+(m.tariffPerKwh?.let{n(it)}?:q("NÃO INFORMADO")))
+            appendLine(); appendLine("GEOMETRIA E ARRANJO")
+            appendLine("Largura pista (m);Vão (m);Altura montagem (m);Altura poste (m);Braço (m);Avanço (m);Inclinação braço (m);Calçada (m);Recuo (m);Mediana (m);Arranjo;Implantação;Sentidos;Faixas/sentido")
             appendLine(listOf(g.roadWidth,g.spacing,g.mountingHeight,g.poleHeight,g.armLength,g.outreach,g.armRise,g.sidewalkWidth,g.curbOffset,g.medianWidth).joinToString(";"){n(it)}+";"+g.arrangement.name+";"+g.polePlacement.name+";"+g.trafficDirections+";"+g.lanesPerDirection)
-            appendLine();appendLine("METRICAS COMPARATIVAS");appendLine("Metrica;A;B;Delta A-B;Delta percentual")
-            rows(s).forEach{appendLine(listOf(q(it.label),n(it.valueA),n(it.valueB),n(it.deltaAbsolute),n(it.deltaPercent)).joinToString(";"))}
-            appendLine();appendLine("ZONAS E CLASSIFICACAO");appendLine("Luminaria;Codigo;Descricao;Fluxo lm;Percentual")
+            appendLine(); appendLine("MÉTRICAS COMPARATIVAS")
+            appendLine("Métrica;Unidade;Luminária A;Luminária B;Diferença (A - B);Melhor")
+            rows(s).forEach { r ->
+                appendLine(listOf(q(cleanLabel(r.label)),q(unit(r.label)),shown(r.valueA),shown(r.valueB),r.deltaAbsolute?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO",winner(r)).joinToString(";"))
+            }
+            appendLine("Convenção da diferença;Diferença = valor de A menos valor de B. Sinal positivo indica A maior; sinal negativo indica B maior.")
+            appendLine(); appendLine("ZONAS E CLASSIFICAÇÃO FOTOMÉTRICA")
+            appendLine("Luminária;Código;Descrição;Fluxo (lm);Percentual (%)")
             listOf("A" to s.iesA!!,"B" to s.iesB!!).forEach{(label,ies)->
                 val flux=if(label=="A")s.fluxA.replace(",",".").toDoubleOrNull()?:1.0 else s.fluxB.replace(",",".").toDoubleOrNull()?:1.0
                 val rot=if(label=="A")s.rotationA.replace(",",".").toDoubleOrNull()?:0.0 else s.rotationB.replace(",",".").toDoubleOrNull()?:0.0
                 val z=PhotometricAnalysis.analyze(ies,flux,g.mountingHeight,rot)
                 z.zones.forEach{appendLine(label+";"+it.gammaStartDeg+"-"+it.gammaEndDeg+";Zona angular;"+n(it.fluxLumens)+";"+n(it.percentOfLuminaireFlux))}
-                z.lcsZones.forEach{appendLine(label+";"+it.code+";"+q(it.description)+";"+n(it.fluxLumens)+";"+n(it.percentOfLuminaireFlux))}
+                z.lcsZones.forEach{appendLine(label+";"+it.code+";"+q(it.description)+";"+shown(it.fluxLumens)+";"+shown(it.percentOfLuminaireFlux))}
                 appendLine(label+";Tipo IES;"+(z.iesType?:"N/A")+";"+q(z.iesTypeMeasured)+";")
-                appendLine(label+";Alcance;"+(z.longitudinalReach?:"N/A")+";"+n(z.longitudinalReachMeasured)+";")
+                appendLine(label+";Alcance;"+(z.longitudinalReach?:"N/A")+";"+shown(z.longitudinalReachMeasured)+";")
                 appendLine(label+";Cutoff;"+z.cutoffClass+";"+q(z.cutoffNote)+";")
                 appendLine(label+";CIE;"+z.cieFluxCode+";"+q(z.cieDefinitionNote)+";")
             }
-            appendLine();appendLine("ENERGIA");appendLine("Indicador;A;B")
-            appendLine("Horas anuais assumidas;"+n(o.hoursPerYear)+";"+n(o.hoursPerYear))
-            appendLine("Potencia (kW/km);"+n(a.kwPerKm)+";"+n(b.kwPerKm))
-            appendLine("Energia (kWh/km.ano);"+n(a.kwPerKm?.times(o.hoursPerYear))+";"+n(b.kwPerKm?.times(o.hoursPerYear)))
-            appendLine("Tarifa (R$/kWh);"+(o.tariff?.let{n(it)}?:q("NÃO INFORMADO"))+";"+(o.tariff?.let{n(it)}?:q("NÃO INFORMADO")))
-            appendLine("Custo anual (R$/km);"+n(o.tariff?.let{a.kwPerKm?.times(o.hoursPerYear)?.times(it)})+";"+n(o.tariff?.let{b.kwPerKm?.times(o.hoursPerYear)?.times(it)}))
-            appendLine();appendLine("OBSERVACAO;Indicadores de calcada sao estimativa pela malha visual e nao substituem verificacao normativa.")
-        },Charsets.UTF_8);return f
+            appendLine(); appendLine("ENERGIA E CUSTO"); appendLine("Indicador;Luminária A;Luminária B")
+            appendLine("Horas anuais (h/ano);"+(m.annualHours?.let{n(it)}?:"NÃO INFORMADO")+";"+(m.annualHours?.let{n(it)}?:"NÃO INFORMADO"))
+            appendLine("Potência (kW/km);"+shown(a.kwPerKm)+";"+shown(b.kwPerKm))
+            appendLine("Energia (kWh/km.ano);"+(m.annualHours?.let{shown(a.kwPerKm?.times(it))}?:"PENDENTE")+";"+(m.annualHours?.let{shown(b.kwPerKm?.times(it))}?:"PENDENTE"))
+            appendLine("Tarifa (R$/kWh);"+(m.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO")+";"+(m.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO"))
+            val costA=if(m.missingCostInputs)null else a.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
+            val costB=if(m.missingCostInputs)null else b.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
+            appendLine("Custo (R$/km.ano);"+(costA?.let{n(it)}?:"PENDENTE")+";"+(costB?.let{n(it)}?:"PENDENTE"))
+            appendLine("Status de custo;"+q(if(m.missingCostInputs)"PENDENTE — informe MF A/B, horas anuais e tarifa." else "ESTIMADO com os parâmetros informados."))
+            appendLine(); appendLine("INTERPRETAÇÃO E LIMITAÇÕES")
+            appendLine("Equivalência baseada em Em;estimativa com eficácia constante; exige nova simulação para validar.")
+            appendLine("Norma;"+q(m.normLabel+" — indicação não constitui declaração automática de conformidade."))
+            appendLine("Observação;Calçada e zonas derivadas da grade visual são estimativas; verificar método e requisitos normativos aplicáveis.")
+        },Charsets.UTF_8)
+        return f
+    }
+
+    fun createHtml(context:Context,s:CompareTabState,o:Phase9ReportOptions):File {
+        val m=metadata(s,o); val g=s.roadConfig
+        fun esc(v:String)=v.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
+        fun winner(r:MetricComparisonRow)=when {
+            r.valueA==null||r.valueB==null -> "NÃO DISPONÍVEL"
+            r.higherIsBetter==null -> "NÃO SE APLICA"
+            abs(r.valueA-r.valueB)<1e-9 -> "EMPATE"
+            r.winner=="A" -> "A"
+            else -> "B"
+        }
+        val f=File(context.cacheDir,"similu-relatorio.html")
+        f.writeText(buildString {
+            append("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Relatório SimIlu</title>")
+            append("<style>body{font:14px Arial,sans-serif;color:#172033;margin:28px;line-height:1.45}h1,h2{color:#172554}table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e8edf5}.warn{background:#fff2cc;padding:10px;border-left:4px solid #d99a00}.muted{color:#475569}</style></head><body>")
+            append("<h1>Relatório técnico de iluminação viária</h1><p>"+esc(o.company)+" • "+esc(o.project)+" • "+esc(o.responsible)+"</p>")
+            append("<h2>Premissas e completude</h2><table>")
+            listOf("Norma / classe" to m.normLabel,"MF A" to m.mfA.ifBlank{"NÃO INFORMADO"},"MF B" to m.mfB.ifBlank{"NÃO INFORMADO"},"Horas anuais" to (m.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa" to (m.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")).forEach{append("<tr><th>"+esc(it.first)+"</th><td>"+esc(it.second)+"</td></tr>")}
+            append("</table><p>Geometria: pista "+g.roadWidth+" m; vão "+g.spacing+" m; altura "+g.mountingHeight+" m; calçada "+g.sidewalkWidth+" m; arranjo "+g.arrangement+"; implantação "+g.polePlacement+"; sentidos "+g.trafficDirections+"; faixas/sentido "+g.lanesPerDirection+".</p>")
+            append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs)"PENDENTE — informe MF, horas anuais e tarifa." else "estimado com os parâmetros informados.")+" A diferença é sempre A − B. Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
+            append("<h2>Métricas comparativas</h2><table><thead><tr><th>Métrica</th><th>Unidade</th><th>Luminária A</th><th>Luminária B</th><th>Diferença (A - B)</th><th>Melhor</th></tr></thead><tbody>")
+            rows(s).forEach{r->append("<tr><td>"+esc(cleanLabel(r.label))+"</td><td>"+esc(unit(r.label))+"</td><td>"+esc(shown(r.valueA))+"</td><td>"+esc(shown(r.valueB))+"</td><td>"+esc(r.deltaAbsolute?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO")+"</td><td>"+esc(winner(r))+"</td></tr>")}
+            append("</tbody></table><p class=\"muted\">Sinal positivo: A maior que B. Sinal negativo: B maior que A. Melhor depende do critério da métrica; máximos e indicadores sem critério único não recebem vencedor.</p>")
+            append("<h2>Como ler este relatório</h2><p>Em: iluminância média; Emin/Emax: menor/maior iluminância; U0: Emin/Em; Ud: Emin/Emax; Emax/Em: relação entre pico e média. ULOR: fluxo emitido para o hemisfério superior. LCS: classificação de distribuição luminosa por zonas. Cutoff: classificação de controle da luz em altos ângulos. CIE N1–N3: frações do fluxo descendente em cones de 41,4°, 60° e 75,5°; N4: fluxo descendente/fluxo total; N5: fluxo total/fluxo das lâmpadas, conforme as definições implementadas no SimIlu.</p>")
+            append("<p>As classes normativas devem ser avaliadas para a via e a edição normativa aplicável. Este relatório não certifica conformidade por si só.</p></body></html>")
+        },Charsets.UTF_8)
+        return f
     }
 
     fun createCandelaCsv(context:Context,s:CompareTabState):File{
