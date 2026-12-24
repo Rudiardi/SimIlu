@@ -30,24 +30,51 @@ data class Phase9ReportOptions(
     val reachThresholdLux: Double = 1.0, val logarithmicScale: Boolean = false,
     val standardReference: String = "", val lightingClass: String = "",
     val polarSmoothing: Boolean = true, val language: String = "pt-BR",
-    val includeCandelaAppendix: Boolean = false
+    val includeCandelaAppendix: Boolean = false,
+    val responsibleCrea: String = "", val artNumber: String = "", val pavement: String = "",
+    val deltaConvention: DeltaConvention = DeltaConvention.A_MINUS_B
 )
+
+enum class DeltaConvention { A_MINUS_B, B_MINUS_A }
+enum class ReportCompleteness { PRESENT, MISSING, PENDING }
 
 data class ReportMetadata(
     val standardReference: String, val lightingClass: String, val mfA: String, val mfB: String,
-    val annualHours: Double?, val tariffPerKwh: Double?
+    val annualHours: Double?, val tariffPerKwh: Double?,
+    val responsible: String = "", val responsibleCrea: String = "", val artNumber: String = "",
+    val pavement: String = "", val mfAValue: Double? = null, val mfBValue: Double? = null
 ) {
     val hasNorm: Boolean get() = standardReference.isNotBlank() && lightingClass.isNotBlank()
     val normLabel: String get() = if (hasNorm) "$standardReference • Classe $lightingClass" else "SEM NORMA DEFINIDA"
-    val missingMaintenance: Boolean get() = mfA.isBlank() || mfB.isBlank()
-    val missingCostInputs: Boolean get() = annualHours == null || tariffPerKwh == null || missingMaintenance
+    val maintenanceAStatus: ReportCompleteness get() = if (mfAValue?.let { it.isFinite() && it > 0.0 } == true) ReportCompleteness.PRESENT else ReportCompleteness.MISSING
+    val maintenanceBStatus: ReportCompleteness get() = if (mfBValue?.let { it.isFinite() && it > 0.0 } == true) ReportCompleteness.PRESENT else ReportCompleteness.MISSING
+    val tariffStatus: ReportCompleteness get() = if (tariffPerKwh?.let { it.isFinite() && it >= 0.0 } == true) ReportCompleteness.PRESENT else ReportCompleteness.MISSING
+    val hoursStatus: ReportCompleteness get() = if (annualHours?.let { it.isFinite() && it in 0.0..8760.0 } == true) ReportCompleteness.PRESENT else ReportCompleteness.MISSING
+    val missingMaintenance: Boolean get() = maintenanceAStatus != ReportCompleteness.PRESENT || maintenanceBStatus != ReportCompleteness.PRESENT
+    val missingCostInputs: Boolean get() = hoursStatus != ReportCompleteness.PRESENT || tariffStatus != ReportCompleteness.PRESENT || missingMaintenance
 }
 
 object Phase9ReportExporter {
     private val palette = intArrayOf(Color.BLACK,0xFF7A00B8.toInt(),Color.BLUE,Color.CYAN,Color.GREEN,Color.YELLOW,0xFFFF6B00.toInt(),Color.RED,Color.WHITE)
     private fun n(v:Double?):String = v?.takeIf{it.isFinite()}?.let{String.format(Locale.US,"%.4f",it)} ?: ""
     private fun q(v:String)="\"" + v.replace("\"","\"\"").replace("\n"," ") + "\""
-    private fun metadata(s:CompareTabState,o:Phase9ReportOptions)=ReportMetadata(o.standardReference,o.lightingClass,s.mfA.trim(),s.mfB.trim(),o.hoursPerYear,o.tariff)
+    private fun positive(raw: String): Double? = raw.replace(",", ".").toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+    private fun metadata(s:CompareTabState,o:Phase9ReportOptions)=ReportMetadata(
+        o.standardReference,o.lightingClass,s.mfA.trim(),s.mfB.trim(),
+        o.hoursPerYear?.takeIf { it.isFinite() && it in 0.0..8760.0 },
+        o.tariff?.takeIf { it.isFinite() && it >= 0.0 },
+        o.responsible,o.responsibleCrea,o.artNumber,o.pavement,positive(s.mfA),positive(s.mfB)
+    )
+    private fun delta(r: MetricComparisonRow, convention: DeltaConvention): Double? =
+        when (convention) {
+            DeltaConvention.A_MINUS_B -> r.valueA?.let { a -> r.valueB?.let { a - it } }
+            DeltaConvention.B_MINUS_A -> r.valueB?.let { b -> r.valueA?.let { b - it } }
+        }
+    private fun deltaLabel(convention: DeltaConvention) =
+        if (convention == DeltaConvention.A_MINUS_B) "Diferença (A - B)" else "Diferença (B - A)"
+    private fun deltaNote(convention: DeltaConvention) =
+        if (convention == DeltaConvention.A_MINUS_B) "Diferença = A menos B; positivo indica A maior e negativo indica B maior."
+        else "Diferença = B menos A; positivo indica B maior e negativo indica A maior."
     private fun shown(v:Double?):String = v?.takeIf{it.isFinite()}?.let{n(it)} ?: "NÃO INFORMADO"
     private fun unit(label:String):String = Regex("""\(([^()]*)\)$""").find(label)?.groupValues?.getOrNull(1) ?: "—"
     private fun cleanLabel(label:String):String = label.replace(" (Ix)"," (lx)").replace(" (lux)"," (lx)")
@@ -104,21 +131,25 @@ object Phase9ReportExporter {
         f.writeText(buildString {
             append('\uFEFF'); appendLine("SIMILU - RELATÓRIO TÉCNICO DE COMPARAÇÃO")
             appendLine("Empresa;"+q(o.company)); appendLine("Projeto;"+q(o.project)); appendLine("Responsável;"+q(o.responsible))
+            appendLine("CREA/CAU;"+q(o.responsibleCrea.ifBlank { "NÃO INFORMADO" }))
+            appendLine("ART/RRT;"+q(o.artNumber.ifBlank { "NÃO INFORMADO" }))
+            appendLine("Pavimento;"+q(o.pavement.ifBlank { "NÃO INFORMADO" }))
             appendLine("Data;"+q(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.getDefault()).format(java.util.Date())))
             appendLine("Norma de referência;"+q(m.standardReference.ifBlank{"SEM NORMA DEFINIDA"}))
             appendLine("Classe de iluminação;"+q(m.lightingClass.ifBlank{"SEM NORMA DEFINIDA"}))
-            appendLine("MF A;"+q(m.mfA.ifBlank{"NÃO INFORMADO"})); appendLine("MF B;"+q(m.mfB.ifBlank{"NÃO INFORMADO"}))
+            appendLine("MF A;"+q(if (m.maintenanceAStatus == ReportCompleteness.PRESENT) m.mfA else "NÃO INFORMADO"))
+            appendLine("MF B;"+q(if (m.maintenanceBStatus == ReportCompleteness.PRESENT) m.mfB else "NÃO INFORMADO"))
             appendLine("Horas anuais (h/ano);"+(m.annualHours?.let{n(it)}?:q("NÃO INFORMADO")))
             appendLine("Tarifa (R$/kWh);"+(m.tariffPerKwh?.let{n(it)}?:q("NÃO INFORMADO")))
             appendLine(); appendLine("GEOMETRIA E ARRANJO")
             appendLine("Largura pista (m);Vão (m);Altura montagem (m);Altura poste (m);Braço (m);Avanço (m);Inclinação braço (m);Calçada (m);Recuo (m);Mediana (m);Arranjo;Implantação;Sentidos;Faixas/sentido")
             appendLine(listOf(g.roadWidth,g.spacing,g.mountingHeight,g.poleHeight,g.armLength,g.outreach,g.armRise,g.sidewalkWidth,g.curbOffset,g.medianWidth).joinToString(";"){n(it)}+";"+g.arrangement.name+";"+g.polePlacement.name+";"+g.trafficDirections+";"+g.lanesPerDirection)
             appendLine(); appendLine("MÉTRICAS COMPARATIVAS")
-            appendLine("Métrica;Unidade;Luminária A;Luminária B;Diferença (A - B);Melhor")
+            appendLine("Métrica;Unidade;Luminária A;Luminária B;"+deltaLabel(o.deltaConvention)+";Melhor")
             rows(s).forEach { r ->
-                appendLine(listOf(q(cleanLabel(r.label)),q(unit(r.label)),shown(r.valueA),shown(r.valueB),r.deltaAbsolute?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO",winner(r)).joinToString(";"))
+                appendLine(listOf(q(cleanLabel(r.label)),q(unit(r.label)),shown(r.valueA),shown(r.valueB),delta(r,o.deltaConvention)?.takeIf { it.isFinite() }?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO",winner(r)).joinToString(";"))
             }
-            appendLine("Convenção da diferença;Diferença = valor de A menos valor de B. Sinal positivo indica A maior; sinal negativo indica B maior.")
+            appendLine("Convenção da diferença;"+q(deltaNote(o.deltaConvention)))
             appendLine(); appendLine("ZONAS E CLASSIFICAÇÃO FOTOMÉTRICA")
             appendLine("Luminária;Código;Descrição;Fluxo (lm);Percentual (%)")
             listOf("A" to s.iesA!!,"B" to s.iesB!!).forEach{(label,ies)->
@@ -141,6 +172,8 @@ object Phase9ReportExporter {
             val costB=if(m.missingCostInputs)null else b.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
             appendLine("Custo (R$/km.ano);"+(costA?.let{n(it)}?:"PENDENTE")+";"+(costB?.let{n(it)}?:"PENDENTE"))
             appendLine("Status de custo;"+q(if(m.missingCostInputs || costA==null || costB==null)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "ESTIMADO com os parâmetros informados."))
+            appendLine("Status MF A;"+m.maintenanceAStatus.name); appendLine("Status MF B;"+m.maintenanceBStatus.name)
+            appendLine("Status tarifa;"+m.tariffStatus.name); appendLine("Status horas;"+m.hoursStatus.name)
             appendLine(); appendLine("INTERPRETAÇÃO E LIMITAÇÕES")
             appendLine("Equivalência baseada em Em;estimativa com eficácia constante; exige nova simulação para validar.")
             appendLine("Norma;"+q(m.normLabel+" — indicação não constitui declaração automática de conformidade."))
@@ -171,13 +204,13 @@ object Phase9ReportExporter {
         f.writeText(buildString {
             append("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Relatório SimIlu</title>")
             append("<style>body{font:14px Arial,sans-serif;color:#172033;margin:28px;line-height:1.45}h1,h2{color:#172554}table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e8edf5}.warn{background:#fff2cc;padding:10px;border-left:4px solid #d99a00}.muted{color:#475569}</style></head><body>")
-            append("<h1>Relatório técnico de iluminação viária</h1><p>"+esc(o.company)+" • "+esc(o.project)+" • "+esc(o.responsible)+"</p>")
+            append("<h1>Relatório técnico de iluminação viária</h1><p>"+esc(o.company)+" • "+esc(o.project)+" • "+esc(o.responsible)+" • CREA/CAU: "+esc(o.responsibleCrea.ifBlank { "NÃO INFORMADO" })+" • ART/RRT: "+esc(o.artNumber.ifBlank { "NÃO INFORMADO" })+"</p>")
             append("<h2>Premissas e completude</h2><table>")
             listOf("Norma / classe" to m.normLabel,"MF A" to m.mfA.ifBlank{"NÃO INFORMADO"},"MF B" to m.mfB.ifBlank{"NÃO INFORMADO"},"Horas anuais" to (m.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa" to (m.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")).forEach{append("<tr><th>"+esc(it.first)+"</th><td>"+esc(it.second)+"</td></tr>")}
             append("</table><p>Geometria: pista "+g.roadWidth+" m; vão "+g.spacing+" m; altura "+g.mountingHeight+" m; calçada "+g.sidewalkWidth+" m; arranjo "+g.arrangement+"; implantação "+g.polePlacement+"; sentidos "+g.trafficDirections+"; faixas/sentido "+g.lanesPerDirection+".</p>")
-            append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs || indA.kwPerKm==null || indB.kwPerKm==null)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "estimado com os parâmetros informados.")+" A diferença é sempre A − B. Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
-            append("<h2>Métricas comparativas</h2><table><thead><tr><th>Métrica</th><th>Unidade</th><th>Luminária A</th><th>Luminária B</th><th>Diferença (A - B)</th><th>Melhor</th></tr></thead><tbody>")
-            rows(s).forEach{r->append("<tr><td>"+esc(cleanLabel(r.label))+"</td><td>"+esc(unit(r.label))+"</td><td>"+esc(shown(r.valueA))+"</td><td>"+esc(shown(r.valueB))+"</td><td>"+esc(r.deltaAbsolute?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO")+"</td><td>"+esc(winner(r))+"</td></tr>")}
+            append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs || indA.kwPerKm==null || indB.kwPerKm==null)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "estimado com os parâmetros informados.")+" "+esc(deltaNote(o.deltaConvention))+" Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
+            append("<h2>Métricas comparativas</h2><table><thead><tr><th>Métrica</th><th>Unidade</th><th>Luminária A</th><th>Luminária B</th><th>"+deltaLabel(o.deltaConvention)+"</th><th>Melhor</th></tr></thead><tbody>")
+            rows(s).forEach{r->append("<tr><td>"+esc(cleanLabel(r.label))+"</td><td>"+esc(unit(r.label))+"</td><td>"+esc(shown(r.valueA))+"</td><td>"+esc(shown(r.valueB))+"</td><td>"+esc(delta(r,o.deltaConvention)?.takeIf { it.isFinite() }?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO")+"</td><td>"+esc(winner(r))+"</td></tr>")}
             append("</tbody></table><p class=\"muted\">Sinal positivo: A maior que B. Sinal negativo: B maior que A. Melhor depende do critério da métrica; máximos e indicadores sem critério único não recebem vencedor.</p>")
             append("<h2>Energia e custo</h2><table><tr><th>Indicador</th><th>Luminária A</th><th>Luminária B</th></tr>")
             val h=m.annualHours
@@ -214,14 +247,16 @@ object Phase9ReportExporter {
         page(if(o.language=="English")"ROAD LIGHTING COMPARISON REPORT" else "RELATÓRIO DE ILUMINAÇÃO VIÁRIA"){c,p->
             txt(c,p,o.company.ifBlank{"Empresa nao informada"},32f,100f,15f,true)
             txt(c,p,"Projeto: "+o.project.ifBlank{"Nao informado"},32f,140f,12f)
-            txt(c,p,"Responsavel: "+o.responsible.ifBlank{"Nao informado"},32f,165f,10f);txt(c,p,"Data: "+date,32f,188f,10f)
+            txt(c,p,"Responsável: "+o.responsible.ifBlank{"NÃO INFORMADO"},32f,165f,10f)
+            txt(c,p,"CREA/CAU: "+o.responsibleCrea.ifBlank{"NÃO INFORMADO"}+" | ART/RRT: "+o.artNumber.ifBlank{"NÃO INFORMADO"},32f,180f,8f)
+            txt(c,p,"Data: "+date,32f,195f,10f)
             if(o.logoUri.isNotBlank())runCatching{context.contentResolver.openInputStream(android.net.Uri.parse(o.logoUri))?.use{BitmapFactory.decodeStream(it)}}.getOrNull()?.let{bm->c.drawBitmap(bm,null,android.graphics.Rect(420,75,550,150),p);bm.recycle()}
             txt(c,p,"Luminaria A: "+s.nameA,32f,235f,9f,true);txt(c,p,"Luminaria B: "+s.nameB,32f,255f,9f,true)
             val g=s.roadConfig; val meta=metadata(s,o)
             txt(c,p,"GEOMETRIA E PREMISSAS",32f,292f,11f,true)
-            listOf("Pista "+g.roadWidth+" m | vão "+g.spacing+" m | altura montagem "+g.mountingHeight+" m | poste "+g.poleHeight+" m","Braço "+g.armLength+" m | avanço "+g.outreach+" m | inclinação "+g.armRise+" m","Calçada "+g.sidewalkWidth+" m | recuo "+g.curbOffset+" m | mediana "+g.medianWidth+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+meta.mfA.ifBlank{"NÃO INFORMADO"}+" | MF B: "+meta.mfB.ifBlank{"NÃO INFORMADO"}+" | horas: "+(meta.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa: "+(meta.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | norma/classe: "+meta.normLabel).forEachIndexed{i,v->txt(c,p,v,32f,316f+i*15f,7.1f)}
+            listOf("Pista "+g.roadWidth+" m | vão "+g.spacing+" m | altura montagem "+g.mountingHeight+" m | poste "+g.poleHeight+" m","Braço "+g.armLength+" m | avanço "+g.outreach+" m | inclinação "+g.armRise+" m","Calçada "+g.sidewalkWidth+" m | recuo "+g.curbOffset+" m | mediana "+g.medianWidth+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+meta.mfA.ifBlank{"NÃO INFORMADO"}+" | MF B: "+meta.mfB.ifBlank{"NÃO INFORMADO"}+" | horas: "+(meta.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa: "+(meta.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | pavimento: "+meta.pavement.ifBlank{"NÃO INFORMADO"}+" | norma/classe: "+meta.normLabel).forEachIndexed{i,v->txt(c,p,v,32f,316f+i*15f,7.1f)}
             txt(c,p,"RESUMO COMPARATIVO • DIFERENÇA = A − B",32f,414f,10f,true)
-            table(c,p,rows(s).take(8),32f,435f,530f,14f)
+            table(c,p,rows(s).take(8),32f,435f,530f,14f,o.deltaConvention)
             p.color=0xFFFFF3D6.toInt();c.drawRect(32f,575f,563f,790f,p);p.color=0xFF8A5A00.toInt();c.drawRect(32f,575f,36f,790f,p);p.color=Color.BLACK
             txt(c,p,"COMO LER ESTE RELATÓRIO",45f,594f,9f,true)
             val notes=listOf("Em: iluminância média; Emin/Emax: menor/maior iluminância da malha.","U0 = Emin/Em (uniformidade geral); Ud = Emin/Emax (uniformidade extrema).","Emax/Em: relação pico/média; valores altos indicam maior concentração de luz.","ULOR: fluxo no hemisfério superior; menor tende a reduzir luz acima da horizontal.","LCS: zonas de distribuição luminosa; Cutoff: controle de intensidade em altos ângulos.","CIE N1–N3: fluxo descendente em cones 41,4°/60°/75,5°; N4: descendente/total; N5: fluxo total/fluxo das lâmpadas.","U0/Ud baixos merecem revisão frente à classe adotada; triagem visual, não limite normativo.")
@@ -230,7 +265,7 @@ object Phase9ReportExporter {
         }
         page("INDICADORES COMPLEMENTARES"){c,p->
             txt(c,p,"MÉTRICAS COMPLEMENTARES • DIFERENÇA = A − B",38f,82f,9f,true)
-            table(c,p,rows(s).drop(8),32f,105f,530f,20f)
+            table(c,p,rows(s).drop(8),32f,105f,530f,20f,o.deltaConvention)
             val (ia,ib)=indicators(s)
             val u0Low=ia.roadSurface.u0<0.4 || ib.roadSurface.u0<0.4
             val udLow=ia.roadSurface.ud<0.5 || ib.roadSurface.ud<0.5
@@ -312,24 +347,24 @@ object Phase9ReportExporter {
     }
 
     private fun txt(c:Canvas,p:Paint,t:String,x:Float,y:Float,size:Float=9f,bold:Boolean=false){p.color=Color.BLACK;p.textSize=size;p.typeface=if(bold)Typeface.create(Typeface.DEFAULT,Typeface.BOLD)else Typeface.DEFAULT;c.drawText(t.take(125),x,y,p)}
-    private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float){
+    private fun table(c:Canvas,p:Paint,rs:List<MetricComparisonRow>,x:Float,y:Float,w:Float,h:Float,convention:DeltaConvention){
         val headerY=y-12f
         p.color=0xFFE3E8F0.toInt();c.drawRect(x,headerY-10f,x+w,headerY+4f,p)
         txt(c,p,"Métrica",x+3f,headerY,6.4f,true);txt(c,p,"Unidade",x+157f,headerY,6.4f,true)
         txt(c,p,"Luminária A",x+204f,headerY,6.4f,true);txt(c,p,"Luminária B",x+268f,headerY,6.4f,true)
-        txt(c,p,"Dif. (A-B)",x+338f,headerY,6.4f,true);txt(c,p,"Melhor",x+433f,headerY,6.4f,true)
+        txt(c,p,if(convention==DeltaConvention.A_MINUS_B)"Diferença (A-B)" else "Diferença (B-A)",x+332f,headerY,5.7f,true);txt(c,p,"Melhor",x+433f,headerY,6.4f,true)
         rs.forEachIndexed{i,r->
             val yy=y+i*h;p.color=if(i%2==0)0xFFF0F2F6.toInt()else Color.WHITE;c.drawRect(x,yy-10f,x+w,yy+3f,p)
             val metric=cleanLabel(r.label).replace(Regex("""\s*\([^()]*\)$"""),"")
             val better=when{r.valueA==null||r.valueB==null->"N/D";r.higherIsBetter==null->"N/A";abs(r.valueA-r.valueB)<1e-9->"Empate";r.winner=="A"->"A";else->"B"}
             txt(c,p,metric,x+3f,yy,6.3f);txt(c,p,unit(r.label),x+157f,yy,6.3f)
             txt(c,p,shown(r.valueA),x+204f,yy,6.3f);txt(c,p,shown(r.valueB),x+268f,yy,6.3f)
-            txt(c,p,r.deltaAbsolute?.let{String.format(Locale.US,"%+.3f",it)}?:"N/I",x+338f,yy,6.3f)
+            txt(c,p,delta(r,convention)?.takeIf { it.isFinite() }?.let{String.format(Locale.US,"%+.3f",it)}?:"PENDENTE",x+338f,yy,6.3f)
             txt(c,p,better,x+433f,yy,6.3f)
         };p.color=Color.BLACK
     }
     private fun line(c:Canvas,p:Paint,ss:List<List<Double>>,x:Float,y:Float,w:Float,h:Float,xLength:Double,xLabel:String,seriesNames:List<String> = listOf("A","B")){
-        val max=ss.flatten().maxOrNull()?.coerceAtLeast(1e-9)?:1.0
+        val max=ss.flatten().filter { it.isFinite() }.maxOrNull()?.coerceAtLeast(1e-9)?:1.0
         val plotHeight=h-60f
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{ChartAnnotations.formatPtBr(xLength*it/4.0)},
             (0..4).map{ChartAnnotations.formatPtBr(max*it/4.0)},xLabel,"iluminancia (lx)",8f)
@@ -354,11 +389,12 @@ object Phase9ReportExporter {
     }
 
     private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions,config:br.com.similu.photometry.RoadConfig){
-        if(nx<2||ny<2||v.size<nx*ny){txt(c,p,"Grade de iluminância indisponível",x,y+16f,9f);return}
-        val values=v.take(nx*ny).filter{it.isFinite()}
+        val count = nx.toLong() * ny.toLong()
+        if(nx<2||ny<2||count<=0L||count>Int.MAX_VALUE||v.size<count.toInt()){txt(c,p,"Grade de iluminância indisponível",x,y+16f,9f);return}
+        val values=v.take(count.toInt()).filter{it.isFinite()}
         if(values.isEmpty()){txt(c,p,"Sem valores válidos para o mapa",x,y+16f,9f);return}
         val minValue=values.minOrNull()?:0.0
-        val maxValue=values.maxOrNull()?.coerceAtLeast(minValue+1e-9)?:1.0
+        val maxValue=(values.maxOrNull()?:minValue).coerceAtLeast(minValue+1e-9)
         val plotHeight=h-72f;val cw=w/nx;val ch=plotHeight/ny
         fun normalized(z:Double):Float {
             val raw=if(o.logarithmicScale) ln1p(z.coerceAtLeast(0.0))/ln1p(maxValue.coerceAtLeast(1e-9))
@@ -366,7 +402,7 @@ object Phase9ReportExporter {
             return raw.coerceIn(0.0,1.0).toFloat()
         }
         for(iy in 0 until ny)for(ix in 0 until nx){
-            val z=v[iy*nx+ix].takeIf{it.isFinite()}?:0.0
+            val z=v[iy*nx+ix].takeIf{it.isFinite()}?:minValue
             p.color=color(normalized(z));c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)
         }
         p.color=0x556B7890;p.strokeWidth=.45f;p.style=Paint.Style.STROKE
