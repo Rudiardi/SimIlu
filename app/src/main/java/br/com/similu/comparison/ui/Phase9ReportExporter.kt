@@ -132,7 +132,7 @@ object Phase9ReportExporter {
             txt(c,p,"Horas anuais consideradas: "+o.hoursPerYear+" h/ano (premissa editavel).",32f,790f,8f)
         }
         page("CURVAS FOTOMETRICAS E ISOCANDELA"){c,p->
-            txt(c,p,"Diagrama polar (cd/klm)",38f,82f,9f,true);polar(c,p,s,35f,92f,245f,245f)
+            txt(c,p,"Diagrama polar (cd/klm)",38f,82f,9f,true);polar(c,p,s,35f,92f,245f,245f,o.polarSmoothing)
             txt(c,p,"Diagrama cartesiano (cd/klm)",315f,82f,9f,true);cartesian(c,p,s,315f,95f,240f,220f)
             txt(c,p,"Isocandela A",38f,390f,9f,true);iso(c,p,s.iesA!!,38f,405f,245f,300f)
             txt(c,p,"Isocandela B",315f,390f,9f,true);iso(c,p,s.iesB!!,315f,405f,240f,300f)
@@ -155,6 +155,24 @@ object Phase9ReportExporter {
             txt(c,p,"A: "+(sa.iesType?:"N/A")+" / "+(sa.longitudinalReach?:"N/A")+" / "+sa.cutoffClass+" / "+sa.cieFluxCode,38f,670f,7f)
             txt(c,p,"B: "+(sb.iesType?:"N/A")+" / "+(sb.longitudinalReach?:"N/A")+" / "+sb.cutoffClass+" / "+sb.cieFluxCode,38f,688f,7f)
             txt(c,p,"Zonas angulares e LCS detalhadas no CSV.",38f,720f,8f)
+        }
+        page("ZONAS FOTOMETRICAS E CLASSIFICACAO") { c,p ->
+            val sa=PhotometricAnalysis.analyze(s.iesA!!,s.fluxA.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationA.replace(",",".").toDoubleOrNull()?:0.0)
+            val sb=PhotometricAnalysis.analyze(s.iesB!!,s.fluxB.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationB.replace(",",".").toDoubleOrNull()?:0.0)
+            txt(c,p,"Zona",38f,82f,8f,true);txt(c,p,"A (%)",280f,82f,8f,true);txt(c,p,"B (%)",410f,82f,8f,true)
+            val zones=sa.zones.indices.map{i->sa.zones[i].gammaStartDeg.toString()+"-"+sa.zones[i].gammaEndDeg+" graus" to sa.zones[i].percentOfLuminaireFlux to sb.zones.getOrNull(i)?.percentOfLuminaireFlux}
+            zones.forEachIndexed{i,v->txt(c,p,v.first.first,38f,101f+i*14f,7f);txt(c,p,n(v.first.second),280f,101f+i*14f,7f);txt(c,p,n(v.second),410f,101f+i*14f,7f)}
+            txt(c,p,"ZONAS LCS",38f,380f,10f,true)
+            txt(c,p,"Codigo / zona",38f,402f,8f,true);txt(c,p,"A (%)",280f,402f,8f,true);txt(c,p,"B (%)",410f,402f,8f,true)
+            sa.lcsZones.forEachIndexed{i,z->
+                val bz=sb.lcsZones.getOrNull(i)
+                txt(c,p,z.code+" - "+z.description,38f,421f+i*20f,6.7f)
+                txt(c,p,n(z.percentOfLuminaireFlux),280f,421f+i*20f,7f)
+                txt(c,p,n(bz?.percentOfLuminaireFlux),410f,421f+i*20f,7f)
+            }
+            txt(c,p,"CIE A: "+sa.cieFluxCode+" | CIE B: "+sb.cieFluxCode,38f,700f,8f,true)
+            txt(c,p,"Alcance A: "+(sa.longitudinalReach?:"N/A")+" | B: "+(sb.longitudinalReach?:"N/A"),38f,720f,8f)
+            txt(c,p,"Cutoff A: "+sa.cutoffClass+" | B: "+sb.cutoffClass,38f,740f,8f)
         }
         page("EQUIVALENCIA E ENERGIA"){c,p->
             val ratio=if(b.mean>0.0)a.mean/b.mean else 0.0
@@ -180,14 +198,35 @@ object Phase9ReportExporter {
     private fun color(t:Float):Int{val v=t.coerceIn(0f,1f)*(palette.size-1);val i=v.toInt().coerceIn(0,palette.lastIndex-1);val f=v-i;fun ch(sh:Int)=(((palette[i] shr sh)and 255)*(1-f)+((palette[i+1] shr sh)and 255)*f).toInt();return Color.rgb(ch(16),ch(8),ch(0))}
     private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions){if(nx<=0||ny<=0||v.size<nx*ny)return;val max=o.reachThresholdLux.coerceAtLeast(.01);val cw=w/nx;val ch=h/ny;for(iy in 0 until ny)for(ix in 0 until nx){val z=v[iy*nx+ix].coerceAtLeast(0.0);val t=if(o.logarithmicScale)ln(1+z)/ln(1+max)else z/max;p.color=color(t.toFloat());c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)}}
     private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){val peak=ies.candela.maxOf{it.maxOrNull()?:0.0}.times(ies.candelaMultiplier).coerceAtLeast(1e-9);val cw=w/ies.horizontalAngles.size;val ch=h/ies.verticalAngles.size;ies.horizontalAngles.indices.forEach{ci->ies.verticalAngles.indices.forEach{gi->p.color=color((ies.candela[ci][gi]*ies.candelaMultiplier/peak).toFloat());c.drawRect(x+ci*cw,y+h-(gi+1)*ch,x+(ci+1)*cw,y+h-gi*ch,p)}};p.color=Color.BLACK;p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);p.style=Paint.Style.FILL}
-    private fun polar(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float){val cx=x+w/2;val cy=y+h/2;val r=min(w,h)*.44f;p.color=0xFFCCD2DD.toInt();p.style=Paint.Style.STROKE;for(i in 1..4)c.drawCircle(cx,cy,r*i/4,p);val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt());val peak=ps.maxOf{it.first.candela.maxOf{row->row.maxOrNull()?:0.0}*it.first.candelaMultiplier}.coerceAtLeast(1e-9);ps.forEach{(ies,col)->p.color=col;p.strokeWidth=1.6f;val path=Path();(0..360 step 2).forEachIndexed{i,g->val cd=(ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5;val rr=(cd/peak).coerceIn(0.0,1.0).toFloat()*r;val angle=Math.toRadians(g-90.0);val px=cx+cos(angle).toFloat()*rr;val py=cy+sin(angle).toFloat()*rr;if(i==0)path.moveTo(px,py)else path.lineTo(px,py)};c.drawPath(path,p)};p.style=Paint.Style.FILL}
+    private fun polar(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float,smooth:Boolean=true){
+        val cx=x+w/2;val cy=y+h/2;val r=min(w,h)*.44f
+        p.color=0xFFCCD2DD.toInt();p.style=Paint.Style.STROKE
+        for(i in 1..4)c.drawCircle(cx,cy,r*i/4,p)
+        val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
+        val peak=ps.maxOf{it.first.candela.maxOf{row->row.maxOrNull()?:0.0}*it.first.candelaMultiplier}.coerceAtLeast(1e-9)
+        ps.forEach{(ies,col)->
+            val raw=(0..360 step 2).map{g->(ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5}
+            val values=if(smooth)raw.indices.map{i->(raw[(i-1).coerceAtLeast(0)]+2.0*raw[i]+raw[(i+1).coerceAtMost(raw.lastIndex)])/4.0}else raw
+            p.color=col;p.strokeWidth=1.6f
+            val path=Path()
+            values.forEachIndexed{i,cd->
+                val rr=(cd/peak).coerceIn(0.0,1.0).toFloat()*r
+                val angle=Math.toRadians(i*2.0-90.0)
+                val px=cx+cos(angle).toFloat()*rr;val py=cy+sin(angle).toFloat()*rr
+                if(i==0)path.moveTo(px,py)else path.lineTo(px,py)
+            }
+            c.drawPath(path,p)
+        }
+        p.style=Paint.Style.FILL
+    }
+
     private fun cartesian(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float){val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt());val peak=ps.maxOf{it.first.candela.maxOf{row->row.maxOrNull()?:0.0}*it.first.candelaMultiplier}.coerceAtLeast(1e-9);p.color=0xFFCCD2DD.toInt();p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+h,p);ps.forEach{(ies,col)->p.color=col;p.strokeWidth=1.6f;val path=Path();(0..180).forEachIndexed{i,g->val cd=(ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5*ies.candelaMultiplier;val px=x+w*i/180f;val py=y+h-h*(cd/peak).toFloat();if(i==0)path.moveTo(px,py)else path.lineTo(px,py)};c.drawPath(path,p)};p.style=Paint.Style.FILL}
 
     fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions):File{
         val r=requireNotNull(s.result);val bm=Bitmap.createBitmap(1200,800,Bitmap.Config.ARGB_8888);val c=Canvas(bm);c.drawColor(Color.WHITE);val p=Paint(Paint.ANTI_ALIAS_FLAG)
         txt(c,p,"SimIlu • "+chart.uppercase(Locale.getDefault()),32f,40f,22f,true)
         when(chart){
-            "polar"->polar(c,p,s,70f,75f,700f,650f);"cartesian"->cartesian(c,p,s,70f,90f,1060f,620f)
+            "polar"->polar(c,p,s,70f,75f,700f,650f,o.polarSmoothing);"cartesian"->cartesian(c,p,s,70f,90f,1060f,620f)
             "isocandela_a"->iso(c,p,s.iesA!!,70f,90f,1060f,620f);"isocandela_b"->iso(c,p,s.iesB!!,70f,90f,1060f,620f)
             "map_a"->heat(c,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o)
             "map_b"->heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,70f,90f,1060f,620f,o)
