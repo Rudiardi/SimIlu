@@ -35,6 +35,7 @@ data class CompareTabState(
     val mapMode: CompareMapMode = CompareMapMode.LADO_A_LADO,
     val curtainPosition: Float = 0.5f,
     val differenceLimitLux: String = "5",
+    val logarithmicMapScale: Boolean = false,
     val selectedMapIndex: Int? = null,
     val show3d: Boolean = false,
     val selected3dA: Boolean = true,
