@@ -62,6 +62,43 @@ data class ReportMetadata(
 }
 
 object Phase9ReportExporter {
+    data class ReportPayload internal constructor(
+        val state: CompareTabState,
+        val options: Phase9ReportOptions,
+        val indicatorsA: br.com.similu.photometry.ComparisonIndicators,
+        val indicatorsB: br.com.similu.photometry.ComparisonIndicators,
+        val rows: List<MetricComparisonRow>,
+        val metadata: ReportMetadata,
+        val photometryA: br.com.similu.photometry.analysis.PhotometricSummary,
+        val photometryB: br.com.similu.photometry.analysis.PhotometricSummary,
+        val profilesA: br.com.similu.photometry.ProfileSeries,
+        val profilesB: br.com.similu.photometry.ProfileSeries
+    )
+
+    /** Snapshot único consumido pelos exportadores PDF, CSV e HTML. */
+    fun createPayload(s: CompareTabState, o: Phase9ReportOptions): ReportPayload {
+        require(s.result != null && !s.stale) { "Atualize a comparação antes de exportar." }
+        val result = requireNotNull(s.result)
+        val a = s.indicatorsA ?: ComparisonAnalytics.indicators(
+            result.a, requireNotNull(s.iesA), s.roadConfig,
+            s.fluxA.replace(",", ".").toDoubleOrNull() ?: 1.0, s.powerA.replace(",", ".").toDoubleOrNull()
+        )
+        val b = s.indicatorsB ?: ComparisonAnalytics.indicators(
+            result.b, requireNotNull(s.iesB), s.roadConfig,
+            s.fluxB.replace(",", ".").toDoubleOrNull() ?: 1.0, s.powerB.replace(",", ".").toDoubleOrNull()
+        )
+        val state = s.copy(indicatorsA = a, indicatorsB = b)
+        val factorA = s.fluxA.replace(",", ".").toDoubleOrNull() ?: 1.0
+        val factorB = s.fluxB.replace(",", ".").toDoubleOrNull() ?: 1.0
+        val rotationA = s.rotationA.replace(",", ".").toDoubleOrNull() ?: 0.0
+        val rotationB = s.rotationB.replace(",", ".").toDoubleOrNull() ?: 0.0
+        val photoA = PhotometricAnalysis.analyze(requireNotNull(s.iesA), factorA, s.roadConfig.mountingHeight, rotationA)
+        val photoB = PhotometricAnalysis.analyze(requireNotNull(s.iesB), factorB, s.roadConfig.mountingHeight, rotationB)
+        return ReportPayload(
+            state, o, a, b, rowsFrom(a, b, state), metadata(state, o), photoA, photoB,
+            ComparisonAnalytics.profiles(result.a), ComparisonAnalytics.profiles(result.b)
+        )
+    }
     private val palette = intArrayOf(Color.BLACK,0xFF7A00B8.toInt(),Color.BLUE,Color.CYAN,Color.GREEN,Color.YELLOW,0xFFFF6B00.toInt(),Color.RED,Color.WHITE)
     private fun n(v:Double?):String = v?.takeIf{it.isFinite()}?.let{String.format(Locale.US,"%.4f",it)} ?: ""
     private fun q(v:String)="\"" + v.replace("\"","\"\"").replace("\n"," ") + "\""
@@ -89,7 +126,11 @@ object Phase9ReportExporter {
     }
     private fun rows(s:CompareTabState):List<MetricComparisonRow>{
         val (a,b)=indicators(s)
-        val energyHours=s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?.takeIf{it in 0.0..8760.0}
+        return rowsFrom(a,b,s)
+    }
+
+    private fun rowsFrom(a: br.com.similu.photometry.ComparisonIndicators, b: br.com.similu.photometry.ComparisonIndicators, s: CompareTabState): List<MetricComparisonRow> {
+        val energyHours=s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?.takeIf{it.isFinite() && it in 0.0..8760.0}
         return listOf(
             MetricComparisonRow("Em pista (lx)",a.roadSurface.average,b.roadSurface.average,true),
             MetricComparisonRow("Emin pista (lx)",a.roadSurface.minimum,b.roadSurface.minimum,true),
@@ -123,7 +164,9 @@ object Phase9ReportExporter {
     }
 
     fun createCsv(context:Context,s:CompareTabState,o:Phase9ReportOptions):File {
-        val (a,b)=indicators(s); val g=s.roadConfig; val m=metadata(s,o)
+        val payload = createPayload(s, o)
+        val a = payload.indicatorsA; val b = payload.indicatorsB
+        val g=s.roadConfig; val m=payload.metadata
         val f=File(context.cacheDir,"similu-relatorio.csv")
         fun winner(r:MetricComparisonRow):String = when {
             r.valueA==null || r.valueB==null -> "NÃO DISPONÍVEL"
@@ -150,7 +193,7 @@ object Phase9ReportExporter {
             appendLine(listOf(g.roadWidth,g.spacing,g.mountingHeight,g.poleHeight,g.armLength,g.outreach,g.armRise,g.sidewalkWidth,g.curbOffset,g.medianWidth).joinToString(";"){n(it)}+";"+g.arrangement.name+";"+g.polePlacement.name+";"+g.trafficDirections+";"+g.lanesPerDirection)
             appendLine(); appendLine("MÉTRICAS COMPARATIVAS")
             appendLine("Métrica;Unidade;Luminária A;Luminária B;"+deltaLabel(o.deltaConvention)+";Melhor")
-            rows(s).forEach { r ->
+            payload.rows.forEach { r ->
                 appendLine(listOf(q(cleanLabel(r.label)),q(unit(r.label)),shown(r.valueA),shown(r.valueB),delta(r,o.deltaConvention)?.takeIf { it.isFinite() }?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO",winner(r)).joinToString(";"))
             }
             appendLine("Convenção da diferença;"+q(deltaNote(o.deltaConvention)))
@@ -187,8 +230,9 @@ object Phase9ReportExporter {
     }
 
     fun createHtml(context:Context,s:CompareTabState,o:Phase9ReportOptions):File {
-        val m=metadata(s,o); val g=s.roadConfig
-        val (indA,indB)=indicators(s)
+        val payload = createPayload(s, o)
+        val m=payload.metadata; val g=s.roadConfig
+        val indA=payload.indicatorsA; val indB=payload.indicatorsB
         fun esc(v:String)=v.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
         val chartImages=listOf("polar","cartesian","isocandela_a","isocandela_b","map_a","map_b","map_difference","profiles").mapNotNull { key ->
             runCatching {
@@ -239,7 +283,8 @@ object Phase9ReportExporter {
     }
 
     fun createPdf(context:Context,s:CompareTabState,o:Phase9ReportOptions):File{
-        val r=requireNotNull(s.result);val (a,b)=indicators(s);val doc=PdfDocument();var pageNo=0
+        val payload = createPayload(s, o)
+        val r=requireNotNull(s.result);val a=payload.indicatorsA;val b=payload.indicatorsB;val doc=PdfDocument();var pageNo=0
         fun page(title:String,draw:(Canvas,Paint)->Unit){
             pageNo++;val pg=doc.startPage(PdfDocument.PageInfo.Builder(595,842,pageNo).create())
             val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=9f}
@@ -267,7 +312,7 @@ object Phase9ReportExporter {
             txt(c,p,"GEOMETRIA E PREMISSAS",32f,292f,11f,true)
             listOf("Pista "+n(g.roadWidth)+" m | vão "+n(g.spacing)+" m | altura montagem "+n(g.mountingHeight)+" m | poste "+n(g.poleHeight)+" m","Braço "+n(g.armLength)+" m | avanço "+n(g.outreach)+" m | inclinação "+n(g.armRise)+" m","Calçada "+n(g.sidewalkWidth)+" m | recuo "+n(g.curbOffset)+" m | mediana "+n(g.medianWidth)+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+(if(meta.maintenanceAStatus==ReportCompleteness.PRESENT)meta.mfA else "NÃO INFORMADO")+" | MF B: "+(if(meta.maintenanceBStatus==ReportCompleteness.PRESENT)meta.mfB else "NÃO INFORMADO")+" | horas: "+(meta.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa: "+(meta.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | pavimento: "+meta.pavement.ifBlank{"NÃO INFORMADO"}+" | norma/classe: "+meta.normLabel).forEachIndexed{i,v->txt(c,p,v,32f,316f+i*15f,7.1f)}
             txt(c,p,"RESUMO COMPARATIVO • "+deltaLabel(o.deltaConvention).uppercase(Locale("pt","BR"))+"",32f,414f,10f,true)
-            table(c,p,rows(s).take(8),32f,435f,530f,14f,o.deltaConvention)
+            table(c,p,payload.rows.take(8),32f,435f,530f,14f,o.deltaConvention)
             p.color=0xFFFFF3D6.toInt();c.drawRect(32f,575f,563f,790f,p);p.color=0xFF8A5A00.toInt();c.drawRect(32f,575f,36f,790f,p);p.color=Color.BLACK
             txt(c,p,"COMO LER ESTE RELATÓRIO",45f,594f,9f,true)
             val notes=listOf("Em: iluminância média; Emin/Emax: menor/maior iluminância da malha.","U0 = Emin/Em (uniformidade geral); Ud = Emin/Emax (uniformidade extrema).","Emax/Em: relação pico/média; valores altos indicam maior concentração de luz.","ULOR: fluxo no hemisfério superior; menor tende a reduzir luz acima da horizontal.","LCS: zonas de distribuição luminosa; Cutoff: controle de intensidade em altos ângulos.","CIE N1–N3: fluxo descendente em cones 41,4°/60°/75,5°; N4: descendente/total; N5: fluxo total/fluxo das lâmpadas.","U0/Ud baixos merecem revisão frente à classe adotada; triagem visual, não limite normativo.")
@@ -294,8 +339,8 @@ object Phase9ReportExporter {
         }
         page("INDICADORES COMPLEMENTARES"){c,p->
             txt(c,p,"MÉTRICAS COMPLEMENTARES • "+deltaLabel(o.deltaConvention).uppercase(Locale("pt","BR"))+"",38f,82f,9f,true)
-            table(c,p,rows(s).drop(8),32f,105f,530f,20f,o.deltaConvention)
-            val (ia,ib)=indicators(s)
+            table(c,p,payload.rows.drop(8),32f,105f,530f,20f,o.deltaConvention)
+            val ia=payload.indicatorsA; val ib=payload.indicatorsB
             val u0Low=ia.roadSurface.u0<0.4 || ib.roadSurface.u0<0.4
             val udLow=ia.roadSurface.ud<0.5 || ib.roadSurface.ud<0.5
             val u0Diff=abs(ia.roadSurface.u0-ib.roadSurface.u0)>0.15
@@ -318,16 +363,16 @@ object Phase9ReportExporter {
         }
         page("PERFIS E CLASSIFICAÇÃO"){c,p->
             drawChartBitmap(context,c,s,"profiles",o,android.graphics.RectF(32f,65f,563f,610f))
-            val sa=PhotometricAnalysis.analyze(s.iesA!!,s.fluxA.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationA.replace(",",".").toDoubleOrNull()?:0.0)
-            val sb=PhotometricAnalysis.analyze(s.iesB!!,s.fluxB.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationB.replace(",",".").toDoubleOrNull()?:0.0)
+            val sa=payload.photometryA
+            val sb=payload.photometryB
             txt(c,p,"Tipo IES / alcance / cutoff / CIE",38f,650f,9f,true)
             txt(c,p,"A: "+(sa.iesType?:"N/A")+" / "+(sa.longitudinalReach?:"N/A")+" / "+sa.cutoffClass+" / "+sa.cieFluxCode,38f,670f,7f)
             txt(c,p,"B: "+(sb.iesType?:"N/A")+" / "+(sb.longitudinalReach?:"N/A")+" / "+sb.cutoffClass+" / "+sb.cieFluxCode,38f,688f,7f)
             txt(c,p,"Zonas angulares e LCS detalhadas no CSV.",38f,720f,8f)
         }
         page("ZONAS FOTOMÉTRICAS E CLASSIFICAÇÃO") { c,p ->
-            val sa=PhotometricAnalysis.analyze(s.iesA!!,s.fluxA.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationA.replace(",",".").toDoubleOrNull()?:0.0)
-            val sb=PhotometricAnalysis.analyze(s.iesB!!,s.fluxB.replace(",",".").toDoubleOrNull()?:1.0,s.roadConfig.mountingHeight,s.rotationB.replace(",",".").toDoubleOrNull()?:0.0)
+            val sa=payload.photometryA
+            val sb=payload.photometryB
             txt(c,p,"Zona",38f,82f,8f,true);txt(c,p,"A (%)",280f,82f,8f,true);txt(c,p,"B (%)",410f,82f,8f,true)
             val zones=sa.zones.indices.map{i->sa.zones[i].gammaStartDeg.toString()+"-"+sa.zones[i].gammaEndDeg+" graus" to sa.zones[i].percentOfLuminaireFlux to sb.zones.getOrNull(i)?.percentOfLuminaireFlux}
             zones.forEachIndexed{i,v->txt(c,p,v.first.first,38f,101f+i*14f,7f);txt(c,p,n(v.first.second),280f,101f+i*14f,7f);txt(c,p,n(v.second),410f,101f+i*14f,7f)}
