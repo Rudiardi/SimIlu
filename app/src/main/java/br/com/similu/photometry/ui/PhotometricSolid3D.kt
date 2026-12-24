@@ -148,20 +148,23 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                             val rows = 37
                             val cols = 36
                             val result = ArrayList<SolidTriangle>(36 * 36 * 2)
-                            fun project(v: SolidPhotometricVertex): SolidProjectedPoint =
+                            // Projeta cada vértice apenas uma vez por quadro; a malha compartilha
+                            // vértices entre triângulos e evita milhares de trigonometria redundante.
+                            val projected = vertices.map { v ->
                                 PhotometricSolidProjection.project(
                                     v.x / localMax, v.y / localMax, v.z / localMax,
                                     yaw.toDouble(), pitch.toDouble(), 4.2 / zoom,
                                     centerX + offsetX, centerY, baseRadius
                                 )
+                            }
                             for (r in 0 until rows - 1) for (c in 0 until cols) {
                                 val c2 = (c + 1) % cols
                                 val i00 = r * cols + c
                                 val i01 = r * cols + c2
                                 val i10 = (r + 1) * cols + c
                                 val i11 = (r + 1) * cols + c2
-                                val p00 = project(vertices[i00]); val p01 = project(vertices[i01])
-                                val p10 = project(vertices[i10]); val p11 = project(vertices[i11])
+                                val p00 = projected[i00]; val p01 = projected[i01]
+                                val p10 = projected[i10]; val p11 = projected[i11]
                                 val intensity = (vertices[i00].intensity + vertices[i01].intensity + vertices[i10].intensity + vertices[i11].intensity) / 4.0
                                 result += SolidTriangle(listOf(p00,p10,p11), (p00.depth+p10.depth+p11.depth)/3f, intensity)
                                 result += SolidTriangle(listOf(p00,p11,p01), (p00.depth+p11.depth+p01.depth)/3f, intensity)
