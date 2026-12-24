@@ -17,7 +17,7 @@ object DidacticPhotometry {
         if (g > 90.0) 0.0 else exp(-0.5 * ((g - 58.0) / 31.0).pow(2))
     }
     fun downlight(): Photometry = create("Downlight didático", 35.0) { _, g ->
-        if (g > 90.0) 0.0 else cos(Math.toRadians(g)).coerceAtLeast(0.0).pow(5.0)
+        if (g >= 90.0) 0.0 else cos(Math.toRadians(g)).coerceAtLeast(0.0).pow(5.0)
     }
     private fun create(label: String, watts: Double, distribution: (Double, Double) -> Double): Photometry {
         val rows = Array(cPlanes.size) { ci ->
