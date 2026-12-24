@@ -1333,8 +1333,6 @@ private fun HeatmapPanel(
     }
 }
 @Composable
-private fun ComparisonMapCanvas
-@Composable
 private fun ComparisonMapCanvas(
     label: String, a: List<Double>, b: List<Double>, nx: Int, ny: Int, config: RoadConfig,
     selectedIndex: Int?, curtain: Float, logarithmic: Boolean = false, onTap: (Int) -> Unit, onCurtainChange: (Float) -> Unit
@@ -1382,8 +1380,6 @@ private fun ComparisonMapCanvas(
         }
     }
 }
-@Composable
-private fun HeatmapDifferenceCanvas
 @Composable
 private fun HeatmapDifferenceCanvas(
     values: List<Double>, contourA: List<Double>, contourB: List<Double>, nx: Int, ny: Int, config: RoadConfig, limit: Double, ratio: Boolean,
