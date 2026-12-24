@@ -1417,7 +1417,6 @@ private fun HeatmapDifferenceCanvas(
         }
     }
 }
-private fun DrawScope.drawPhotometricGrid
 private fun DrawScope.drawPhotometricGrid(values: List<Double>, nx: Int, ny: Int, config: RoadConfig, selectedIndex: Int?, logarithmic: Boolean = false) {
     if (nx <= 1 || ny <= 1 || values.size < nx * ny) return
     val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
