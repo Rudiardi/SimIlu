@@ -140,7 +140,7 @@ object Phase9ReportExporter {
             val costA=if(m.missingCostInputs)null else a.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
             val costB=if(m.missingCostInputs)null else b.kwPerKm?.times(m.annualHours!!)?.times(m.tariffPerKwh!!)
             appendLine("Custo (R$/km.ano);"+(costA?.let{n(it)}?:"PENDENTE")+";"+(costB?.let{n(it)}?:"PENDENTE"))
-            appendLine("Status de custo;"+q(if(m.missingCostInputs)"PENDENTE — informe MF A/B, horas anuais e tarifa." else "ESTIMADO com os parâmetros informados."))
+            appendLine("Status de custo;"+q(if(m.missingCostInputs || costA==null || costB==null)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "ESTIMADO com os parâmetros informados."))
             appendLine(); appendLine("INTERPRETAÇÃO E LIMITAÇÕES")
             appendLine("Equivalência baseada em Em;estimativa com eficácia constante; exige nova simulação para validar.")
             appendLine("Norma;"+q(m.normLabel+" — indicação não constitui declaração automática de conformidade."))
@@ -174,7 +174,7 @@ object Phase9ReportExporter {
             append("<h2>Premissas e completude</h2><table>")
             listOf("Norma / classe" to m.normLabel,"MF A" to m.mfA.ifBlank{"NÃO INFORMADO"},"MF B" to m.mfB.ifBlank{"NÃO INFORMADO"},"Horas anuais" to (m.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa" to (m.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")).forEach{append("<tr><th>"+esc(it.first)+"</th><td>"+esc(it.second)+"</td></tr>")}
             append("</table><p>Geometria: pista "+g.roadWidth+" m; vão "+g.spacing+" m; altura "+g.mountingHeight+" m; calçada "+g.sidewalkWidth+" m; arranjo "+g.arrangement+"; implantação "+g.polePlacement+"; sentidos "+g.trafficDirections+"; faixas/sentido "+g.lanesPerDirection+".</p>")
-            append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs)"PENDENTE — informe MF, horas anuais e tarifa." else "estimado com os parâmetros informados.")+" A diferença é sempre A − B. Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
+            append("<div class=\"warn\">Custo anual: "+(if(m.missingCostInputs || indA.kwPerKm==null || indB.kwPerKm==null)"PENDENTE — confira MF, horas, tarifa e potência disponível." else "estimado com os parâmetros informados.")+" A diferença é sempre A − B. Equivalência baseada em Em é estimativa e exige nova simulação.</div>")
             append("<h2>Métricas comparativas</h2><table><thead><tr><th>Métrica</th><th>Unidade</th><th>Luminária A</th><th>Luminária B</th><th>Diferença (A - B)</th><th>Melhor</th></tr></thead><tbody>")
             rows(s).forEach{r->append("<tr><td>"+esc(cleanLabel(r.label))+"</td><td>"+esc(unit(r.label))+"</td><td>"+esc(shown(r.valueA))+"</td><td>"+esc(shown(r.valueB))+"</td><td>"+esc(r.deltaAbsolute?.let{String.format(Locale.US,"%+.4f",it)}?:"NÃO INFORMADO")+"</td><td>"+esc(winner(r))+"</td></tr>")}
             append("</tbody></table><p class=\"muted\">Sinal positivo: A maior que B. Sinal negativo: B maior que A. Melhor depende do critério da métrica; máximos e indicadores sem critério único não recebem vencedor.</p>")
@@ -226,7 +226,7 @@ object Phase9ReportExporter {
             txt(c,p,"COMO LER ESTE RELATÓRIO",45f,594f,9f,true)
             val notes=listOf("Em: iluminância média; Emin/Emax: menor/maior iluminância da malha.","U0 = Emin/Em (uniformidade geral); Ud = Emin/Emax (uniformidade extrema).","Emax/Em: relação pico/média; valores altos indicam maior concentração de luz.","ULOR: fluxo no hemisfério superior; menor tende a reduzir luz acima da horizontal.","LCS: zonas de distribuição luminosa; Cutoff: controle de intensidade em altos ângulos.","CIE N1–N3: fluxo descendente em cones 41,4°/60°/75,5°; N4: descendente/total; N5: fluxo total/fluxo das lâmpadas.","U0/Ud baixos merecem revisão frente à classe adotada; triagem visual, não limite normativo.")
             notes.forEachIndexed{i,v->txt(c,p,v,45f,614f+i*23f,7.2f)}
-            if(meta.missingCostInputs)txt(c,p,"CUSTO PENDENTE: informe MF A/B, horas anuais e tarifa.",45f,780f,7.5f,true)
+            if(meta.missingCostInputs || a.kwPerKm==null || b.kwPerKm==null)txt(c,p,"CUSTO PENDENTE: confira MF A/B, horas, tarifa e potência disponível.",45f,780f,7.5f,true)
         }
         page("INDICADORES COMPLEMENTARES"){c,p->
             txt(c,p,"MÉTRICAS COMPLEMENTARES • DIFERENÇA = A − B",38f,82f,9f,true)
@@ -300,7 +300,7 @@ object Phase9ReportExporter {
             val data=listOf("Postes/km" to n(a.polesPerKm) to n(b.polesPerKm),"Potência (kW/km)" to shown(a.kwPerKm) to shown(b.kwPerKm),"Horas/ano" to (h?.let{n(it)}?:"NÃO INFORMADO") to (h?.let{n(it)}?:"NÃO INFORMADO"),"Energia (kWh/km.ano)" to (h?.let{shown(a.kwPerKm?.times(it))}?:"PENDENTE") to (h?.let{shown(b.kwPerKm?.times(it))}?:"PENDENTE"),"Tarifa (R$/kWh)" to (meta.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO") to (meta.tariffPerKwh?.let{n(it)}?:"NÃO INFORMADO"),"Custo (R$/km.ano)" to (costA?.let{n(it)}?:"PENDENTE") to (costB?.let{n(it)}?:"PENDENTE"))
             data.forEachIndexed{i,v->txt(c,p,v.first.first,38f,245f+i*28f,8f);txt(c,p,v.first.second,300f,245f+i*28f,8f);txt(c,p,v.second,430f,245f+i*28f,8f)}
             txt(c,p,"Norma/classe: "+meta.normLabel,38f,455f,8f,true)
-            if(meta.missingCostInputs)txt(c,p,"CUSTO PENDENTE — informe MF A/B, horas anuais e tarifa.",38f,480f,8f,true)
+            if(meta.missingCostInputs || costA==null || costB==null)txt(c,p,"CUSTO PENDENTE — confira MF A/B, horas, tarifa e potência disponível.",38f,480f,8f,true)
             txt(c,p,"A indicação de norma/classe não representa certificação automática de conformidade.",38f,510f,7.5f)
         }
         if(o.includeCandelaAppendix){
