@@ -15,7 +15,9 @@ data class ReportPreferences(
     val language:String="Português",
     val includeCandelaAppendix:Boolean=false,
     val standardReference:String="",
-    val lightingClass:String=""
+    val lightingClass:String="",
+    val responsibleCrea:String="", val artNumber:String="", val pavement:String="",
+    val deltaConvention:String="A_MINUS_B"
 ) {
     fun options()=Phase9ReportOptions(
         company=company,project=project,responsible=responsible,logoUri=logoUri,
@@ -26,7 +28,9 @@ data class ReportPreferences(
         language=if(language=="English")"English" else "pt-BR",
         includeCandelaAppendix=includeCandelaAppendix,
         standardReference=standardReference.trim(),
-        lightingClass=lightingClass.trim()
+        lightingClass=lightingClass.trim(),
+        responsibleCrea=responsibleCrea.trim(), artNumber=artNumber.trim(), pavement=pavement.trim(),
+        deltaConvention=runCatching { DeltaConvention.valueOf(deltaConvention) }.getOrDefault(DeltaConvention.A_MINUS_B)
     )
 }
 
@@ -47,7 +51,11 @@ object ReportPreferencesStore {
             language=p.getString("language","Português")?:"Português",
             includeCandelaAppendix=p.getBoolean("includeCandelaAppendix",false),
             standardReference=p.getString("standardReference","")?:"",
-            lightingClass=p.getString("lightingClass","")?:""
+            lightingClass=p.getString("lightingClass","")?:"",
+            responsibleCrea=p.getString("responsibleCrea","")?:"",
+            artNumber=p.getString("artNumber","")?:"",
+            pavement=p.getString("pavement","")?:"",
+            deltaConvention=p.getString("deltaConvention","A_MINUS_B")?:"A_MINUS_B"
         )
     }
     fun save(context:Context,value:ReportPreferences) {
@@ -59,6 +67,8 @@ object ReportPreferencesStore {
             .putBoolean("logarithmicScale",value.logarithmicScale)
             .putBoolean("polarSmoothing",value.polarSmoothing).putString("language",value.language)
             .putBoolean("includeCandelaAppendix",value.includeCandelaAppendix)
-            .putString("standardReference",value.standardReference).putString("lightingClass",value.lightingClass).apply()
+            .putString("standardReference",value.standardReference).putString("lightingClass",value.lightingClass)
+            .putString("responsibleCrea",value.responsibleCrea).putString("artNumber",value.artNumber)
+            .putString("pavement",value.pavement).putString("deltaConvention",value.deltaConvention).apply()
     }
 }
