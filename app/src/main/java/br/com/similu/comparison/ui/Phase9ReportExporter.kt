@@ -43,15 +43,20 @@ object Phase9ReportExporter {
     }
     private fun rows(s:CompareTabState):List<MetricComparisonRow>{
         val (a,b)=indicators(s)
+        val energyHours=s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?:4200.0
         return listOf(
             MetricComparisonRow("Em pista (lx)",a.roadSurface.average,b.roadSurface.average,true),
             MetricComparisonRow("Emin pista (lx)",a.roadSurface.minimum,b.roadSurface.minimum,true),
             MetricComparisonRow("Emax pista (lx)",a.roadSurface.maximum,b.roadSurface.maximum,null),
             MetricComparisonRow("U0 pista",a.roadSurface.u0,b.roadSurface.u0,true),
             MetricComparisonRow("Ud pista",a.roadSurface.ud,b.roadSurface.ud,true),
+            MetricComparisonRow("Emax/Em pista",a.roadSurface.maxMean,b.roadSurface.maxMean,null),
             MetricComparisonRow("Em calcada (lx)",a.sidewalkSurface?.average,b.sidewalkSurface?.average,true),
             MetricComparisonRow("Emin calcada (lx)",a.sidewalkSurface?.minimum,b.sidewalkSurface?.minimum,true),
+            MetricComparisonRow("Emax calcada (lx)",a.sidewalkSurface?.maximum,b.sidewalkSurface?.maximum,null),
             MetricComparisonRow("U0 calcada",a.sidewalkSurface?.u0,b.sidewalkSurface?.u0,true),
+            MetricComparisonRow("Ud calcada",a.sidewalkSurface?.ud,b.sidewalkSurface?.ud,true),
+            MetricComparisonRow("Emax/Em calcada",a.sidewalkSurface?.maxMean,b.sidewalkSurface?.maxMean,null),
             MetricComparisonRow("Fluxo efetivo (lm)",a.effectiveFluxLm,b.effectiveFluxLm,null),
             MetricComparisonRow("Potencia (W)",a.inputPowerW,b.inputPowerW,false),
             MetricComparisonRow("Eficacia (lm/W)",a.efficacyLmW,b.efficacyLmW,true),
@@ -62,9 +67,11 @@ object Phase9ReportExporter {
             MetricComparisonRow("I90 (cd/klm)",a.i90CdKlM,b.i90CdKlM,false),
             MetricComparisonRow("Imax (cd/klm)",a.iMaxCdKlM,b.iMaxCdKlM,false),
             MetricComparisonRow("Fator de utilizacao",a.utilizationFactor,b.utilizationFactor,true),
+            MetricComparisonRow("Potencia especifica (W/m2)",a.wattsPerSquareMeter,b.wattsPerSquareMeter,false),
+            MetricComparisonRow("Dp (W/(lx.m2))",a.dp,b.dp,false),
             MetricComparisonRow("Postes/km",a.polesPerKm,b.polesPerKm,null),
             MetricComparisonRow("Potencia (kW/km)",a.kwPerKm,b.kwPerKm,false),
-            MetricComparisonRow("Energia anual (kWh/km)",a.kwPerKm?.times(s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?:4200.0),b.kwPerKm?.times(s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?:4200.0),false),
+            MetricComparisonRow("Energia anual (kWh/km)",a.kwPerKm?.times(energyHours),b.kwPerKm?.times(energyHours),false),
             MetricComparisonRow("Fluxo (lm/km)",a.lumensPerKm,b.lumensPerKm,null)
         )
     }
