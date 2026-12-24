@@ -375,8 +375,8 @@ object Phase9ReportExporter {
         val roadBottom = y + h * 0.76f
         val centerX = left + (right - left) * 0.42f
         val scale = ((right - left) / (g.roadWidth + 2.0 * g.sidewalkWidth).coerceAtLeast(0.1)).toFloat()
-        val roadWidthPx = (g.roadWidth * scale).coerceAtLeast(35f)
-        val sidewalkPx = (g.sidewalkWidth * scale).coerceAtLeast(10f)
+        val roadWidthPx = (g.roadWidth * scale.toDouble()).toFloat().coerceAtLeast(35f)
+        val sidewalkPx = (g.sidewalkWidth * scale.toDouble()).toFloat().coerceAtLeast(10f)
         val roadLeft = centerX - roadWidthPx / 2f
         val roadRight = centerX + roadWidthPx / 2f
         p.color = 0xFFE8EDF4.toInt()
