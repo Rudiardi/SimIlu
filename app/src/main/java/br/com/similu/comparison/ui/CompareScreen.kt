@@ -620,9 +620,14 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     if (result == null) { EmptySection("Mapas", "Os mapas serão exibidos após a comparação."); return }
     val a = result.a
     val b = result.b
-    val sameGrid = a.visualNx == b.visualNx && a.visualNy == b.visualNy &&
-        a.visualGrid.size == b.visualGrid.size && a.visualGrid.isNotEmpty()
-    if (!sameGrid) { EmptySection("Mapas", "As grades de A e B estão vazias ou não são compatíveis para sobreposição."); return }
+    val validGridA = isValidVisualGrid(a.visualNx, a.visualNy, a.visualGrid.size, a.visualX.size, a.visualY.size)
+    val validGridB = isValidVisualGrid(b.visualNx, b.visualNy, b.visualGrid.size, b.visualX.size, b.visualY.size)
+    val sameGrid = validGridA && validGridB &&
+        a.visualNx == b.visualNx && a.visualNy == b.visualNy
+    if (!sameGrid) {
+        EmptySection("Mapas indisponíveis", "A comparação foi calculada, mas a grade visual recebida está incompleta ou inconsistente. Execute Comparar novamente para regenerar os mapas.")
+        return
+    }
     val index = safeSelectedMapIndex(state.selectedMapIndex, a.visualGrid.size)
     val cursorText = index?.let {
         val xIndex = it % a.visualNx
