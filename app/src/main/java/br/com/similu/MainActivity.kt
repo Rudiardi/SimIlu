@@ -100,7 +100,11 @@ class MainActivity : ComponentActivity() {
         var calculationRequest by remember { mutableIntStateOf(0) }
         var calculationDelay by remember { mutableLongStateOf(2000L) }
         var manualCalculation by remember { mutableStateOf(false) }
-        fun requestAutomaticCalculation(delayMs: Long = 2000L) { calculationDelay = delayMs; manualCalculation = false; calculationRequest++ }
+        fun requestAutomaticCalculation(delayMs: Long? = null) {
+            calculationDelay = delayMs ?: br.com.similu.settings.normalCalculationDelayMs(persistedSettings)
+            manualCalculation = false
+            calculationRequest++
+        }
         fun markTextEdited() { resultsStale = true }
         var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }; var previewCollapsed by remember { mutableStateOf(false) }; val controlsScrollState = rememberScrollState(); var previousControlsScroll by remember { mutableIntStateOf(0) }
         LaunchedEffect(controlsScrollState.value) { val current = controlsScrollState.value; if (current > previousControlsScroll + 3) previewCollapsed = true else if (current < previousControlsScroll - 3) previewCollapsed = false; previousControlsScroll = current }
@@ -115,7 +119,7 @@ class MainActivity : ComponentActivity() {
             if (uri != null) lifecycleScope.launch {
                 try {
                     val raw = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("Não foi possível ler o arquivo.") }
-                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; resultsStale = false; requestAutomaticCalculation(2000L); fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null
+                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; resultsStale = false; requestAutomaticCalculation(); fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null
                 } catch (e: Exception) { errorMessage = e.message ?: "Falha ao interpretar IES." }
             }
         }
@@ -145,7 +149,7 @@ class MainActivity : ComponentActivity() {
             SideEffect { window.statusBarColor = appColors.background.toArgb(); window.navigationBarColor = appColors.background.toArgb(); WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !darkTheme; WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme }
             SimIluNavigationLayout(selectedTab, imeVisible, { selectedTab = it }) {
             if (showMatrix && metrics != null && selectedTab == SimIluTab.SIMULACAO) {
-                MatrixDetailScreen(metrics!!, ies, azimuth, refinedGrid, busy, { refinedGrid = it; resultsStale = true; requestAutomaticCalculation(2000L) }, { showMatrix = false })
+                MatrixDetailScreen(metrics!!, ies, azimuth, refinedGrid, busy, { refinedGrid = it; resultsStale = true; requestAutomaticCalculation() }, { showMatrix = false })
             } else if (selectedTab == SimIluTab.SIMULACAO) {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
                     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -209,21 +213,21 @@ class MainActivity : ComponentActivity() {
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     SimIluActionButton(0, "Viária", {
                                         ies = DidacticPhotometry.roadAsymmetric(); fileName = "Viária assimétrica — DIDÁTICA"
-                                        resultsStale = true; requestAutomaticCalculation(200L); errorMessage = null
+                                        resultsStale = true; requestAutomaticCalculation(); errorMessage = null
                                     }, SimIluEmphasis.Secondary, Modifier.weight(1f))
                                     SimIluActionButton(0, "Circular", {
                                         ies = DidacticPhotometry.circularSymmetric(); fileName = "Simétrica circular — DIDÁTICA"
-                                        resultsStale = true; requestAutomaticCalculation(200L); errorMessage = null
+                                        resultsStale = true; requestAutomaticCalculation(); errorMessage = null
                                     }, SimIluEmphasis.Secondary, Modifier.weight(1f))
                                     SimIluActionButton(0, "Downlight", {
                                         ies = DidacticPhotometry.downlight(); fileName = "Downlight — DIDÁTICA"
-                                        resultsStale = true; requestAutomaticCalculation(200L); errorMessage = null
+                                        resultsStale = true; requestAutomaticCalculation(); errorMessage = null
                                     }, SimIluEmphasis.Secondary, Modifier.weight(1f))
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it; markTextEdited() }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it; markTextEdited() } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it; markTextEdited() }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     NumericField("Rotação (°)", azimuth, Modifier.fillMaxWidth(), 0f..359f) { azimuth = it; markTextEdited() }
-                                    SimIluActionButton(16, "Girar luminária 90° • ${azimuth.toInt()}°", { requestAutomaticCalculation(300L); azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
+                                    SimIluActionButton(16, "Girar luminária 90° • ${azimuth.toInt()}°", { requestAutomaticCalculation(br.com.similu.settings.rotationCalculationDelayMs(persistedSettings)); azimuth = when (azimuth.toInt()) { 0 -> 90f; 90 -> 180f; 180 -> 270f; else -> 0f } }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
                                 } }
                             }
                         }

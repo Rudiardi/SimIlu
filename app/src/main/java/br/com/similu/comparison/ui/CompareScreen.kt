@@ -89,6 +89,8 @@ fun CompareScreen(
 ) {
     val state by vm.state.collectAsState()
     val context = LocalContext.current
+    val settingsRepository = remember(context) { br.com.similu.settings.SettingsRepository(context) }
+    val persistedSettings by settingsRepository.settings.collectAsState(initial = br.com.similu.settings.PersistedSettings())
     val scope = rememberCoroutineScope()
     var calculationJob by remember { mutableStateOf<Job?>(null) }
     var spanSweepJob by remember { mutableStateOf<Job?>(null) }
@@ -209,12 +211,12 @@ fun CompareScreen(
 
     val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { loadPhotometry(it, context.contentResolver, scope, { p, n ->
-            updateCalculationParameters(2000L) { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), selectedMapIndex = null) }
+            updateCalculationParameters(br.com.similu.settings.normalCalculationDelayMs(persistedSettings)) { old -> old.copy(iesA = p, nameA = n, powerA = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), selectedMapIndex = null) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
     val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { loadPhotometry(it, context.contentResolver, scope, { p, n ->
-            updateCalculationParameters(2000L) { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), selectedMapIndex = null) }
+            updateCalculationParameters(br.com.similu.settings.normalCalculationDelayMs(persistedSettings)) { old -> old.copy(iesB = p, nameB = n, powerB = p.inputWatts.takeIf { it > 0.0 }?.toUi().orEmpty(), selectedMapIndex = null) }
         }, { message -> vm.update { it.copy(calculationError = message) } }) }
     }
 
@@ -241,20 +243,20 @@ fun CompareScreen(
                     { v -> updateCalculationParameters { it.copy(powerA = v) } },
                     { v -> updateCalculationParameters { it.copy(mfA = v) } },
                     { v -> updateCalculationParameters { it.copy(fluxA = v) } },
-                    { updateCalculationParameters(300L) { it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
+                    { updateCalculationParameters(br.com.similu.settings.rotationCalculationDelayMs(persistedSettings)) { it.copy(rotationA = (((it.rotationA.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
                 LuminairePickerCard("B", state.nameB, state.powerB, state.mfB, state.fluxB, state.rotationB,
                     Modifier.weight(1f), { pickerB.launch(arrayOf("*/*")) },
                     { v -> updateCalculationParameters { it.copy(powerB = v) } },
                     { v -> updateCalculationParameters { it.copy(mfB = v) } },
                     { v -> updateCalculationParameters { it.copy(fluxB = v) } },
-                    { updateCalculationParameters(300L) { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
+                    { updateCalculationParameters(br.com.similu.settings.rotationCalculationDelayMs(persistedSettings)) { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
             }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 SimIluActionButton(1, if (state.calculationRunning) "Comparando…" else "Comparar", { calculate(state) }, SimIluEmphasis.Primary, Modifier.weight(1f), !state.calculationRunning)
                 SimIluActionButton(19, "Trocar A↔B", {
-                    updateCalculationParameters(2000L) { old ->
+                    updateCalculationParameters(br.com.similu.settings.normalCalculationDelayMs(persistedSettings)) { old ->
                         old.copy(
                             iesA = old.iesB, iesB = old.iesA,
                             nameA = old.nameB, nameB = old.nameA,
@@ -270,8 +272,8 @@ fun CompareScreen(
             }
         }
         if (state.geometryExpanded) item {
-            GeometryPanel(state.roadConfig, onChange = { next -> updateCalculationParameters(2000L) { it.copy(roadConfig = next) } },
-                onUseSimulation = { updateCalculationParameters(2000L) { it.copy(roadConfig = config) } })
+            GeometryPanel(state.roadConfig, onChange = { next -> updateCalculationParameters(br.com.similu.settings.normalCalculationDelayMs(persistedSettings)) { it.copy(roadConfig = next) } },
+                onUseSimulation = { updateCalculationParameters(br.com.similu.settings.normalCalculationDelayMs(persistedSettings)) { it.copy(roadConfig = config) } })
         }
         if (state.calculationError != null) item { Text(state.calculationError!!, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
         if (state.stale && state.result != null) item {

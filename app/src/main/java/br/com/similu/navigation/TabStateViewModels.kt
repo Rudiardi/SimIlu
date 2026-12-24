@@ -117,20 +117,3 @@ class MeasurementViewModel : ViewModel() {
     val state: StateFlow<MeasurementTabState> = mutable.asStateFlow()
     fun update(transform: (MeasurementTabState) -> MeasurementTabState) { mutable.value = transform(mutable.value) }
 }
-
-data class AppSettingsState(
-    val decimalSeparator: String = "Vírgula",
-    val fixedDialuxScale: Boolean = true,
-    val customMaximumLux: String = "10",
-    val defaultMf: String = "0,8",
-    val defaultFlux: String = "1,0",
-    val refinedGrid: Boolean = false,
-    val normalDelayMs: Long = 2000,
-    val rotationDelayMs: Long = 300
-)
-
-class SettingsViewModel : ViewModel() {
-    private val mutable = MutableStateFlow(AppSettingsState())
-    val state: StateFlow<AppSettingsState> = mutable.asStateFlow()
-    fun update(transform: (AppSettingsState) -> AppSettingsState) { mutable.value = transform(mutable.value) }
-}
