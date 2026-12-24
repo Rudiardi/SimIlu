@@ -313,23 +313,33 @@ object Phase9ReportExporter {
 
     private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions,config:br.com.similu.photometry.RoadConfig){
         if(nx<2||ny<2||v.size<nx*ny){txt(c,p,"Grade de iluminância indisponível",x,y+16f,9f);return}
-        val levels = if(o.logarithmicScale) doubleArrayOf(0.0,.5,1.0,2.0,5.0,10.0,15.0,20.0,30.0)
-            else doubleArrayOf(0.0,1.25,2.5,3.75,5.0,6.25,7.5,8.75,10.0)
-        val plotHeight=h-58f;val cw=w/nx;val ch=plotHeight/ny
-        for(iy in 0 until ny)for(ix in 0 until nx){
-            val z=v[iy*nx+ix].coerceAtLeast(0.0)
-            val t=if(o.logarithmicScale){
-                val segment=(0 until levels.lastIndex).firstOrNull{z<=levels[it+1]}?:levels.lastIndex-1
-                val fraction=((z-levels[segment])/(levels[segment+1]-levels[segment])).coerceIn(0.0,1.0)
-                (segment+fraction)/(levels.size-1)
-            }else (z/10.0).coerceIn(0.0,1.0)
-            p.color=color(t.toFloat());c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)
+        val values=v.take(nx*ny).filter{it.isFinite()}
+        if(values.isEmpty()){txt(c,p,"Sem valores válidos para o mapa",x,y+16f,9f);return}
+        val minValue=values.minOrNull()?:0.0
+        val maxValue=values.maxOrNull()?.coerceAtLeast(minValue+1e-9)?:1.0
+        val plotHeight=h-72f;val cw=w/nx;val ch=plotHeight/ny
+        fun normalized(z:Double):Float {
+            val raw=if(o.logarithmicScale) ln1p(z.coerceAtLeast(0.0))/ln1p(maxValue.coerceAtLeast(1e-9))
+                else (z-minValue)/(maxValue-minValue).coerceAtLeast(1e-9)
+            return raw.coerceIn(0.0,1.0).toFloat()
         }
-        p.color=Color.BLACK;p.style=Paint.Style.STROKE;c.drawRect(x,y,x+w,y+plotHeight,p);p.style=Paint.Style.FILL
+        for(iy in 0 until ny)for(ix in 0 until nx){
+            val z=v[iy*nx+ix].takeIf{it.isFinite()}?:0.0
+            p.color=color(normalized(z));c.drawRect(x+ix*cw,y+iy*ch,x+(ix+1)*cw+.3f,y+(iy+1)*ch+.3f,p)
+        }
+        p.color=0x556B7890;p.strokeWidth=.45f;p.style=Paint.Style.STROKE
+        for(ix in 1 until nx)if(ix%5==0)c.drawLine(x+ix*cw,y,x+ix*cw,y+plotHeight,p)
+        for(iy in 1 until ny)if(iy%5==0)c.drawLine(x,y+iy*ch,x+w,y+iy*ch,p)
+        p.color=Color.BLACK;c.drawRect(x,y,x+w,y+plotHeight,p);p.style=Paint.Style.FILL
         val worldW=config.roadWidth+2.0*config.sidewalkWidth;val worldL=4.0*config.spacing
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{ChartAnnotations.formatPtBr(worldW*it/4.0)},
             (0..4).map{ChartAnnotations.formatPtBr(worldL*it/4.0)},"x transversal (m)","y longitudinal (m)",7f)
-        ChartAnnotations.drawColorLegend(c,p,x,y+h-34f,w,palette,levels.map{ChartAnnotations.formatPtBr(it)},"lx")
+        val labels=listOf(minValue,minValue+(maxValue-minValue)*.25,minValue+(maxValue-minValue)*.5,minValue+(maxValue-minValue)*.75,maxValue).map{ChartAnnotations.formatPtBr(it)}
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-37f,w,palette,labels,"lx")
+        p.color=0xFF8A5A00.toInt();p.textSize=7f
+        val scaleName=if(o.logarithmicScale)"log" else "linear"
+        c.drawText("Escala "+scaleName+" • mín "+ChartAnnotations.formatPtBr(minValue)+" lx • máx "+ChartAnnotations.formatPtBr(maxValue)+" lx • limiar "+ChartAnnotations.formatPtBr(o.reachThresholdLux)+" lx",x,y+h-3f,p)
+        p.color=Color.BLACK
     }
 
     private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){
