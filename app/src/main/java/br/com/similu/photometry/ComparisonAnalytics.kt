@@ -107,7 +107,7 @@ object ComparisonAnalytics {
         return DistributionData(thresholds, cumulative, histogram)
     }
 
-    private fun luminairesPerSpan(config: RoadConfig): Double {
+    fun luminairesPerSpan(config: RoadConfig): Double {
         val sides = when (config.arrangement) {
             Arrangement.UNILATERAL, Arrangement.ALTERNATING -> 1.0
             Arrangement.OPPOSITE -> 2.0
@@ -117,14 +117,14 @@ object ComparisonAnalytics {
         return lateral + central
     }
 
-    private fun poleCountPerKm(config: RoadConfig): Double {
+    fun poleCountPerKm(config: RoadConfig, spacing: Double = config.spacing): Double {
         val sides = when (config.arrangement) {
             Arrangement.UNILATERAL, Arrangement.ALTERNATING -> 1.0
             Arrangement.OPPOSITE -> 2.0
         }
         val lateral = if (config.polePlacement == PolePlacement.CENTRAL) 0.0 else sides
         val central = if (config.polePlacement == PolePlacement.LATERAL || config.medianWidth < 0.8) 0.0 else 1.0
-        return (lateral + central) * 1000.0 / config.spacing.coerceAtLeast(0.1)
+        return (lateral + central) * 1000.0 / spacing.coerceAtLeast(0.1)
     }
 
     private fun fluxByHemisphere(ies: Photometry): Pair<Double, Double> {

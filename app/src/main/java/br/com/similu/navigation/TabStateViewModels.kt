@@ -55,7 +55,9 @@ data class CompareTabState(
     val indicatorsB: br.com.similu.photometry.ComparisonIndicators? = null,
     val profileColumn: Int = 8,
     val autoRecalcPending: Boolean = false,
-    val autoRecalcDelayMs: Long = 2000L
+    val autoRecalcDelayMs: Long = 2000L,
+    val energyHoursPerYear: String = "4200",
+    val energyTariff: String = ""
 )
 
 class CompareViewModel : ViewModel() {

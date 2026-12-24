@@ -16,6 +16,8 @@ enum class PolePlacement { LATERAL, CENTRAL, BOTH }
 
 data class Luminaire(val x: Double, val y: Double, val height: Double, val toward: Double)
 
+data class LightingEvaluation(val average: Double, val minimum: Double, val maximum: Double, val uniformity: Double)
+
 data class Metrics(
     val average: Double, val minimum: Double, val maximum: Double, val uniformity: Double,
     val grid: List<Double>, val nx: Int, val ny: Int,
@@ -82,6 +84,41 @@ object LightingEngine {
             lux += ies.intensity(horizontal, gamma) * scale * (lum.height / r) / (r * r)
         }
         return lux.coerceAtLeast(0.0)
+    }
+
+    /** Avaliação numérica leve: mesma malha e luminárias da média do calculate(), sem grade visual. */
+    fun evaluate(ies: Photometry, cfg: RoadConfig, mf: Double, fluxScale: Double,
+                 tilt: Double, azimuth: Double, refined: Boolean = false): LightingEvaluation {
+        require(ies.photometricType == 1) { "Fotometria incompatível: o SimIlu aceita somente arquivos IES tipo C (LM-63)." }
+        val span = cfg.spacing.coerceAtLeast(0.1)
+        val width = cfg.roadWidth.coerceAtLeast(0.1)
+        val directions = cfg.trafficDirections.coerceIn(1, 2)
+        val median = if (directions == 2) cfg.medianWidth.coerceAtLeast(0.0) else 0.0
+        val segment = (width - median).coerceAtLeast(0.1) / directions
+        val luminaires = luminaireLayout(cfg, firstIndex = -5, lastIndex = 5)
+        val nx = if (refined) 19 else 17
+        val nyPer = if (refined) max(31, ceil(span).toInt() + 1) else max(10, ceil(span / 3.0).toInt() + 1)
+        var sum = 0.0
+        var minimum = Double.POSITIVE_INFINITY
+        var maximum = 0.0
+        var count = 0
+        for (d in 0 until directions) {
+            val start = -width / 2.0 + d * (segment + median)
+            for (iy in 0 until nyPer) {
+                val y = -span / 2.0 + iy * span / (nyPer - 1).coerceAtLeast(1)
+                for (ix in 0 until nx) {
+                    val x = start + (ix + 0.5) * segment / nx
+                    val lux = illuminanceAt(x, y, ies, luminaires, mf, fluxScale, tilt, azimuth)
+                    sum += lux
+                    minimum = minOf(minimum, lux)
+                    maximum = maxOf(maximum, lux)
+                    count++
+                }
+            }
+        }
+        val average = if (count > 0) sum / count else 0.0
+        val min = if (minimum.isFinite()) minimum else 0.0
+        return LightingEvaluation(average, min, maximum, if (average > 0.0) min / average else 0.0)
     }
 
     fun calculate(ies: Photometry, cfg: RoadConfig, mf: Double, fluxScale: Double,

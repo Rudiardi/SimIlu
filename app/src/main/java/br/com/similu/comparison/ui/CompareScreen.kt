@@ -166,13 +166,13 @@ fun CompareScreen(
             try {
                 val points = withContext(Dispatchers.Default) {
                     val output = mutableListOf<br.com.similu.photometry.SpanSweepPoint>()
-                    val sweepValues = if (snapshot.spanSweepByHeight) (4..20).toList() else (10..100).toList()
+                    val sweepValues = if (snapshot.spanSweepByHeight) (4..20).toList() else (10..80).toList()
                     sweepValues.forEachIndexed { index, axisValue ->
                         currentCoroutineContext().ensureActive()
                         val cfg = if (snapshot.spanSweepByHeight) snapshot.roadConfig.copy(mountingHeight = axisValue.toDouble())
                             else snapshot.roadConfig.copy(spacing = axisValue.toDouble())
-                        val ma = LightingEngine.calculate(a, cfg, mfA, fluxA, tilt, rotA, refined)
-                        val mb = LightingEngine.calculate(b, cfg, mfB, fluxB, tilt, rotB, refined)
+                        val ma = LightingEngine.evaluate(a, cfg, mfA, fluxA, tilt, rotA, refined)
+                        val mb = LightingEngine.evaluate(b, cfg, mfB, fluxB, tilt, rotB, refined)
                         output += br.com.similu.photometry.SpanSweepPoint(axisValue.toDouble(),
                             ma.average, ma.minimum, ma.uniformity, mb.average, mb.minimum, mb.uniformity,
                             if (ma.maximum > 0.0) ma.minimum / ma.maximum else 0.0,
@@ -948,7 +948,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
             Text(if (state.spanSweepByHeight) "Calculando alturas: ${state.spanSweepProgress}%" else "Calculando vãos: ${state.spanSweepProgress}%", color = Muted, fontSize = 10.sp)
         }
         if (state.spanSweep.isEmpty()) {
-            EmptySection("Varredura paramétrica", if (state.spanSweepByHeight) "Varredura de 4 a 20 m de altura, em passos de 1 m." else "Varredura de 10 a 100 m de vão, em passos de 1 m. É executada somente quando solicitada.")
+            EmptySection("Varredura paramétrica", if (state.spanSweepByHeight) "Varredura de 4 a 20 m de altura, em passos de 1 m." else "Varredura de 10 a 80 m de vão, em passos de 1 m. É executada somente quando solicitada.")
         } else {
             val emTarget = state.targetEm.toDecimalOrNull()
             val eminTarget = state.targetEmin.toDecimalOrNull()
@@ -960,21 +960,27 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                 (eminTarget == null || emin >= eminTarget) &&
                 (u0Target == null || u0 >= u0Target) &&
                 (udTarget == null || ud >= udTarget)
-            val maxA = state.spanSweep.filter { passes(it.emA, it.eminA, it.u0A, it.udA) }.maxOfOrNull { it.spacing }
-            val maxB = state.spanSweep.filter { passes(it.emB, it.eminB, it.u0B, it.udB) }.maxOfOrNull { it.spacing }
+            val sweepComplete = !state.spanSweepRunning && state.spanSweepProgress >= 100
+            val maxA = if (sweepComplete) state.spanSweep.filter { passes(it.emA, it.eminA, it.u0A, it.udA) }.maxOfOrNull { it.spacing } else null
+            val maxB = if (sweepComplete) state.spanSweep.filter { passes(it.emB, it.eminB, it.u0B, it.udB) }.maxOfOrNull { it.spacing } else null
             Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(if (state.spanSweepByHeight) "EM MÉDIA × ALTURA" else "EM MÉDIA × VÃO", color = Aqua, fontSize = 10.sp)
                     SpanSweepChart(state.spanSweep, true, state.targetEm.toDecimalOrNull(), maxA, maxB)
                     Text(if (state.spanSweepByHeight) "U₀ × ALTURA" else "U₀ × VÃO", color = Aqua, fontSize = 10.sp)
                     SpanSweepChart(state.spanSweep, false, state.targetU0.toDecimalOrNull(), maxA, maxB)
-                    Text((if (state.spanSweepByHeight) "Maior altura" else "Maior vão") + " conforme metas: A " + (maxA?.toInt()?.toString() ?: "—") + " m • B " + (maxB?.toInt()?.toString() ?: "—") + " m",
-                        color = Txt, fontSize = 11.sp)
+                    Text(if (state.spanSweepByHeight) "Altura de montagem (m): 4–20" else "Vão entre postes (m): 10–80", color = Muted, fontSize = 9.sp)
+                    Text((if (!sweepComplete) "Varredura incompleta — máximo ainda não validado. " else (if (state.spanSweepByHeight) "Maior altura" else "Maior vão") + " conforme metas: A " + (maxA?.toInt()?.toString() ?: "—") + " m • B " + (maxB?.toInt()?.toString() ?: "—") + " m"),
+                        color = if (sweepComplete) Txt else Color(0xFFFFC66D), fontSize = 11.sp)
                     if (!state.spanSweepByHeight && maxA != null && maxB != null) {
-                        val gain = (1000.0 / maxA - 1000.0 / maxB) / (1000.0 / maxB) * 100.0
-                        Text("Variação de postes/km de A em relação a B: ${String.format(Locale.US, "%+.1f%%", gain)}",
+                        val polesA = br.com.similu.photometry.ComparisonAnalytics.poleCountPerKm(state.roadConfig, maxA)
+                        val polesB = br.com.similu.photometry.ComparisonAnalytics.poleCountPerKm(state.roadConfig, maxB)
+                        val saving = polesB - polesA
+                        val percent = if (polesB > 0.0) saving / polesB * 100.0 else 0.0
+                        Text("Postes/km nos vãos máximos: A ${String.format(Locale.US, "%.1f", polesA)} • B ${String.format(Locale.US, "%.1f", polesB)}. Diferença A−B: ${String.format(Locale.US, "%+.1f", polesA - polesB)} postes/km (${String.format(Locale.US, "%+.1f%%", -percent)} de A em relação a B).",
                             color = Aqua, fontSize = 10.sp)
-                    } else Text("Preencha pelo menos uma meta em Metas para identificar o maior vão admissível.", color = Muted, fontSize = 9.sp)
+                    } else if (maxA == null && maxB == null) Text("Nenhuma das duas luminárias atende às metas informadas dentro da faixa varrida.", color = Muted, fontSize = 9.sp)
+                    else Text("Preencha metas em Metas para identificar o maior vão/altura admissível.", color = Muted, fontSize = 9.sp)
                 }
             }
         }
@@ -1054,7 +1060,7 @@ private fun CompareSectionContent(
         CompareSection.RENDER -> br.com.similu.photometry.ui.PhotometricRenderSection(state)
         CompareSection.CLASSIFICACAO -> PhotometricClassificationSection(state)
         CompareSection.UTILIZACAO -> UtilizationSection(state)
-        CompareSection.EQUIVALENCIA -> EquivalenceSection(state)
+        CompareSection.EQUIVALENCIA -> EquivalenceSection(state, vm)
         CompareSection.RELATORIO -> ReportSection(state)
         CompareSection.PERFIS -> ProfilesSection(state, vm)
         CompareSection.VAO_MAXIMO -> MaxSpanSection(state, vm, { onStartSweep(state) }, onCancelSweep)
@@ -1073,8 +1079,8 @@ private fun UtilizationSection(state: CompareTabState) {
 }
 
 @Composable
-private fun EquivalenceSection(state: CompareTabState) {
-    EmptySection("Equivalência", "Esta seção foi reservada para comparar soluções equivalentes por nível de iluminância, potência instalada e critérios de projeto. A equivalência ainda não é calculada: não será exibido um resultado estimado sem método definido.")
+private fun EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
+    Phase8EquivalenceSection(state, vm)
 }
 
 @Composable
