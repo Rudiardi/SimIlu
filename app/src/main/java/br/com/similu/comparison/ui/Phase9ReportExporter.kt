@@ -26,16 +26,31 @@ import kotlin.math.*
 
 data class Phase9ReportOptions(
     val company: String = "", val project: String = "", val responsible: String = "",
-    val logoUri: String = "", val hoursPerYear: Double = 4200.0, val tariff: Double? = null,
+    val logoUri: String = "", val hoursPerYear: Double? = 4200.0, val tariff: Double? = null,
     val reachThresholdLux: Double = 1.0, val logarithmicScale: Boolean = false,
+    val standardReference: String = "", val lightingClass: String = "",
     val polarSmoothing: Boolean = true, val language: String = "pt-BR",
     val includeCandelaAppendix: Boolean = false
 )
+
+data class ReportMetadata(
+    val standardReference: String, val lightingClass: String, val mfA: String, val mfB: String,
+    val annualHours: Double?, val tariffPerKwh: Double?
+) {
+    val hasNorm: Boolean get() = standardReference.isNotBlank() && lightingClass.isNotBlank()
+    val normLabel: String get() = if (hasNorm) "$standardReference • Classe $lightingClass" else "SEM NORMA DEFINIDA"
+    val missingMaintenance: Boolean get() = mfA.isBlank() || mfB.isBlank()
+    val missingCostInputs: Boolean get() = annualHours == null || tariffPerKwh == null || missingMaintenance
+}
 
 object Phase9ReportExporter {
     private val palette = intArrayOf(Color.BLACK,0xFF7A00B8.toInt(),Color.BLUE,Color.CYAN,Color.GREEN,Color.YELLOW,0xFFFF6B00.toInt(),Color.RED,Color.WHITE)
     private fun n(v:Double?):String = v?.takeIf{it.isFinite()}?.let{String.format(Locale.US,"%.4f",it)} ?: ""
     private fun q(v:String)="\"" + v.replace("\"","\"\"").replace("\n"," ") + "\""
+    private fun metadata(s:CompareTabState,o:Phase9ReportOptions)=ReportMetadata(o.standardReference,o.lightingClass,s.mfA.trim(),s.mfB.trim(),o.hoursPerYear,o.tariff)
+    private fun shown(v:Double?):String = v?.takeIf{it.isFinite()}?.let{n(it)} ?: "NÃO INFORMADO"
+    private fun unit(label:String):String = Regex("""\(([^()]*)\)$""").find(label)?.groupValues?.getOrNull(1) ?: "—"
+    private fun cleanLabel(label:String):String = label.replace(" (Ix)"," (lx)").replace(" (lux)"," (lx)")
     private fun indicators(s:CompareTabState):Pair<br.com.similu.photometry.ComparisonIndicators,br.com.similu.photometry.ComparisonIndicators>{
         val r=requireNotNull(s.result){"Calcule a comparacao antes de exportar."}
         return ComparisonAnalytics.indicators(r.a,s.iesA!!,s.roadConfig,s.fluxA.replace(",",".").toDoubleOrNull()?:1.0,s.powerA.replace(",",".").toDoubleOrNull()) to
@@ -43,7 +58,7 @@ object Phase9ReportExporter {
     }
     private fun rows(s:CompareTabState):List<MetricComparisonRow>{
         val (a,b)=indicators(s)
-        val energyHours=s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?:4200.0
+        val energyHours=s.energyHoursPerYear.replace(",",".").toDoubleOrNull()?.takeIf{it in 0.0..8760.0}
         return listOf(
             MetricComparisonRow("Em pista (lx)",a.roadSurface.average,b.roadSurface.average,true),
             MetricComparisonRow("Emin pista (lx)",a.roadSurface.minimum,b.roadSurface.minimum,true),
@@ -71,7 +86,7 @@ object Phase9ReportExporter {
             MetricComparisonRow("Dp (W/(lx.m2))",a.dp,b.dp,false),
             MetricComparisonRow("Postes/km",a.polesPerKm,b.polesPerKm,null),
             MetricComparisonRow("Potencia (kW/km)",a.kwPerKm,b.kwPerKm,false),
-            MetricComparisonRow("Energia anual (kWh/km)",a.kwPerKm?.times(energyHours),b.kwPerKm?.times(energyHours),false),
+            MetricComparisonRow("Energia anual (kWh/km.ano)",energyHours?.let{a.kwPerKm?.times(it)},energyHours?.let{b.kwPerKm?.times(it)},false),
             MetricComparisonRow("Fluxo (lm/km)",a.lumensPerKm,b.lumensPerKm,null)
         )
     }

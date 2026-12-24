@@ -13,7 +13,9 @@ data class ReportPreferences(
     val logarithmicScale:Boolean=false,
     val polarSmoothing:Boolean=true,
     val language:String="Português",
-    val includeCandelaAppendix:Boolean=false
+    val includeCandelaAppendix:Boolean=false,
+    val standardReference:String="",
+    val lightingClass:String=""
 ) {
     fun options()=Phase9ReportOptions(
         company=company,project=project,responsible=responsible,logoUri=logoUri,
@@ -22,7 +24,9 @@ data class ReportPreferences(
         reachThresholdLux=reachThresholdLux.replace(",",".").toDoubleOrNull()?.coerceIn(0.01,100000.0)?:1.0,
         logarithmicScale=logarithmicScale,polarSmoothing=polarSmoothing,
         language=if(language=="English")"English" else "pt-BR",
-        includeCandelaAppendix=includeCandelaAppendix
+        includeCandelaAppendix=includeCandelaAppendix,
+        standardReference=standardReference.trim(),
+        lightingClass=lightingClass.trim()
     )
 }
 
@@ -41,7 +45,9 @@ object ReportPreferencesStore {
             logarithmicScale=p.getBoolean("logarithmicScale",false),
             polarSmoothing=p.getBoolean("polarSmoothing",true),
             language=p.getString("language","Português")?:"Português",
-            includeCandelaAppendix=p.getBoolean("includeCandelaAppendix",false)
+            includeCandelaAppendix=p.getBoolean("includeCandelaAppendix",false),
+            standardReference=p.getString("standardReference","")?:"",
+            lightingClass=p.getString("lightingClass","")?:""
         )
     }
     fun save(context:Context,value:ReportPreferences) {
@@ -52,6 +58,7 @@ object ReportPreferencesStore {
             .putString("reachThresholdLux",value.reachThresholdLux)
             .putBoolean("logarithmicScale",value.logarithmicScale)
             .putBoolean("polarSmoothing",value.polarSmoothing).putString("language",value.language)
-            .putBoolean("includeCandelaAppendix",value.includeCandelaAppendix).apply()
+            .putBoolean("includeCandelaAppendix",value.includeCandelaAppendix)
+            .putString("standardReference",value.standardReference).putString("lightingClass",value.lightingClass).apply()
     }
 }

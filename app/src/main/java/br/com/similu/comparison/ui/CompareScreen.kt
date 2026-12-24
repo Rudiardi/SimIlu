@@ -1211,7 +1211,9 @@ private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
             OutlinedTextField(prefs.hoursPerYear, { changePrefs(prefs.copy(hoursPerYear = it)) }, label = { Text("Horas/ano") }, singleLine = true, modifier = Modifier.weight(1f))
             OutlinedTextField(prefs.tariff, { changePrefs(prefs.copy(tariff = it)) }, label = { Text("Tarifa R$/kWh") }, singleLine = true, modifier = Modifier.weight(1f))
         }
-        OutlinedTextField(prefs.reachThresholdLux, { changePrefs(prefs.copy(reachThresholdLux = it)) }, label = { Text("Limiar de alcance (lux)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.standardReference, { changePrefs(prefs.copy(standardReference = it)) }, label = { Text("Norma de referência (ex.: ABNT NBR 5101)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.lightingClass, { changePrefs(prefs.copy(lightingClass = it)) }, label = { Text("Classe de iluminação (ex.: V2, P2)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(prefs.reachThresholdLux, { changePrefs(prefs.copy(reachThresholdLux = it)) }, label = { Text("Limiar de alcance (lx)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             SimIluChip("Escala DIALux", !prefs.logarithmicScale, { changePrefs(prefs.copy(logarithmicScale = false)) })
             SimIluChip("Logaritmica", prefs.logarithmicScale, { changePrefs(prefs.copy(logarithmicScale = true)) })
