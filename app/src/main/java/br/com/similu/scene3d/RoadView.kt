@@ -28,6 +28,12 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         renderMode = RENDERMODE_WHEN_DIRTY
         preserveEGLContextOnPause = true
     }
+    /** Encerra recursos auxiliares quando a AndroidView é definitivamente liberada. */
+    fun shutdown() {
+        onPause()
+        renderer3d.shutdown()
+    }
+
     fun setMetrics(m: Metrics?) {
         if (renderer3d.metrics !== m) {
             renderer3d.metrics = m
@@ -147,6 +153,11 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     private data class HeatPixels(val generation: Int, val width: Int, val height: Int, val bytes: ByteBuffer)
     private var aspect=1f
     fun invalidateHeatmap() { heatSignature = 0; heatMetrics = null; heatGeneration++ }
+    fun shutdown() {
+        heatGeneration++
+        pendingHeatPixels.set(null)
+        heatExecutor.shutdownNow()
+    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         applyBackground()

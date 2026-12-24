@@ -79,7 +79,7 @@ class CompareViewModel : ViewModel() {
 
     fun finishCalculation(token: Long, result: br.com.similu.photometry.LuminaireComparison) {
         if (mutable.value.generation == token) {
-            mutable.value = mutable.value.copy(result = result, stale = false, calculationRunning = false, indicatorsA = null, indicatorsB = null)
+            mutable.value = mutable.value.copy(result = result, stale = false, calculationRunning = false, selectedMapIndex = null, indicatorsA = null, indicatorsB = null)
         }
     }
 

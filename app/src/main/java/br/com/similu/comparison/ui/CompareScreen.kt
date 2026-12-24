@@ -606,26 +606,17 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
     val context = LocalContext.current
     val map3dExpandedHeight = LocalConfiguration.current.screenHeightDp.dp * 0.60f
     val result = state.result
+    if (state.stale) {
+        EmptySection("Via desatualizada", "Os parâmetros ou as fotometrias foram alterados após a última comparação. Execute Comparar novamente para atualizar os mapas com a geometria atual.")
+        return
+    }
     if (result == null) { EmptySection("Mapas", "Os mapas serão exibidos após a comparação."); return }
     val a = result.a
     val b = result.b
-    val sameGrid = a.visualNx == b.visualNx && a.visualNy == b.visualNy && a.visualGrid.size == b.visualGrid.size
-    if (!sameGrid) { EmptySection("Mapas", "As grades de A e B não são compatíveis para sobreposição."); return }
-    val index = state.selectedMapIndex?.coerceIn(0, a.visualGrid.lastIndex)
-    val roadView = remember(context) { RoadView(context).apply { setCameraState(state.cameraYaw, state.cameraPitch, state.cameraDistance) } }
-    LaunchedEffect(state.cameraYaw, state.cameraPitch, state.cameraDistance) {
-        roadView.setCameraState(state.cameraYaw, state.cameraPitch, state.cameraDistance)
-    }
-    LaunchedEffect(show3d) {
-        if (show3d) roadView.onResume() else roadView.onPause()
-    }
-    DisposableEffect(roadView) {
-        onDispose {
-            val camera = roadView.getCameraState()
-            vm.update { it.copy(cameraYaw = camera.first, cameraPitch = camera.second, cameraDistance = camera.third) }
-            roadView.onPause()
-        }
-    }
+    val sameGrid = a.visualNx == b.visualNx && a.visualNy == b.visualNy &&
+        a.visualGrid.size == b.visualGrid.size && a.visualGrid.isNotEmpty()
+    if (!sameGrid) { EmptySection("Mapas", "As grades de A e B estão vazias ou não são compatíveis para sobreposição."); return }
+    val index = safeSelectedMapIndex(state.selectedMapIndex, a.visualGrid.size)
     val cursorText = index?.let {
         val xIndex = it % a.visualNx
         val yIndex = it / a.visualNx
@@ -642,8 +633,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
                 else vm.update { it.copy(show3d = false) }
             },!show3d)
             SimIluIconButton(13,"Vista 3D",{
-                if (forced3d == false) vm.update { it.copy(section = CompareSection.SOLIDO_3D, show3d = true) }
-                else vm.update { it.copy(show3d = true) }
+                vm.update { it.copy(show3d = true) }
             },show3d)
             if (show3d) {
                 SimIluChip("A",state.selected3dA,{vm.update{it.copy(selected3dA=true)}})
@@ -675,12 +665,21 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
             if (state.map3dExpanded) {
                 Dialog(onDismissRequest = { vm.update { it.copy(map3dExpanded = false) } }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Surface(Modifier.fillMaxSize(), color = Color(0xFF080D17)) {
-                        AndroidView(factory = { roadView }, modifier = Modifier.fillMaxSize(), update = updateRoadView)
+                        RoadMap3DHost(
+                            modifier = Modifier.fillMaxSize(),
+                            yaw = state.cameraYaw, pitch = state.cameraPitch, distance = state.cameraDistance,
+                            onCameraChanged = { camera -> vm.update { it.copy(cameraYaw = camera.first, cameraPitch = camera.second, cameraDistance = camera.third) } },
+                            update = updateRoadView
+                        )
                     }
                 }
             } else {
-                AndroidView(factory = { roadView }, modifier = Modifier.fillMaxWidth()
-                    .height(if (state.map3dCompact) 250.dp else map3dExpandedHeight), update = updateRoadView)
+                RoadMap3DHost(
+                    modifier = Modifier.fillMaxWidth().height(if (state.map3dCompact) 250.dp else map3dExpandedHeight),
+                    yaw = state.cameraYaw, pitch = state.cameraPitch, distance = state.cameraDistance,
+                    onCameraChanged = { camera -> vm.update { it.copy(cameraYaw = camera.first, cameraPitch = camera.second, cameraDistance = camera.third) } },
+                    update = updateRoadView
+                )
             }
         }
         if (!show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -732,6 +731,29 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel, forced3d: 
         Text("Toque no mapa para consultar o mesmo ponto em A e B.", color = Muted, fontSize = 9.sp)
         }
     }
+}
+
+@Composable
+private fun RoadMap3DHost(
+    modifier: Modifier,
+    yaw: Float,
+    pitch: Float,
+    distance: Float,
+    onCameraChanged: (Triple<Float, Float, Float>) -> Unit,
+    update: (RoadView) -> Unit
+) {
+    val context = LocalContext.current
+    AndroidView(
+        factory = {
+            RoadView(context).apply { setCameraState(yaw, pitch, distance) }
+        },
+        modifier = modifier,
+        update = update,
+        onRelease = { view ->
+            onCameraChanged(view.getCameraState())
+            view.shutdown()
+        }
+    )
 }
 
 @Composable

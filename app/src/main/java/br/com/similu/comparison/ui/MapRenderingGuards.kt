@@ -1,0 +1,24 @@
+package br.com.similu.comparison.ui
+
+/** Retorna somente índices válidos; grade vazia nunca produz intervalo invertido. */
+internal fun safeSelectedMapIndex(selected: Int?, gridSize: Int): Int? {
+    if (selected == null || gridSize <= 0) return null
+    return selected.coerceIn(0, gridSize - 1)
+}
+
+/** Assinatura estável dos dados geométricos usados para renderizar um mapa. */
+internal fun mapRenderSignature(
+    nx: Int,
+    ny: Int,
+    gridSize: Int,
+    roadWidth: Double,
+    spacing: Double,
+    mountingHeight: Double,
+    mapMode: String,
+    logarithmic: Boolean,
+    selectedIndex: Int?
+): String = listOf(
+    nx, ny, gridSize,
+    roadWidth.toBits(), spacing.toBits(), mountingHeight.toBits(),
+    mapMode, logarithmic, selectedIndex ?: -1
+).joinToString("|")
