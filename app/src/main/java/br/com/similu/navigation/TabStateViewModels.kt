@@ -100,7 +100,16 @@ data class MeasurementTabState(
     val originX: String = "0", val originY: String = "0",
     val cells: Map<Int, String> = emptyMap(),
     val generated: Boolean = false,
-    val result: br.com.similu.measurement.MeasurementMetrics? = null
+    val result: br.com.similu.measurement.MeasurementMetrics? = null,
+    val luxCalibration: String = "1,00",
+    val luxLive: Double? = null,
+    val luxHeld: Double? = null,
+    val luxHoldEnabled: Boolean = false,
+    val luxSessionMin: Double? = null,
+    val luxSessionMax: Double? = null,
+    val luxSessionSum: Double = 0.0,
+    val luxSessionSamples: Long = 0L,
+    val luxTargetCell: String = "1"
 )
 
 class MeasurementViewModel : ViewModel() {

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import br.com.similu.gps.GpsDistanceTracker
 import br.com.similu.ies.IesParser
+import br.com.similu.ies.DidacticPhotometry
 import br.com.similu.ies.Photometry
 import br.com.similu.photometry.*
 import br.com.similu.photometry.Arrangement as LightingArrangement
@@ -204,6 +205,21 @@ class MainActivity : ComponentActivity() {
                                 Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(0, AQUA); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) }
                                 Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                                 SimIluActionButton(18, "Importar IES / LDT", { picker.launch(arrayOf("*/*")) }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
+                                Text("Exemplos sintéticos • didáticos", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    SimIluActionButton(0, "Viária", {
+                                        ies = DidacticPhotometry.roadAsymmetric(); fileName = "Viária assimétrica — DIDÁTICA"
+                                        resultsStale = true; requestAutomaticCalculation(200L); errorMessage = null
+                                    }, SimIluEmphasis.Secondary, Modifier.weight(1f))
+                                    SimIluActionButton(0, "Circular", {
+                                        ies = DidacticPhotometry.circularSymmetric(); fileName = "Simétrica circular — DIDÁTICA"
+                                        resultsStale = true; requestAutomaticCalculation(200L); errorMessage = null
+                                    }, SimIluEmphasis.Secondary, Modifier.weight(1f))
+                                    SimIluActionButton(0, "Downlight", {
+                                        ies = DidacticPhotometry.downlight(); fileName = "Downlight — DIDÁTICA"
+                                        resultsStale = true; requestAutomaticCalculation(200L); errorMessage = null
+                                    }, SimIluEmphasis.Secondary, Modifier.weight(1f))
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it; markTextEdited() }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it; markTextEdited() } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it; markTextEdited() }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     NumericField("Rotação (°)", azimuth, Modifier.fillMaxWidth(), 0f..359f) { azimuth = it; markTextEdited() }
