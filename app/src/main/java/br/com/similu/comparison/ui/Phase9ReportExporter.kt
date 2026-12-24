@@ -245,13 +245,11 @@ object Phase9ReportExporter {
             val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=9f}
             val canvas = pg.canvas
             canvas.drawColor(Color.WHITE)
-            canvas.save()
-            canvas.clipRect(28f,58f,567f,808f)
             txt(canvas,p,title,32f,40f,17f,true)
             p.color=0xFF9AA3B2.toInt();canvas.drawLine(32f,53f,563f,53f,p);p.color=Color.BLACK
             canvas.save()
+            canvas.clipRect(28f,58f,567f,808f)
             draw(canvas,p)
-            canvas.restore()
             canvas.restore()
             txt(canvas,p,"SimIlu • "+o.project+" • "+pageNo+" • "+deltaNote(o.deltaConvention),32f,824f,6.2f)
             doc.finishPage(pg)
