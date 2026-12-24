@@ -45,6 +45,9 @@ internal object ChartAnnotations {
         paint.color = color; paint.style = style; paint.textSize = size; paint.textAlign = align
     }
 
+    fun drawColorLegend(canvas: Canvas, paint: Paint, x: Float, y: Float, width: Float, colors: IntArray, labels: List<String>, unit: String) =
+        drawLegend(canvas, paint, x, y, width, colors, labels, unit)
+
     fun drawLegend(canvas: Canvas, paint: Paint, x: Float, y: Float, width: Float, colors: IntArray, labels: List<String>, unit: String) {
         if (colors.isEmpty()) return
         val oldColor = paint.color; val oldSize = paint.textSize; val oldAlign = paint.textAlign
