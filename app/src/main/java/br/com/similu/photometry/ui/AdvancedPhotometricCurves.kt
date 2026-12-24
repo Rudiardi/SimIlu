@@ -303,30 +303,42 @@ private fun IsocandelaMap(data: List<List<Triple<Double, Double, Double>>>, heig
     var selected by remember { mutableStateOf<Triple<Double, Double, Double>?>(null) }
     Canvas(Modifier.fillMaxWidth().height(260.dp).pointerInput(data, mode) {
         detectTapGestures { tap ->
+            val left = 42.dp.toPx(); val top = 8.dp.toPx()
+            val plotWidth = size.width - left - 8.dp.toPx()
+            val plotHeight = size.height - top - 34.dp.toPx()
             selected = data.flatten().minByOrNull { point ->
-                val pos = mapIsoPoint(point, size.width.toFloat(), size.height.toFloat(), height, mode)
+                val pos = mapIsoPoint(point, left, top, plotWidth, plotHeight, height, mode)
                 hypot((pos.x - tap.x).toDouble(), (pos.y - tap.y).toDouble())
             }
         }
     }) {
+        val left = 42.dp.toPx(); val top = 8.dp.toPx()
+        val plotWidth = size.width - left - 8.dp.toPx()
+        val plotHeight = size.height - top - 34.dp.toPx()
+        val extent = height.coerceAtLeast(.1) * tan(Math.toRadians(80.0))
+        drawAxisTicks(left, top, plotWidth, plotHeight,
+            (0..4).map { i -> ChartAnnotations.formatPtBr(if (mode == 0) -extent + 2.0 * extent * i / 4.0 else 360.0 * i / 4.0) },
+            (0..4).map { i -> ChartAnnotations.formatPtBr(if (mode == 0) -extent + 2.0 * extent * i / 4.0 else 80.0 * i / 4.0) },
+            if (mode == 0) "x transversal (m)" else "ângulo C (°)",
+            if (mode == 0) "y longitudinal (m)" else "ângulo γ (°)")
         data.forEachIndexed { index, points ->
             if (!overlay || index == 0) points.forEach { point ->
-                val pos = mapIsoPoint(point, size.width, size.height, height, mode)
+                val pos = mapIsoPoint(point, left, top, plotWidth, plotHeight, height, mode)
                 drawCircle(heat(point.third / maxValue), if (overlay) 2.dp.toPx() else 2.4.dp.toPx(), pos)
             }
-            // Isoline boundary samples at 10% increments, drawn as dashed white marks.
+            // Isolinhas de 10% em 10% do valor máximo, desenhadas como marcas tracejadas.
             for (level in 1..9) {
                 val threshold = maxValue * level / 10.0
                 points.forEachIndexed { i, point ->
                     if (point.third >= threshold && i % 3 == 0) {
-                        val pos = mapIsoPoint(point, size.width, size.height, height, mode)
+                        val pos = mapIsoPoint(point, left, top, plotWidth, plotHeight, height, mode)
                         drawCircle(Color.White.copy(alpha = .55f), 1.2.dp.toPx(), pos)
                     }
                 }
             }
         }
         selected?.let {
-            val pos = mapIsoPoint(it, size.width, size.height, height, mode)
+            val pos = mapIsoPoint(it, left, top, plotWidth, plotHeight, height, mode)
             drawCircle(Color.White, 6.dp.toPx(), pos, style = Stroke(1.5.dp.toPx()))
         }
     }
@@ -349,14 +361,14 @@ private fun IsocandelaMap(data: List<List<Triple<Double, Double, Double>>>, heig
     }
 }
 
-private fun mapIsoPoint(p: Triple<Double, Double, Double>, width: Float, heightPx: Float, mount: Double, mode: Int): Offset {
+private fun mapIsoPoint(p: Triple<Double, Double, Double>, left: Float, top: Float, width: Float, heightPx: Float, mount: Double, mode: Int): Offset {
     return if (mode == 0) {
         val extent = mount.coerceAtLeast(.1) * tan(Math.toRadians(80.0))
-        Offset((width * (.5 + p.first / (2 * extent))).toFloat(), (heightPx * (.5 - p.second / (2 * extent))).toFloat())
+        Offset(left + width * (.5 + p.first / (2 * extent)).toFloat(), top + heightPx * (.5 - p.second / (2 * extent)).toFloat())
     } else {
         val c = ((Math.toDegrees(atan2(p.second, p.first)) + 360.0) % 360.0)
         val gamma = Math.toDegrees(atan(hypot(p.first, p.second) / mount.coerceAtLeast(.1)))
-        Offset((width * c / 360.0).toFloat(), (heightPx * (1.0 - gamma / 80.0)).toFloat())
+        Offset(left + width * (c / 360.0).toFloat(), top + heightPx * (1.0 - gamma / 80.0).toFloat())
     }
 }
 

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
@@ -256,11 +257,11 @@ object Phase9ReportExporter {
         val m=payload.metadata; val g=s.roadConfig
         val indA=payload.indicatorsA; val indB=payload.indicatorsB
         fun esc(v:String)=v.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
-        val chartImages=listOf("polar","cartesian","isocandela_a","isocandela_b","map_a","map_b","map_difference","profiles").mapNotNull { key ->
+        val chartImages=listOf("polar","cartesian","cartesian_c","isocandela_a","isocandela_b","map_a","map_b","map_difference","profiles").mapNotNull { key ->
             runCatching {
                 val png=createChartPng(context,s,key,o,payload)
                 val encoded=android.util.Base64.encodeToString(png.readBytes(),android.util.Base64.NO_WRAP)
-                "<section><h2>"+esc(chartTitlePtBr(key,s))+"</h2><img alt=\""+esc(chartTitlePtBr(key,s))+"\" style=\"max-width:100%;height:auto\" src=\"data:image/png;base64,"+encoded+"\"/></section>"
+                "<section><h2>"+esc(chartTitlePtBr(key,s))+"</h2><img alt=\""+esc(chartTitlePtBr(key,s))+"\" style=\"width:100%;max-width:720px;height:auto\" src=\"data:image/png;base64,"+encoded+"\"/></section>"
             }.getOrNull()
         }
         fun winner(r:MetricComparisonRow)=when {
@@ -273,7 +274,7 @@ object Phase9ReportExporter {
         val f=File(context.cacheDir,"similu-relatorio.html")
         f.writeText(buildString {
             append("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Relatório SimIlu</title>")
-            append("<style>body{font:14px Arial,sans-serif;color:#172033;margin:28px;line-height:1.45}h1,h2{color:#172554}table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e8edf5}.warn{background:#fff2cc;padding:10px;border-left:4px solid #d99a00}.muted{color:#475569}</style></head><body>")
+            append("<style>body{font:14px Arial,sans-serif;color:#172033;margin:28px;line-height:1.45}h1,h2{color:#172554}table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e8edf5}.warn{background:#fff2cc;padding:10px;border-left:4px solid #d99a00}.muted{color:#475569}img{display:block;width:100%;max-width:720px;height:auto;margin:12px auto}</style></head><body>")
             append("<h1>Relatório técnico de iluminação viária</h1><p>"+esc(o.company)+" • "+esc(o.project)+" • "+esc(o.responsible)+" • CREA/CAU: "+esc(o.responsibleCrea.ifBlank { "NÃO INFORMADO" })+" • ART/RRT: "+esc(o.artNumber.ifBlank { "NÃO INFORMADO" })+"</p>")
             append("<h2>Premissas e completude</h2><table>")
             listOf("Norma / classe" to m.normLabel,"Responsável" to m.responsible.ifBlank{"NÃO INFORMADO"},"CREA/CAU" to m.responsibleCrea.ifBlank{"NÃO INFORMADO"},"ART/RRT" to m.artNumber.ifBlank{"NÃO INFORMADO"},"Pavimento" to m.pavement.ifBlank{"NÃO INFORMADO"},"MF A" to (if(m.maintenanceAStatus==ReportCompleteness.PRESENT)m.mfA else "NÃO INFORMADO"),"MF B" to (if(m.maintenanceBStatus==ReportCompleteness.PRESENT)m.mfB else "NÃO INFORMADO"),"Horas anuais" to (m.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa" to (m.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")).forEach{append("<tr><th>"+esc(it.first)+"</th><td>"+esc(it.second)+"</td></tr>")}
@@ -372,24 +373,58 @@ object Phase9ReportExporter {
             txt(c,p,"Os valores 0,40 / 0,50 e a diferença 0,15 são alertas internos de triagem, não limites normativos.",38f,790f,7f)
         }
         page("CURVAS FOTOMÉTRICAS E ISOCANDELA"){c,p->
-            drawChartBitmap(context,c,s,"polar",o,android.graphics.RectF(32f,65f,280f,405f))
-            drawChartBitmap(context,c,s,"cartesian",o,android.graphics.RectF(300f,65f,563f,405f))
-            drawChartBitmap(context,c,s,"isocandela_a",o,android.graphics.RectF(32f,420f,280f,790f))
-            drawChartBitmap(context,c,s,"isocandela_b",o,android.graphics.RectF(300f,420f,563f,790f))
+            txt(c,p,"Diagrama polar — A/B • linha contínua C0–C180 • tracejada C90–C270",32f,72f,7.2f,true)
+            polar(c,p,s,32f,80f,248f,285f,o.polarSmoothing,7.2f)
+            txt(c,p,"Diagrama I×γ — intensidade média dos planos C",300f,72f,7.2f,true)
+            cartesian(c,p,s,300f,80f,263f,285f,7.2f)
+            txt(c,p,"Isocandela A — cd/klm",32f,405f,7.2f,true)
+            iso(c,p,s.iesA!!,32f,414f,248f,350f,7.0f)
+            txt(c,p,"Isocandela B — cd/klm",300f,405f,7.2f,true)
+            iso(c,p,s.iesB!!,300f,414f,263f,350f,7.0f)
+        }
+        page("DIAGRAMA CARTESIANO I×C"){c,p->
+            txt(c,p,"Intensidade por ângulo C, no ângulo gama disponível mais próximo de 90°.",32f,75f,8f)
+            cartesianC(c,p,s,32f,92f,530f,620f,8f)
         }
         page("MAPAS DE ILUMINÂNCIA"){c,p->
-            drawChartBitmap(context,c,s,"map_a",o,android.graphics.RectF(32f,65f,280f,390f))
-            drawChartBitmap(context,c,s,"map_b",o,android.graphics.RectF(300f,65f,563f,390f))
-            drawChartBitmap(context,c,s,"map_difference",o,android.graphics.RectF(32f,405f,563f,790f))
+            txt(c,p,"Mapa A — iluminância (lx)",32f,72f,8f,true)
+            heat(c,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,32f,82f,248f,310f,o,s.roadConfig,7f)
+            txt(c,p,"Mapa B — iluminância (lx)",300f,72f,8f,true)
+            heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,300f,82f,263f,310f,o,s.roadConfig,7f)
+            txt(c,p,"Diferença absoluta |A−B| (lx)",32f,424f,8f,true)
+            if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){
+                val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])}
+                heat(c,p,d,r.a.visualNx,r.a.visualNy,32f,434f,530f,340f,o,s.roadConfig,7f)
+            } else txt(c,p,"Grades A e B incompatíveis para diferença ponto a ponto.",32f,450f,8f)
         }
         page("PERFIS E CLASSIFICAÇÃO"){c,p->
-            drawChartBitmap(context,c,s,"profiles",o,android.graphics.RectF(32f,65f,563f,610f))
+            val pa=payload.profilesA;val pb=payload.profilesB
+            txt(c,p,"Perfil longitudinal — iluminância (lx)",32f,74f,8f,true)
+            line(c,p,listOf(pa.longitudinal,pb.longitudinal),32f,82f,530f,190f,s.roadConfig.spacing,"posição longitudinal (m)",listOf(s.nameA,s.nameB),8f)
+            txt(c,p,"Perfil transversal sob poste — iluminância (lx)",32f,308f,8f,true)
+            line(c,p,listOf(pa.underPole,pb.underPole),32f,316f,530f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB),8f)
+            txt(c,p,"Perfil transversal no meio do vão — iluminância (lx)",32f,542f,8f,true)
+            line(c,p,listOf(pa.midSpan,pb.midSpan),32f,550f,530f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB),8f)
+        }
+        page("CLASSIFICAÇÃO FOTOMÉTRICA"){c,p->
             val sa=payload.photometryA
             val sb=payload.photometryB
-            txt(c,p,"Tipo IES / alcance / cutoff / CIE",38f,650f,9f,true)
-            txt(c,p,"A: "+(sa.iesType?:"NÃO INFORMADO")+" / "+(sa.longitudinalReach?:"NÃO INFORMADO")+" / "+sa.cutoffClass+" / "+sa.cieFluxCode,38f,670f,7f)
-            txt(c,p,"B: "+(sb.iesType?:"NÃO INFORMADO")+" / "+(sb.longitudinalReach?:"NÃO INFORMADO")+" / "+sb.cutoffClass+" / "+sb.cieFluxCode,38f,688f,7f)
-            txt(c,p,"Zonas angulares e LCS detalhadas no CSV.",38f,720f,8f)
+            txt(c,p,"Indicador",38f,82f,9f,true)
+            txt(c,p,"Luminária A",260f,82f,9f,true)
+            txt(c,p,"Luminária B",420f,82f,9f,true)
+            val classificationRows=listOf(
+                "Tipo IES" to (sa.iesType ?: "NÃO INFORMADO") to (sb.iesType ?: "NÃO INFORMADO"),
+                "Alcance longitudinal" to (sa.longitudinalReach ?: "NÃO INFORMADO") to (sb.longitudinalReach ?: "NÃO INFORMADO"),
+                "Cutoff" to sa.cutoffClass to sb.cutoffClass,
+                "Código CIE" to sa.cieFluxCode to sb.cieFluxCode
+            )
+            classificationRows.forEachIndexed { i,row ->
+                val y=108f+i*30f
+                txt(c,p,row.first.first,38f,y,8f,true)
+                txt(c,p,row.first.second,260f,y,8f)
+                txt(c,p,row.second,420f,y,8f)
+            }
+            txt(c,p,"As zonas angulares e a classificação LCS detalhada estão na página seguinte e no CSV.",38f,270f,8f)
         }
         page("ZONAS FOTOMÉTRICAS E CLASSIFICAÇÃO") { c,p ->
             val sa=payload.photometryA
@@ -497,11 +532,11 @@ object Phase9ReportExporter {
             txt(c,p,better,x+433f,yy,6.3f)
         };p.color=Color.BLACK
     }
-    private fun line(c:Canvas,p:Paint,ss:List<List<Double>>,x:Float,y:Float,w:Float,h:Float,xLength:Double,xLabel:String,seriesNames:List<String> = listOf("A","B")){
+    private fun line(c:Canvas,p:Paint,ss:List<List<Double>>,x:Float,y:Float,w:Float,h:Float,xLength:Double,xLabel:String,seriesNames:List<String> = listOf("A","B"),labelSize:Float=8f){
         val max=ss.flatten().filter { it.isFinite() }.maxOrNull()?.coerceAtLeast(1e-9)?:1.0
         val plotHeight=h-60f
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{ChartAnnotations.formatPtBr(xLength*it/4.0)},
-            (0..4).map{ChartAnnotations.formatPtBr(max*it/4.0)},xLabel,"iluminancia (lx)",8f)
+            (0..4).map{ChartAnnotations.formatPtBr(max*it/4.0)},xLabel,"iluminancia (lx)",labelSize)
         ss.forEachIndexed{si,v->if(v.size>1){
             p.color=if(si==0)0xFFE34B4B.toInt()else 0xFF2678D5.toInt();p.strokeWidth=1.8f;p.style=Paint.Style.STROKE
             val path=Path();v.forEachIndexed{i,z->
@@ -511,7 +546,7 @@ object Phase9ReportExporter {
             };c.drawPath(path,p)
         }}
         p.style=Paint.Style.FILL
-        ChartAnnotations.drawColorLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),seriesNames.map{it.take(18)},"lx")
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),seriesNames.map{it.take(18)},"lx",labelSize)
     }
     private fun color(t:Float):Int {
         val v = t.coerceIn(0f,1f) * (palette.size - 1)
@@ -523,7 +558,7 @@ object Phase9ReportExporter {
         return Color.rgb(channel(16),channel(8),channel(0))
     }
 
-    private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions,config:br.com.similu.photometry.RoadConfig){
+    private fun heat(c:Canvas,p:Paint,v:List<Double>,nx:Int,ny:Int,x:Float,y:Float,w:Float,h:Float,o:Phase9ReportOptions,config:br.com.similu.photometry.RoadConfig,labelSize:Float=7f){
         val count = nx.toLong() * ny.toLong()
         if(nx<2||ny<2||count<=0L||count>Int.MAX_VALUE||v.size<count.toInt()){txt(c,p,"Grade de iluminância indisponível",x,y+16f,9f);return}
         val values=v.take(count.toInt()).filter{it.isFinite()}
@@ -547,10 +582,10 @@ object Phase9ReportExporter {
         p.color=Color.BLACK;c.drawRect(x,y,x+w,y+plotHeight,p);p.style=Paint.Style.FILL
         val worldW=config.roadWidth+2.0*config.sidewalkWidth;val worldL=4.0*config.spacing
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{ChartAnnotations.formatPtBr(worldW*it/4.0)},
-            (0..4).map{ChartAnnotations.formatPtBr(worldL*it/4.0)},"x transversal (m)","y longitudinal (m)",7f)
+            (0..4).map{ChartAnnotations.formatPtBr(worldL*it/4.0)},"x transversal (m)","y longitudinal (m)",labelSize)
         val labels=listOf(minValue,minValue+(maxValue-minValue)*.25,minValue+(maxValue-minValue)*.5,minValue+(maxValue-minValue)*.75,maxValue).map{ChartAnnotations.formatPtBr(it)}
-        ChartAnnotations.drawColorLegend(c,p,x,y+h-37f,w,palette,labels,"lx")
-        p.color=0xFF8A5A00.toInt();p.textSize=7f
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-37f,w,palette,labels,"lx",labelSize)
+        p.color=0xFF8A5A00.toInt();p.textSize=labelSize
         val scaleName=if(o.logarithmicScale)"log" else "linear"
         c.drawText("Escala "+scaleName+" • mín "+ChartAnnotations.formatPtBr(minValue)+" lx • máx "+ChartAnnotations.formatPtBr(maxValue)+" lx • limiar "+ChartAnnotations.formatPtBr(o.reachThresholdLux)+" lx",x,y+h-3f,p)
         p.color=Color.BLACK
@@ -601,7 +636,7 @@ object Phase9ReportExporter {
         p.style = Paint.Style.FILL
     }
 
-    private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float){
+    private fun iso(c:Canvas,p:Paint,ies:Photometry,x:Float,y:Float,w:Float,h:Float,labelSize:Float=7f){
         val values=ies.candela.asSequence().flatMap { row -> row.asSequence() }.toList()
         if(ies.horizontalAngles.isEmpty()||ies.verticalAngles.isEmpty()||values.isEmpty()){
             txt(c,p,"Matriz de candelas vazia ou indisponível",x,y+16f,9f);return
@@ -618,63 +653,120 @@ object Phase9ReportExporter {
         val cMin=ies.horizontalAngles.minOrNull()?:0.0;val cMax=ies.horizontalAngles.maxOrNull()?:360.0
         val gMin=ies.verticalAngles.minOrNull()?:0.0;val gMax=ies.verticalAngles.maxOrNull()?:180.0
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map{"${ChartAnnotations.formatPtBr(cMin+(cMax-cMin)*it/4.0)}°"},
-            (0..4).map{"${ChartAnnotations.formatPtBr(gMin+(gMax-gMin)*it/4.0)}°"},"ângulo C (°)","ângulo γ (°)",7f)
+            (0..4).map{"${ChartAnnotations.formatPtBr(gMin+(gMax-gMin)*it/4.0)}°"},"ângulo C (°)","ângulo γ (°)",labelSize)
         ChartAnnotations.drawColorLegend(c,p,x,y+h-34f,w,palette,
-            (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"cd/klm")
+            (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"cd/klm",labelSize)
     }
 
-    private fun polar(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float,smooth:Boolean=true){
-        val plotHeight=h-34f;val cx=x+w/2;val cy=y+plotHeight/2;val r=min(w,plotHeight)*.40f
-        val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
-        val peak=ps.maxOf{pair->pair.first.candela.maxOf{row->row.maxOrNull()?:0.0}*pair.first.candelaMultiplier*1000.0/pair.first.effectiveFluxLumens().coerceAtLeast(1e-9)}.coerceAtLeast(1e-9)
-        val label=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;textSize=8f;textAlign=Paint.Align.CENTER}
+    private fun polar(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float,smooth:Boolean=true,labelSize:Float=8f){
+        val plotHeight=h-34f
+        val cx=x+w/2f
+        val cy=y+plotHeight/2f
+        val radius=min(w,plotHeight)*.40f
+        val series=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
+        val peak=series.maxOf { (ies,_) ->
+            val flux=ies.effectiveFluxLumens().coerceAtLeast(1e-9)
+            ies.candela.maxOfOrNull { row -> row.maxOrNull() ?: 0.0 }?.times(ies.candelaMultiplier*1000.0/flux) ?: 0.0
+        }.coerceAtLeast(1e-9)
+        val label=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.BLACK; textSize=labelSize; textAlign=Paint.Align.CENTER }
         p.color=0xFFCCD2DD.toInt();p.style=Paint.Style.STROKE
-        for(i in 1..4){val rr=r*i/4;c.drawCircle(cx,cy,rr,p);label.textAlign=Paint.Align.LEFT;c.drawText(String.format(Locale("pt","BR"),"%.0f cd/klm",peak*i/4.0),cx+3f,cy-rr+9f,label)}
-        label.textAlign=Paint.Align.CENTER
-        for(angle in 0..360 step 45){val rad=Math.toRadians(angle.toDouble()-90.0);c.drawText("$angle°",cx+cos(rad).toFloat()*(r+12f),cy+sin(rad).toFloat()*(r+12f),label)}
-        ps.forEach{(ies,col)->
-            val flux=ies.effectiveFluxLumens().coerceAtLeast(1e-9);val factor=1000.0/flux
-            val raw=(0..360 step 2).map{g->((ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5*factor).takeIf { it.isFinite() && it > 0.0 } ?: 0.0}
-            val values=if(smooth)raw.indices.map{i->(raw[(i-1).coerceAtLeast(0)]+2.0*raw[i]+raw[(i+1).coerceAtMost(raw.lastIndex)])/4.0}else raw
-            p.color=col;p.strokeWidth=1.6f;p.style=Paint.Style.STROKE
-            val path=Path();values.forEachIndexed{i,cd->val rr=(cd/peak).coerceIn(0.0,1.0).toFloat()*r;val angle=Math.toRadians(i*2.0-90.0);val px=cx+cos(angle).toFloat()*rr;val py=cy+sin(angle).toFloat()*rr;if(i==0)path.moveTo(px,py)else path.lineTo(px,py)}
-            c.drawPath(path,p)
+        for(i in 1..4){
+            val rr=radius*i/4f
+            c.drawCircle(cx,cy,rr,p)
+            label.textAlign=Paint.Align.LEFT
+            c.drawText(String.format(Locale("pt","BR"),"%.1f cd/klm",peak*i/4.0),cx+3f,cy-rr+labelSize,label)
         }
-        p.style=Paint.Style.FILL
-        ChartAnnotations.drawColorLegend(c,p,x,y+h-30f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
+        label.textAlign=Paint.Align.CENTER
+        for(angle in 0..360 step 45){
+            val rad=Math.toRadians(angle.toDouble()-90.0)
+            c.drawText("$angle°",cx+cos(rad).toFloat()*(radius+labelSize+3f),cy+sin(rad).toFloat()*(radius+labelSize+3f),label)
+        }
+        series.forEach { (ies,seriesColor) ->
+            val factor=1000.0/ies.effectiveFluxLumens().coerceAtLeast(1e-9)
+            val planes=listOf(0.0 to 180.0,90.0 to 270.0)
+            planes.forEachIndexed { planeIndex, pair ->
+                val raw=(0..360 step 2).map { gamma ->
+                    ((ies.intensity(pair.first,gamma.toDouble())+ies.intensity(pair.second,gamma.toDouble()))*.5*factor)
+                        .takeIf { it.isFinite() && it>0.0 } ?: 0.0
+                }
+                val values=if(smooth)raw.indices.map { i ->
+                    (raw[(i-1).coerceAtLeast(0)]+2.0*raw[i]+raw[(i+1).coerceAtMost(raw.lastIndex)])/4.0
+                } else raw
+                p.color=seriesColor;p.strokeWidth=1.7f;p.style=Paint.Style.STROKE
+                p.pathEffect=if(planeIndex==0)null else DashPathEffect(floatArrayOf(5f,3f),0f)
+                val path=Path()
+                values.forEachIndexed { i,cd ->
+                    val rr=(cd/peak).coerceIn(0.0,1.0).toFloat()*radius
+                    val angle=Math.toRadians(i*2.0-90.0)
+                    val px=cx+cos(angle).toFloat()*rr
+                    val py=cy+sin(angle).toFloat()*rr
+                    if(i==0)path.moveTo(px,py)else path.lineTo(px,py)
+                }
+                c.drawPath(path,p)
+            }
+        }
+        p.pathEffect=null;p.style=Paint.Style.FILL
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-30f,w,
+            intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),
+            listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm",labelSize)
     }
-    private fun cartesian(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float){
+    private fun cartesian(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float,labelSize:Float=8f){
         val ps=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
         val peak=ps.maxOf{pair->pair.first.candela.maxOf{row->row.maxOrNull()?:0.0}*pair.first.candelaMultiplier*1000.0/pair.first.effectiveFluxLumens().coerceAtLeast(1e-9)}.coerceAtLeast(1e-9)
         val plotHeight=h-60f
         ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,(0..4).map { "${it * 45}°" },
-            (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"Ângulo gama (°)","Intensidade (cd/klm)",8f)
+            (0..4).map{ChartAnnotations.formatPtBr(peak*it/4.0)},"Ângulo gama (°)","Intensidade (cd/klm)",labelSize)
         ps.forEach{(ies,col)->
             val factor=1000.0/ies.effectiveFluxLumens().coerceAtLeast(1e-9)
             p.color=col;p.strokeWidth=1.6f;p.style=Paint.Style.STROKE
             val path=Path();(0..180).forEachIndexed{i,g->
-                val cd=((ies.intensity(0.0,g.toDouble())+ies.intensity(90.0,g.toDouble()))*.5*ies.candelaMultiplier*factor).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+                val cd=((ies.intensity(0.0,g.toDouble())+ies.intensity(180.0,g.toDouble())+ies.intensity(90.0,g.toDouble())+ies.intensity(270.0,g.toDouble()))*.25*ies.candelaMultiplier*factor).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
                 val px=x+w*i/180f;val py=y+plotHeight-plotHeight*(cd/peak).toFloat()
                 if(i==0)path.moveTo(px,py)else path.lineTo(px,py)
             };c.drawPath(path,p)
         }
         p.style=Paint.Style.FILL
-        ChartAnnotations.drawColorLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm")
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-32f,w,intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm",labelSize)
     }
-    private fun drawChartBitmap(context: Context, canvas: Canvas, state: CompareTabState, key: String, options: Phase9ReportOptions, destination: android.graphics.RectF) {
-        val png = createChartPng(context, state, key, options)
-        val bitmap = BitmapFactory.decodeFile(png.absolutePath) ?: return
-        try {
-            canvas.drawBitmap(bitmap, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG))
-        } finally {
-            bitmap.recycle()
-            png.delete()
+    /** Diagrama I×C para gamma mais próximo de 90°, com comparação A/B. */
+    private fun cartesianC(c:Canvas,p:Paint,s:CompareTabState,x:Float,y:Float,w:Float,h:Float,labelSize:Float=8f){
+        val iesList=listOf(s.iesA!! to 0xFFE34B4B.toInt(),s.iesB!! to 0xFF2678D5.toInt())
+        val gamma=iesList.flatMap { it.first.verticalAngles.toList() }.minByOrNull { abs(it-90.0) } ?: 90.0
+        val data=iesList.map { (ies,_) ->
+            ies.horizontalAngles.map { angle ->
+                (ies.intensity(angle,gamma)*ies.candelaMultiplier*1000.0/ies.effectiveFluxLumens().coerceAtLeast(1e-9))
+                    .takeIf { it.isFinite() && it>=0.0 } ?: 0.0
+            }
         }
+        val maxValue=data.flatten().maxOrNull()?.coerceAtLeast(1e-9) ?: 1.0
+        val cMin=iesList.minOf { it.first.horizontalAngles.minOrNull() ?: 0.0 }
+        val cMax=iesList.maxOf { it.first.horizontalAngles.maxOrNull() ?: 360.0 }
+        val plotHeight=h-60f
+        ChartAnnotations.drawAxes(c,p,x,y,w,plotHeight,
+            (0..4).map { ChartAnnotations.formatPtBr(cMin+(cMax-cMin)*it/4.0)+"°" },
+            (0..4).map { ChartAnnotations.formatPtBr(maxValue*it/4.0) },
+            "Ângulo C (°)","Intensidade (cd/klm) • γ≈${ChartAnnotations.formatPtBr(gamma)}°",labelSize)
+        data.forEachIndexed { index,values ->
+            if(values.size<2)return@forEachIndexed
+            p.color=iesList[index].second;p.strokeWidth=1.8f;p.style=Paint.Style.STROKE
+            val path=Path()
+            iesList[index].first.horizontalAngles.forEachIndexed { i,angle ->
+                val px=x+w*((angle-cMin)/(cMax-cMin).coerceAtLeast(1e-9)).toFloat()
+                val py=y+plotHeight-plotHeight*(values[i]/maxValue).toFloat()
+                if(i==0)path.moveTo(px,py)else path.lineTo(px,py)
+            }
+            c.drawPath(path,p)
+        }
+        p.style=Paint.Style.FILL
+        ChartAnnotations.drawColorLegend(c,p,x,y+h-32f,w,
+            intArrayOf(0xFFE34B4B.toInt(),0xFF2678D5.toInt()),
+            listOf(s.nameA.take(18),s.nameB.take(18)),"cd/klm",labelSize)
     }
 
     private fun chartTitlePtBr(chart:String,s:CompareTabState):String = when(chart){
         "polar" -> "Diagrama polar — cd/klm"
-        "cartesian" -> "Diagrama cartesiano — cd/klm"
+        "cartesian" -> "Diagrama I×γ — cd/klm"
+        "cartesian_c" -> "Diagrama I×C — cd/klm"
         "isocandela_a" -> "Mapa de isocandela — ${s.nameA}"
         "isocandela_b" -> "Mapa de isocandela — ${s.nameB}"
         "map_a" -> "Mapa de iluminância — A • ${s.nameA}"
@@ -685,17 +777,48 @@ object Phase9ReportExporter {
     }
 
     fun createChartPng(context:Context,s:CompareTabState,chart:String,o:Phase9ReportOptions,payload: ReportPayload? = null):File{
-        val r=requireNotNull(s.result);val bm=Bitmap.createBitmap(2400,1600,Bitmap.Config.ARGB_8888);val c=Canvas(bm);c.drawColor(Color.WHITE);c.save();c.scale(2f,2f);val p=Paint(Paint.ANTI_ALIAS_FLAG)
-        txt(c,p,"SimIlu • "+chartTitlePtBr(chart,s),32f,40f,22f,true)
+        val r=requireNotNull(s.result)
+        val profiles=chart=="profiles"
+        // PNG responsivo para HTML a partir de 360 px: tipografia dimensionada para a largura final.
+        val bitmap=Bitmap.createBitmap(720,if(profiles)960 else 480,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(bitmap);canvas.drawColor(Color.WHITE);canvas.save();canvas.scale(2f,2f)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        txt(canvas,p,"SimIlu • "+chartTitlePtBr(chart,s),12f,20f,14f,true)
         when(chart){
-            "polar"->polar(c,p,s,70f,75f,700f,650f,o.polarSmoothing);"cartesian"->cartesian(c,p,s,70f,90f,1060f,620f)
-            "isocandela_a"->iso(c,p,s.iesA!!,70f,90f,1060f,620f);"isocandela_b"->iso(c,p,s.iesB!!,70f,90f,1060f,620f)
-            "map_a"->heat(c,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o,s.roadConfig)
-            "map_b"->heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,70f,90f,1060f,620f,o,s.roadConfig)
-            "map_difference"->{if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])};heat(c,p,d,r.a.visualNx,r.a.visualNy,70f,90f,1060f,620f,o,s.roadConfig)}else txt(c,p,"Grades A e B incompativeis",70f,120f,12f,true)}
-            "profiles"->{val pa=payload?.profilesA ?: ComparisonAnalytics.profiles(r.a);val pb=payload?.profilesB ?: ComparisonAnalytics.profiles(r.b);txt(c,p,"Perfil longitudinal",70f,78f,12f,true);line(c,p,listOf(pa.longitudinal,pb.longitudinal),70f,88f,1060f,190f,s.roadConfig.spacing,"posição longitudinal (m)",listOf(s.nameA,s.nameB));txt(c,p,"Perfil transversal sob poste",70f,300f,12f,true);line(c,p,listOf(pa.underPole,pb.underPole),70f,310f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB));txt(c,p,"Perfil transversal no meio do vão",70f,522f,12f,true);line(c,p,listOf(pa.midSpan,pb.midSpan),70f,532f,1060f,190f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB))}
+            "polar" -> {
+                txt(canvas,p,"Contínua: C0–C180 • tracejada: C90–C270",12f,34f,9f,true)
+                polar(canvas,p,s,12f,40f,336f,180f,o.polarSmoothing,10f)
+            }
+            "cartesian" -> cartesian(canvas,p,s,12f,30f,336f,190f,10f)
+            "cartesian_c" -> cartesianC(canvas,p,s,12f,30f,336f,190f,10f)
+            "isocandela_a" -> iso(canvas,p,s.iesA!!,12f,30f,336f,190f,10f)
+            "isocandela_b" -> iso(canvas,p,s.iesB!!,12f,30f,336f,190f,10f)
+            "map_a" -> heat(canvas,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,12f,30f,336f,190f,o,s.roadConfig,10f)
+            "map_b" -> heat(canvas,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,12f,30f,336f,190f,o,s.roadConfig,10f)
+            "map_difference" -> {
+                if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){
+                    val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])}
+                    heat(canvas,p,d,r.a.visualNx,r.a.visualNy,12f,30f,336f,190f,o,s.roadConfig,10f)
+                } else txt(canvas,p,"Grades A e B incompatíveis",12f,48f,11f,true)
+            }
+            "profiles" -> {
+                val pa=payload?.profilesA ?: ComparisonAnalytics.profiles(r.a)
+                val pb=payload?.profilesB ?: ComparisonAnalytics.profiles(r.b)
+                txt(canvas,p,"Perfil longitudinal",12f,42f,10f,true)
+                line(canvas,p,listOf(pa.longitudinal,pb.longitudinal),12f,46f,336f,130f,s.roadConfig.spacing,"posição longitudinal (m)",listOf(s.nameA,s.nameB),10f)
+                txt(canvas,p,"Perfil transversal sob poste",12f,192f,10f,true)
+                line(canvas,p,listOf(pa.underPole,pb.underPole),12f,196f,336f,130f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB),10f)
+                txt(canvas,p,"Perfil transversal no meio do vão",12f,342f,10f,true)
+                line(canvas,p,listOf(pa.midSpan,pb.midSpan),12f,346f,336f,130f,s.roadConfig.roadWidth,"largura transversal (m)",listOf(s.nameA,s.nameB),10f)
+            }
+            else -> txt(canvas,p,"Gráfico não disponível",12f,48f,11f,true)
         }
-        c.restore();val fileKey=when(chart){"polar"->"diagrama-polar";"cartesian"->"diagrama-cartesiano";"isocandela_a"->"isocandela-a";"isocandela_b"->"isocandela-b";"map_a"->"mapa-a";"map_b"->"mapa-b";"map_difference"->"diferenca-mapas";"profiles"->"perfis";else->"grafico"};val f=File(context.cacheDir,"similu-grafico-"+fileKey+".png");FileOutputStream(f).use{bm.compress(Bitmap.CompressFormat.PNG,100,it)};bm.recycle();return f
+        canvas.restore()
+        val fileKey=when(chart){"polar"->"diagrama-polar";"cartesian"->"diagrama-i-gamma";"cartesian_c"->"diagrama-i-c";"isocandela_a"->"isocandela-a";"isocandela_b"->"isocandela-b";"map_a"->"mapa-a";"map_b"->"mapa-b";"map_difference"->"diferenca-mapas";"profiles"->"perfis";else->"grafico"}
+        val file=File(context.cacheDir,"similu-grafico-"+fileKey+".png")
+        FileOutputStream(file).use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        bitmap.recycle()
+        return file
     }
 
     fun encodeComparison(s:CompareTabState):String{

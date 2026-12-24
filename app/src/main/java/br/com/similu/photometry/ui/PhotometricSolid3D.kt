@@ -223,6 +223,8 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                         if (mode != SolidMode.SHADED) Text("B • azul", color = Color(0xFF69A9FF), fontSize = 9.sp)
                         Text("C: 10° • γ: 5°", color = Color(0xFF9AA9C2), fontSize = 9.sp)
                     }
+                    Text("Escala radial: 0 • 25 • 50 • 75 • 100% de Imax (cd/klm)",
+                        color = Color(0xFF9AA9C2), fontSize = 8.sp)
                     Text("Arraste para girar • pinça para zoom • malha com 1.332 amostras por luminária",
                         color = Color(0xFF9AA9C2), fontSize = 9.sp)
                 }

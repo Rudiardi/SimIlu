@@ -162,7 +162,7 @@ fun PhotometricRenderSection(state: CompareTabState) {
                     }
                 }
                 Column(Modifier.width(40.dp).height(192.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(maxLux.toLuxLabel(), color = RenderMuted, fontSize = 8.sp)
+                    Text(maxLux.toLuxLabel() + " lx", color = RenderMuted, fontSize = 8.sp)
                     Spacer(Modifier.height(2.dp))
                     Box(Modifier.width(13.dp).weight(1f).background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFF4DC), Color.Black))))

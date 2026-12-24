@@ -45,15 +45,20 @@ internal object ChartAnnotations {
         paint.color = color; paint.style = style; paint.textSize = size; paint.textAlign = align
     }
 
-    fun drawColorLegend(canvas: Canvas, paint: Paint, x: Float, y: Float, width: Float, colors: IntArray, labels: List<String>, unit: String) =
-        drawLegend(canvas, paint, x, y, width, colors, labels, unit)
+    fun drawColorLegend(
+        canvas: Canvas, paint: Paint, x: Float, y: Float, width: Float,
+        colors: IntArray, labels: List<String>, unit: String, textSize: Float = 8f
+    ) = drawLegend(canvas, paint, x, y, width, colors, labels, unit, textSize)
 
-    fun drawLegend(canvas: Canvas, paint: Paint, x: Float, y: Float, width: Float, colors: IntArray, labels: List<String>, unit: String) {
+    fun drawLegend(
+        canvas: Canvas, paint: Paint, x: Float, y: Float, width: Float,
+        colors: IntArray, labels: List<String>, unit: String, textSize: Float = 8f
+    ) {
         if (colors.isEmpty()) return
         val oldColor = paint.color; val oldSize = paint.textSize; val oldAlign = paint.textAlign
         val segment = width / colors.size
         colors.forEachIndexed { i, c -> paint.color = c; canvas.drawRect(x + i * segment, y, x + (i + 1) * segment, y + 7f, paint) }
-        paint.color = 0xFFB9C4D5.toInt(); paint.textSize = 8f; paint.textAlign = Paint.Align.CENTER
+        paint.color = 0xFFB9C4D5.toInt(); paint.textSize = textSize; paint.textAlign = Paint.Align.CENTER
         labels.forEachIndexed { i, label -> canvas.drawText(label, x + width * i / (labels.size - 1).coerceAtLeast(1), y + 18f, paint) }
         paint.textAlign = Paint.Align.RIGHT; canvas.drawText(unit, x + width, y + 29f, paint)
         paint.color = oldColor; paint.textSize = oldSize; paint.textAlign = oldAlign

@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -504,7 +506,7 @@ private fun PerformanceRadar(a: br.com.similu.photometry.ComparisonIndicators, b
                         if(i==0)path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y)
                     }
                     path.close(); drawPath(path,Color(0xFF526078),style=Stroke(0.7.dp.toPx()))
-                    drawValueLabel("${ring * 25}%", center.x + radius * ring / 4f + 2.dp.toPx(), center.y - 2.dp.toPx(), android.graphics.Color.LTGRAY, 7f)
+                    drawValueLabel("${ring * 25}%", center.x + radius * ring / 4f + 2.dp.toPx(), center.y - 2.dp.toPx(), android.graphics.Color.LTGRAY, 8f)
                 }
                 fun polygon(values:List<Double>, color:Color) {
                     val path=Path()
@@ -716,15 +718,15 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             CompareMapMode.LADO_A_LADO -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeatmapPanel("A • " + state.nameA, a.visualGrid, a.visualNx, a.visualNy, Modifier.weight(1f),
-                        state.roadConfig, selectedIndex = index, dashedContours = false, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
+                        state.roadConfig, a.visualX, a.visualY, selectedIndex = index, dashedContours = false, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                     HeatmapPanel("B • " + state.nameB, b.visualGrid, b.visualNx, b.visualNy, Modifier.weight(1f),
-                        state.roadConfig, selectedIndex = index, dashedContours = true, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
+                        state.roadConfig, b.visualX, b.visualY, selectedIndex = index, dashedContours = true, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 }
                 Text("Escala fixa 0–10 lx • A isolinhas contínuas • B isolinhas tracejadas.", color = Muted, fontSize = 9.sp)
             }
             CompareMapMode.CORTINA -> {
                 Slider(value = state.curtainPosition, onValueChange = { value -> vm.update { it.copy(curtainPosition = value) } }, valueRange = 0.05f..0.95f)
-                ComparisonMapCanvas("Cortina A | B", a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig,
+                ComparisonMapCanvas("Cortina A | B", a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig, a.visualX, a.visualY,
                     selectedIndex = index, curtain = state.curtainPosition, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } }, onCurtainChange = { value -> vm.update { it.copy(curtainPosition = value) } })
                 Text("A à esquerda • B à direita", color = Muted, fontSize = 9.sp)
             }
@@ -733,7 +735,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 val difference = if (state.mapMode == CompareMapMode.DIFERENCA)
                     a.visualGrid.indices.map { a.visualGrid[it] - b.visualGrid[it] }
                 else a.visualGrid.indices.map { if (b.visualGrid[it] > 1e-9) a.visualGrid[it] / b.visualGrid[it] else 0.0 }
-                HeatmapDifferenceCanvas(difference, a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig, limit, state.mapMode == CompareMapMode.RAZAO, index, state.logarithmicMapScale,
+                HeatmapDifferenceCanvas(difference, a.visualGrid, b.visualGrid, a.visualNx, a.visualNy, state.roadConfig, a.visualX, a.visualY, limit, state.mapMode == CompareMapMode.RAZAO, index, state.logarithmicMapScale,
                     { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 if (state.mapMode == CompareMapMode.DIFERENCA) CompactField("Limite ± lx", state.differenceLimitLux,
                     { value -> vm.update { it.copy(differenceLimitLux = value) } })
@@ -995,8 +997,8 @@ private fun HistogramChart(a: List<Int>, b: List<Int>, thresholds: List<Double>)
             val xb = x + group * .52f
             drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(group * .38f, ah))
             drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(group * .38f, bh))
-            if (av > 0) drawValueLabel(av.toString(), xa + group * .19f, top + height - ah - 2.dp.toPx(), android.graphics.Color.RED, 6f)
-            if (bv > 0) drawValueLabel(bv.toString(), xb + group * .19f, top + height - bh - 2.dp.toPx(), android.graphics.Color.BLUE, 6f)
+            if (av > 0) drawValueLabel(av.toString(), xa + group * .19f, top + height - ah - 2.dp.toPx(), android.graphics.Color.RED, 8f)
+            if (bv > 0) drawValueLabel(bv.toString(), xb + group * .19f, top + height - bh - 2.dp.toPx(), android.graphics.Color.BLUE, 8f)
         }
         drawColorLegend(left + width - 116.dp.toPx(), top + 2.dp.toPx(), 108.dp.toPx(),
             listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)), listOf("A", "B"), "pontos")
@@ -1077,7 +1079,7 @@ private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>
             val y = top + height - ((target - min) / (max - min)).toFloat().coerceIn(0f,1f) * height
             drawLine(Color.Yellow, androidx.compose.ui.geometry.Offset(left,y), androidx.compose.ui.geometry.Offset(left+width,y), 1.dp.toPx(),
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f,4f)))
-            drawValueLabel("Meta ${ChartAnnotations.formatPtBr(target)} ${if (plotEm) "lx" else "U₀"}", left + 4.dp.toPx(), y - 3.dp.toPx(), android.graphics.Color.YELLOW, 7f)
+            drawValueLabel("Meta ${ChartAnnotations.formatPtBr(target)} ${if (plotEm) "lx" else "U₀"}", left + 4.dp.toPx(), y - 3.dp.toPx(), android.graphics.Color.YELLOW, 8f)
         }
         listOf(maxA to Color(0xFFFF3B30), maxB to Color(0xFF0A84FF)).forEach { (limit,color) ->
             val index = limit?.let { v -> points.indexOfLast { it.spacing <= v } } ?: -1
@@ -1289,7 +1291,7 @@ private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
             SimIluActionButton(18, "Exportar grafico PNG  ⋮", { pngMenu = true }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
             DropdownMenu(expanded = pngMenu, onDismissRequest = { pngMenu = false }) {
                 listOf(
-                    "Polar" to "polar", "Cartesiano" to "cartesian",
+                    "Polar" to "polar", "I×γ" to "cartesian", "I×C" to "cartesian_c",
                     "Isocandela A" to "isocandela_a", "Isocandela B" to "isocandela_b",
                     "Mapa de lux A" to "map_a", "Mapa de lux B" to "map_b",
                     "Diferenca A-B" to "map_difference", "Perfis" to "profiles"
@@ -1363,7 +1365,7 @@ private fun DifferenceLegend() {
 @Composable
 private fun HeatmapPanel(
     label: String, values: List<Double>, nx: Int, ny: Int, modifier: Modifier,
-    config: RoadConfig, selectedIndex: Int?, dashedContours: Boolean, logarithmic: Boolean = false, onTap: (Int) -> Unit
+    config: RoadConfig, xCoordinates: List<Double>, yCoordinates: List<Double>, selectedIndex: Int?, dashedContours: Boolean, logarithmic: Boolean = false, onTap: (Int) -> Unit
 ) {
     val signature = remember(values, nx, ny, config, selectedIndex, logarithmic, dashedContours) {
         mapRenderSignature(nx, ny, values.size, values.hashCode(), roadWidth = config.roadWidth,
@@ -1372,10 +1374,17 @@ private fun HeatmapPanel(
             logarithmic = logarithmic, selectedIndex = selectedIndex)
     }
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
-    val renderWidth = canvasSize.value.width.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
-    val renderHeight = if (renderWidth > 0 && canvasSize.value.height > 0)
-        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 1536) else 0
-    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value) {
+    val density = LocalDensity.current
+    val axisLeft = with(density) { 46.dp.toPx() }
+    val axisTop = with(density) { 8.dp.toPx() }
+    val axisRight = with(density) { 8.dp.toPx() }
+    val axisBottom = with(density) { 38.dp.toPx() }
+    val plotWidthPx = (canvasSize.value.width - axisLeft - axisRight).toInt().coerceAtLeast(0)
+    val plotHeightPx = (canvasSize.value.height - axisTop - axisBottom).toInt().coerceAtLeast(0)
+    val renderWidth = plotWidthPx.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
+    val renderHeight = if (renderWidth > 0 && plotWidthPx > 0 && plotHeightPx > 0)
+        (renderWidth.toFloat() * plotHeightPx / plotWidthPx).toInt().coerceIn(256, 1536) else 0
+    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value, axisLeft, axisTop, axisRight, axisBottom) {
         value = if (renderWidth <= 0 || renderHeight <= 0) null else runCatching {
             withContext(Dispatchers.Default) {
                 MapBitmapRenderer.heatmap(values, nx, ny, config, selectedIndex, logarithmic, dashedContours, renderWidth, renderHeight)
@@ -1386,14 +1395,12 @@ private fun HeatmapPanel(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp, maxLines = 1)
         Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
-            .pointerInput(nx, ny, config) {
+            .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
                 detectTapGestures { tap ->
-                    val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
-                    val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
-                    val scale = minOf(size.width / worldW, size.height / worldL)
-                    val drawW = worldW * scale; val drawH = worldL * scale
-                    val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
-                    if (tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
+                    val drawW = size.width - axisLeft - axisRight
+                    val drawH = size.height - axisTop - axisBottom
+                    val left = axisLeft; val top = axisTop
+                    if (drawW > 0f && drawH > 0f && tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
                         val ix = (((tap.x - left) / drawW) * (nx - 1)).toInt().coerceIn(0, nx - 1)
                         val iy = (((tap.y - top) / drawH) * (ny - 1)).toInt().coerceIn(0, ny - 1)
                         onTap(iy * nx + ix)
@@ -1401,8 +1408,17 @@ private fun HeatmapPanel(
                 }
             }) {
             bitmap?.let {
-                drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
+                drawImage(it.asImageBitmap(), dstOffset = IntOffset(axisLeft.toInt(), axisTop.toInt()),
+                    dstSize = IntSize(plotWidthPx.coerceAtLeast(1), plotHeightPx.coerceAtLeast(1)))
             }
+            val xMin = xCoordinates.firstOrNull() ?: -(config.roadWidth / 2.0 + config.sidewalkWidth)
+            val xMax = xCoordinates.lastOrNull() ?: (config.roadWidth / 2.0 + config.sidewalkWidth)
+            val yMin = yCoordinates.firstOrNull() ?: -2.0 * config.spacing
+            val yMax = yCoordinates.lastOrNull() ?: 2.0 * config.spacing
+            drawAxisTicks(axisLeft, axisTop, plotWidthPx.toFloat(), plotHeightPx.toFloat(),
+                (0..4).map { ChartAnnotations.formatPtBr(xMin + (xMax - xMin) * it / 4.0) },
+                (0..4).map { ChartAnnotations.formatPtBr(yMin + (yMax - yMin) * it / 4.0) },
+                "x transversal (m)", "y longitudinal (m)")
         }
         if (bitmapResult?.isFailure == true) MapRenderFailureCard()
     }
@@ -1410,17 +1426,24 @@ private fun HeatmapPanel(
 @Composable
 private fun ComparisonMapCanvas(
     label: String, a: List<Double>, b: List<Double>, nx: Int, ny: Int, config: RoadConfig,
-    selectedIndex: Int?, curtain: Float, logarithmic: Boolean = false, onTap: (Int) -> Unit, onCurtainChange: (Float) -> Unit
+    xCoordinates: List<Double>, yCoordinates: List<Double>, selectedIndex: Int?, curtain: Float, logarithmic: Boolean = false, onTap: (Int) -> Unit, onCurtainChange: (Float) -> Unit
 ) {
     val signature = remember(a, b, nx, ny, config, selectedIndex, curtain, logarithmic) {
         mapRenderSignature(nx, ny, a.size, a.hashCode(), b.hashCode(), curtain,
             config.roadWidth, config.spacing, config.mountingHeight, "CORTINA", logarithmic, selectedIndex, config.sidewalkWidth)
     }
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
-    val renderWidth = canvasSize.value.width.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
-    val renderHeight = if (renderWidth > 0 && canvasSize.value.height > 0)
-        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 1536) else 0
-    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value) {
+    val density = LocalDensity.current
+    val axisLeft = with(density) { 46.dp.toPx() }
+    val axisTop = with(density) { 8.dp.toPx() }
+    val axisRight = with(density) { 8.dp.toPx() }
+    val axisBottom = with(density) { 38.dp.toPx() }
+    val plotWidthPx = (canvasSize.value.width - axisLeft - axisRight).toInt().coerceAtLeast(0)
+    val plotHeightPx = (canvasSize.value.height - axisTop - axisBottom).toInt().coerceAtLeast(0)
+    val renderWidth = plotWidthPx.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
+    val renderHeight = if (renderWidth > 0 && plotWidthPx > 0 && plotHeightPx > 0)
+        (renderWidth.toFloat() * plotHeightPx / plotWidthPx).toInt().coerceIn(256, 1536) else 0
+    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value, axisLeft, axisTop, axisRight, axisBottom) {
         value = if (renderWidth <= 0 || renderHeight <= 0) null else runCatching {
             withContext(Dispatchers.Default) {
                 MapBitmapRenderer.curtain(a, b, nx, ny, config, selectedIndex, curtain, logarithmic, renderWidth, renderHeight)
@@ -1431,36 +1454,44 @@ private fun ComparisonMapCanvas(
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Txt, fontSize = 9.sp)
         Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
-            .pointerInput(nx, ny, config) {
+            .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
                 detectTapGestures { tap ->
-                    val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
-                    val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
-                    val scale = minOf(size.width / worldW, size.height / worldL)
-                    val drawW = worldW * scale; val drawH = worldL * scale
-                    val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
-                    if (tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
+                    val drawW = size.width - axisLeft - axisRight
+                    val drawH = size.height - axisTop - axisBottom
+                    val left = axisLeft; val top = axisTop
+                    if (drawW > 0f && drawH > 0f && tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
                         val ix = (((tap.x - left) / drawW) * (nx - 1)).toInt().coerceIn(0, nx - 1)
                         val iy = (((tap.y - top) / drawH) * (ny - 1)).toInt().coerceIn(0, ny - 1)
                         onTap(iy * nx + ix)
                     }
                 }
             }
-            .pointerInput(nx, ny, config) {
+            .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
                 detectDragGestures { change, _ ->
                     change.consume()
-                    onCurtainChange((change.position.x / size.width).coerceIn(0.05f, 0.95f))
+                    val plotWidth = (size.width - axisLeft - axisRight).coerceAtLeast(1f)
+                    onCurtainChange(((change.position.x - axisLeft) / plotWidth).coerceIn(0.05f, 0.95f))
                 }
             }) {
             bitmap?.let {
-                drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
+                drawImage(it.asImageBitmap(), dstOffset = IntOffset(axisLeft.toInt(), axisTop.toInt()),
+                    dstSize = IntSize(plotWidthPx.coerceAtLeast(1), plotHeightPx.coerceAtLeast(1)))
             }
+            val xMin = xCoordinates.firstOrNull() ?: -(config.roadWidth / 2.0 + config.sidewalkWidth)
+            val xMax = xCoordinates.lastOrNull() ?: (config.roadWidth / 2.0 + config.sidewalkWidth)
+            val yMin = yCoordinates.firstOrNull() ?: -2.0 * config.spacing
+            val yMax = yCoordinates.lastOrNull() ?: 2.0 * config.spacing
+            drawAxisTicks(axisLeft, axisTop, plotWidthPx.toFloat(), plotHeightPx.toFloat(),
+                (0..4).map { ChartAnnotations.formatPtBr(xMin + (xMax - xMin) * it / 4.0) },
+                (0..4).map { ChartAnnotations.formatPtBr(yMin + (yMax - yMin) * it / 4.0) },
+                "x transversal (m)", "y longitudinal (m)")
         }
         if (bitmapResult?.isFailure == true) MapRenderFailureCard()
     }
 }
 @Composable
 private fun HeatmapDifferenceCanvas(
-    values: List<Double>, contourA: List<Double>, contourB: List<Double>, nx: Int, ny: Int, config: RoadConfig, limit: Double, ratio: Boolean,
+    values: List<Double>, contourA: List<Double>, contourB: List<Double>, nx: Int, ny: Int, config: RoadConfig, xCoordinates: List<Double>, yCoordinates: List<Double>, limit: Double, ratio: Boolean,
     selectedIndex: Int?, logarithmic: Boolean = false, onTap: (Int) -> Unit
 ) {
     val signature = remember(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic) {
@@ -1469,10 +1500,17 @@ private fun HeatmapDifferenceCanvas(
             if (ratio) "RAZAO" else "DIFERENCA", logarithmic, selectedIndex, config.sidewalkWidth)
     }
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
-    val renderWidth = canvasSize.value.width.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
-    val renderHeight = if (renderWidth > 0 && canvasSize.value.height > 0)
-        (renderWidth.toFloat() * canvasSize.value.height / canvasSize.value.width).toInt().coerceIn(256, 1536) else 0
-    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value) {
+    val density = LocalDensity.current
+    val axisLeft = with(density) { 46.dp.toPx() }
+    val axisTop = with(density) { 8.dp.toPx() }
+    val axisRight = with(density) { 8.dp.toPx() }
+    val axisBottom = with(density) { 38.dp.toPx() }
+    val plotWidthPx = (canvasSize.value.width - axisLeft - axisRight).toInt().coerceAtLeast(0)
+    val plotHeightPx = (canvasSize.value.height - axisTop - axisBottom).toInt().coerceAtLeast(0)
+    val renderWidth = plotWidthPx.takeIf { it > 0 }?.coerceIn(256, 1024) ?: 0
+    val renderHeight = if (renderWidth > 0 && plotWidthPx > 0 && plotHeightPx > 0)
+        (renderWidth.toFloat() * plotHeightPx / plotWidthPx).toInt().coerceIn(256, 1536) else 0
+    val bitmapResult by produceState<Result<Bitmap>?>(null, signature, canvasSize.value, axisLeft, axisTop, axisRight, axisBottom) {
         value = if (renderWidth <= 0 || renderHeight <= 0) null else runCatching {
             withContext(Dispatchers.Default) {
                 MapBitmapRenderer.difference(values, contourA, contourB, nx, ny, config, limit, ratio, selectedIndex, logarithmic, renderWidth, renderHeight)
@@ -1482,14 +1520,12 @@ private fun HeatmapDifferenceCanvas(
     val bitmap = bitmapResult?.getOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(8.dp))
-        .pointerInput(nx, ny, config) {
+        .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
             detectTapGestures { tap ->
-                val worldW = (config.roadWidth + 2.0 * config.sidewalkWidth).coerceAtLeast(0.1).toFloat()
-                val worldL = (4.0 * config.spacing).coerceAtLeast(0.1).toFloat()
-                val scale = minOf(size.width / worldW, size.height / worldL)
-                val drawW = worldW * scale; val drawH = worldL * scale
-                val left = (size.width - drawW) / 2f; val top = (size.height - drawH) / 2f
-                if (tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
+                val drawW = size.width - axisLeft - axisRight
+                val drawH = size.height - axisTop - axisBottom
+                val left = axisLeft; val top = axisTop
+                if (drawW > 0f && drawH > 0f && tap.x in left..(left + drawW) && tap.y in top..(top + drawH)) {
                     val ix = (((tap.x - left) / drawW) * (nx - 1)).toInt().coerceIn(0, nx - 1)
                     val iy = (((tap.y - top) / drawH) * (ny - 1)).toInt().coerceIn(0, ny - 1)
                     onTap(iy * nx + ix)
@@ -1497,8 +1533,17 @@ private fun HeatmapDifferenceCanvas(
             }
         }) {
         bitmap?.let {
-            drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)))
+            drawImage(it.asImageBitmap(), dstOffset = IntOffset(axisLeft.toInt(), axisTop.toInt()),
+                dstSize = IntSize(plotWidthPx.coerceAtLeast(1), plotHeightPx.coerceAtLeast(1)))
         }
+        val xMin = xCoordinates.firstOrNull() ?: -(config.roadWidth / 2.0 + config.sidewalkWidth)
+        val xMax = xCoordinates.lastOrNull() ?: (config.roadWidth / 2.0 + config.sidewalkWidth)
+        val yMin = yCoordinates.firstOrNull() ?: -2.0 * config.spacing
+        val yMax = yCoordinates.lastOrNull() ?: 2.0 * config.spacing
+        drawAxisTicks(axisLeft, axisTop, plotWidthPx.toFloat(), plotHeightPx.toFloat(),
+            (0..4).map { ChartAnnotations.formatPtBr(xMin + (xMax - xMin) * it / 4.0) },
+            (0..4).map { ChartAnnotations.formatPtBr(yMin + (yMax - yMin) * it / 4.0) },
+            "x transversal (m)", "y longitudinal (m)")
     }
     if (bitmapResult?.isFailure == true) MapRenderFailureCard()
     }
