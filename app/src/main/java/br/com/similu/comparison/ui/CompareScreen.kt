@@ -701,8 +701,21 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 )
             }
         }
-        if (!show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            SimIluSegmentedBar(listOf(SimIluSegmentOption(5,"Lado a lado",CompareMapMode.LADO_A_LADO.name),SimIluSegmentOption(14,"Cortina",CompareMapMode.CORTINA.name),SimIluSegmentOption(6,"Diferença",CompareMapMode.DIFERENCA.name),SimIluSegmentOption(11,"Razão A/B",CompareMapMode.RAZAO.name)),state.mapMode.name,{v->CompareMapMode.values().firstOrNull{it.name==v}?.let{m->vm.update{it.copy(mapMode=m)}}},true,Modifier.fillMaxWidth())
+        if (!show3d) {
+            SimIluSegmentedBar(
+                listOf(
+                    SimIluSegmentOption(5, "Lado a lado", CompareMapMode.LADO_A_LADO.name),
+                    SimIluSegmentOption(14, "Cortina", CompareMapMode.CORTINA.name),
+                    SimIluSegmentOption(6, "Diferença", CompareMapMode.DIFERENCA.name),
+                    SimIluSegmentOption(11, "Razão A/B", CompareMapMode.RAZAO.name)
+                ),
+                state.mapMode.name,
+                { value -> CompareMapMode.values().firstOrNull { it.name == value }?.let { mode ->
+                    vm.update { it.copy(mapMode = mode) }
+                } },
+                true,
+                Modifier.fillMaxWidth()
+            )
         }
         if (!show3d) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
