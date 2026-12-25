@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
                         animation.animateTo(target, animationSpec = tween(durationMillis = 220)) {
                             previewCoverPx.floatValue = value
                         }
-                        return Velocity(0f, available.y)
+                        return Velocity.Zero
                     }
                     return Velocity.Zero
                 }
