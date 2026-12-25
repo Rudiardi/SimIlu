@@ -1,5 +1,8 @@
 package br.com.similu.comparison.ui
 
+import br.com.similu.ui.theme.SimIluSeriesA
+import br.com.similu.ui.theme.SimIluSeriesB
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +24,11 @@ import br.com.similu.photometry.ComparisonAnalytics
 import br.com.similu.photometry.LightingEngine
 import java.util.Locale
 
-private val P8Card = Color(0xFF121D31)
-private val P8Text = Color(0xFFF3F6FF)
-private val P8Muted = Color(0xFF9AA9C2)
-private val P8A = Color(0xFF42D9D0)
-private val P8B = Color(0xFFFFB45C)
+private val MaterialTheme.colorScheme.surface = Color(0xFF121D31)
+private val MaterialTheme.colorScheme.onSurface = Color(0xFFF3F6FF)
+private val MaterialTheme.colorScheme.onSurfaceVariant = Color(0xFF9AA9C2)
+private val SimIluSeriesA = Color(0xFF42D9D0)
+private val SimIluSeriesB = Color(0xFFFFB45C)
 
 private fun p8Number(value: String): Double? =
     value.trim().replace(",", ".").toDoubleOrNull()?.takeIf { it.isFinite() }
@@ -53,8 +56,8 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
     val powerB = p8Number(state.powerB)?.takeIf { it > 0.0 }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        P8Card("SUBSTITUIÇÃO B NO LUGAR DE A") {
-            Text("Fator de fluxo necessário para B = Em(A) ÷ Em(B).", color = P8Muted, fontSize = 12.sp)
+        MaterialTheme.colorScheme.surface("SUBSTITUIÇÃO B NO LUGAR DE A") {
+            Text("Fator de fluxo necessário para B = Em(A) ÷ Em(B).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             EquivalenceDirection(
                 sourceLabel = "A → B",
                 targetLabel = "B",
@@ -64,8 +67,8 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
                 basePower = powerB
             )
         }
-        P8Card("SUBSTITUIÇÃO A NO LUGAR DE B") {
-            Text("Fator de fluxo necessário para A = Em(B) ÷ Em(A).", color = P8Muted, fontSize = 12.sp)
+        MaterialTheme.colorScheme.surface("SUBSTITUIÇÃO A NO LUGAR DE B") {
+            Text("Fator de fluxo necessário para A = Em(B) ÷ Em(A).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             EquivalenceDirection(
                 sourceLabel = "B → A",
                 targetLabel = "A",
@@ -75,12 +78,12 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
                 basePower = powerA
             )
         }
-        P8Card("PREMISSAS DO CÁLCULO") {
-            Text("A iluminância é tratada como linear em relação ao fluxo luminoso. A potência estimada varia na mesma proporção, mantendo a eficácia da luminária substituta constante. O resultado não altera a distribuição angular, U₀, ofuscamento, temperatura ou vida útil.", color = P8Muted, fontSize = 12.sp)
-            Text("Em A: ${p8Fmt(emA)} lx • Em B: ${p8Fmt(emB)} lx", color = P8Text, fontSize = 12.sp)
+        MaterialTheme.colorScheme.surface("PREMISSAS DO CÁLCULO") {
+            Text("A iluminância é tratada como linear em relação ao fluxo luminoso. A potência estimada varia na mesma proporção, mantendo a eficácia da luminária substituta constante. O resultado não altera a distribuição angular, U₀, ofuscamento, temperatura ou vida útil.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text("Em A: ${p8Fmt(emA)} lx • Em B: ${p8Fmt(emB)} lx", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
         }
-        P8Card("ENERGIA E CUSTO POR QUILÔMETRO") {
-            Text("Horas anuais de operação (suposição)", color = P8Muted, fontSize = 12.sp)
+        MaterialTheme.colorScheme.surface("ENERGIA E CUSTO POR QUILÔMETRO") {
+            Text("Horas anuais de operação (suposição)", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             OutlinedTextField(
                 value = state.energyHoursPerYear,
                 onValueChange = { vm.update { s -> s.copy(energyHoursPerYear = it) } },
@@ -108,9 +111,9 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
             val kwhA = kwA?.let { k -> hours?.let { k * it } }
             val kwhB = kwB?.let { k -> hours?.let { k * it } }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Indicador", color = P8Muted, fontSize = 12.sp)
-                Text("A", color = P8A, fontSize = 12.sp)
-                Text("B", color = P8B, fontSize = 12.sp)
+                Text("Indicador", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text("A", color = SimIluSeriesA, fontSize = 12.sp)
+                Text("B", color = SimIluSeriesB, fontSize = 12.sp)
             }
             EnergyLine("Postes/km", polesPerKm, polesPerKm, "unid.")
             EnergyLine("Luminárias/km", luminairesPerSpan * 1000.0 / spacing, luminairesPerSpan * 1000.0 / spacing, "unid.")
@@ -119,11 +122,11 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
             if (tariff != null && kwhA != null && kwhB != null) {
                 EnergyLine("Custo anual", kwhA * tariff, kwhB * tariff, "R$/km·ano")
             } else {
-                Text("Informe a tarifa para exibir o custo anual. Sem tarifa, nenhum custo é estimado.", color = P8Muted, fontSize = 12.sp)
+                Text("Informe a tarifa para exibir o custo anual. Sem tarifa, nenhum custo é estimado.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
-            Text("Cálculo: potência de entrada por luminária × luminárias por vão × 1.000 / espaçamento. O número de postes considera o arranjo e a posição configurados.", color = P8Muted, fontSize = 12.sp)
+            Text("Cálculo: potência de entrada por luminária × luminárias por vão × 1.000 / espaçamento. O número de postes considera o arranjo e a posição configurados.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             if (powerA == null || powerB == null) {
-                Text("Informe a potência de entrada de A e B nos cartões das luminárias para calcular kW/km e consumo.", color = Color(0xFFFFC66D), fontSize = 12.sp)
+                Text("Informe a potência de entrada de A e B nos cartões das luminárias para calcular kW/km e consumo.", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
             }
         }
     }
@@ -151,40 +154,40 @@ private fun EquivalenceDirection(
     EquivalenceLine("Potência estimada de $targetLabel", power, "W")
     EquivalenceLine("Nova eficácia de $targetLabel", efficacy, "lm/W")
     if (factor == null) Text("Não é possível calcular: a iluminância da luminária substituta é zero ou inválida.", color = Color(0xFFFFC66D), fontSize = 12.sp)
-    else if (basePower == null) Text("Potência não informada para $targetLabel; fluxo calculado, potência e eficácia ficam indisponíveis.", color = P8Muted, fontSize = 12.sp)
+    else if (basePower == null) Text("Potência não informada para $targetLabel; fluxo calculado, potência e eficácia ficam indisponíveis.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
 }
 
 @Composable
 private fun MetricPill(label: String, value: String) {
     Column(Modifier.widthIn(max = 160.dp)) {
-        Text(label, color = P8Muted, fontSize = 12.sp)
-        Text(value, color = P8Text, fontSize = 12.sp)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun EquivalenceLine(label: String, value: Double?, unit: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = P8Muted, fontSize = 12.sp)
-        Text(if (value == null) "—" else p8Fmt(value, 3) + " " + unit, color = P8Text, fontSize = 12.sp)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(if (value == null) "—" else p8Fmt(value, 3) + " " + unit, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun EnergyLine(label: String, a: Double?, b: Double?, unit: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = P8Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text(if (a == null) "—" else p8Fmt(a) + " " + unit, color = P8A, fontSize = 12.sp)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text(if (a == null) "—" else p8Fmt(a) + " " + unit, color = SimIluSeriesA, fontSize = 12.sp)
         Spacer(Modifier.width(8.dp))
-        Text(if (b == null) "—" else p8Fmt(b) + " " + unit, color = P8B, fontSize = 12.sp)
+        Text(if (b == null) "—" else p8Fmt(b) + " " + unit, color = SimIluSeriesB, fontSize = 12.sp)
     }
 }
 
 @Composable
-private fun P8Card(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = P8Card), shape = RoundedCornerShape(12.dp)) {
+private fun MaterialTheme.colorScheme.surface(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, color = P8A, fontSize = 12.sp)
+            Text(title, color = SimIluSeriesA, fontSize = 12.sp)
             content()
         }
     }
@@ -192,5 +195,5 @@ private fun P8Card(title: String, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun P8CardSection(title: String, message: String) {
-    P8Card(title) { Text(message, color = P8Muted, fontSize = 12.sp) }
+    MaterialTheme.colorScheme.surface(title) { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
 }

@@ -1,5 +1,8 @@
 package br.com.similu.photometry.ui
 
+import br.com.similu.ui.theme.SimIluSeriesA
+import br.com.similu.ui.theme.SimIluSeriesB
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -28,10 +31,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.*
 
-private val A0 = Color(0xFFFF3B30)
-private val A90 = Color(0xFFFFD60A)
-private val B0 = Color(0xFF0A84FF)
-private val B90 = Color(0xFF30D158)
+private val A0 = SimIluSeriesA
+private val A90 = SimIluSeriesA
+private val B0 = SimIluSeriesB
+private val B90 = SimIluSeriesB
 private val Panel = Color(0xFF121D31)
 private val WhiteText = Color(0xFFF3F6FF)
 private val MutedText = Color(0xFF9AA9C2)

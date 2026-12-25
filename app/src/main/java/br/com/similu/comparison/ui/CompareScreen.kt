@@ -1,4 +1,6 @@
 package br.com.similu.comparison.ui
+import br.com.similu.ui.theme.SimIluSeriesA
+import br.com.similu.ui.theme.SimIluSeriesB
 import br.com.similu.ui.SimIluActionButton
 import br.com.similu.ui.SimIluIconButton
 import br.com.similu.ui.SimIluChip
@@ -353,7 +355,7 @@ private fun LuminairePickerCard(
             CompactField("Fator de fluxo", flux, onFlux)
             CompactField("MF", mf, onMf)
             if (power.toDecimalOrNull() == null || power.toDecimalOrNull() == 0.0) {
-                Text("Informe a potência para calcular lm/W.", color = Color(0xFFFFC66D), fontSize = 12.sp)
+                Text("Informe a potência para calcular lm/W.", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Rotação $rotation°", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -490,6 +492,7 @@ private fun PerformanceRadar(a: br.com.similu.photometry.ComparisonIndicators, b
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("RADAR DE DESEMPENHO • MELHOR ENTRE A E B = 100%", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+            val outlineColor = MaterialTheme.colorScheme.outline
             Canvas(Modifier.fillMaxWidth().height(230.dp)) {
                 val center = androidx.compose.ui.geometry.Offset(size.width/2f,size.height/2f)
                 val radius = minOf(size.width,size.height)*.39f
@@ -500,7 +503,7 @@ private fun PerformanceRadar(a: br.com.similu.photometry.ComparisonIndicators, b
                         val p=androidx.compose.ui.geometry.Offset(center.x+radius*ring/4f*kotlin.math.cos(angle).toFloat(),center.y+radius*ring/4f*kotlin.math.sin(angle).toFloat())
                         if(i==0)path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y)
                     }
-                    path.close(); drawPath(path,Color(0xFF526078),style=Stroke(0.7.dp.toPx()))
+                    path.close(); drawPath(path,outlineColor,style=Stroke(0.7.dp.toPx()))
                     drawValueLabel("${ring * 25}%", center.x + radius * ring / 4f + 2.dp.toPx(), center.y - 2.dp.toPx(), android.graphics.Color.LTGRAY, 8f)
                 }
                 fun polygon(values:List<Double>, color:Color) {
@@ -512,11 +515,11 @@ private fun PerformanceRadar(a: br.com.similu.photometry.ComparisonIndicators, b
                     }
                     path.close(); drawPath(path,color.copy(alpha=.18f)); drawPath(path,color,style=Stroke(2.dp.toPx()))
                 }
-                polygon(valuesA,Color(0xFFFF3B30)); polygon(valuesB,Color(0xFF0A84FF))
+                polygon(valuesA,SimIluSeriesA); polygon(valuesB,SimIluSeriesB)
             }
             Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text("A • vermelho",color=Color(0xFFFF3B30),fontSize=12.sp)
-                Text("B • azul",color=Color(0xFF0A84FF),fontSize=12.sp)
+                Text("Série A",color=Color(0xFFFF3B30),fontSize=12.sp)
+                Text("Série B",color=Color(0xFF0A84FF),fontSize=12.sp)
             }
             names.forEachIndexed { i,name -> Text("$name: A ${(valuesA[i]*100).toInt()}% • B ${(valuesB[i]*100).toInt()}%",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp) }
         }
@@ -682,7 +685,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             }
             if (state.map3dExpanded) {
                 Dialog(onDismissRequest = { vm.update { it.copy(map3dExpanded = false) } }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                    Surface(Modifier.fillMaxSize(), color = Color(0xFF080D17)) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         RoadMap3DHost(
                             modifier = Modifier.fillMaxSize(),
                             yaw = state.cameraYaw, pitch = state.cameraPitch, distance = state.cameraDistance,
@@ -1348,11 +1351,11 @@ private fun DialuxLegend(logarithmic: Boolean = false) {
 @Composable
 private fun DifferenceLegend() {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(12.dp).background(Color(0xFF1769D2)))
+        Box(Modifier.size(12.dp).background(SimIluSeriesA))
         Text("A menor", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         Box(Modifier.size(12.dp).background(Color.White))
         Text("Igual", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        Box(Modifier.size(12.dp).background(Color(0xFFD62828)))
+        Box(Modifier.size(12.dp).background(SimIluSeriesB))
         Text("A maior", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     }
 }
@@ -1545,10 +1548,10 @@ private fun HeatmapDifferenceCanvas(
 }
 @Composable
 private fun MapRenderFailureCard() {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1D24)), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
         Text(
             "Não foi possível renderizar o mapa. Tente alternar a visualização ou reabrir a seção Via.",
-            color = Color(0xFFFFC6C6), fontSize = 12.sp, modifier = Modifier.padding(10.dp)
+            color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(10.dp)
         )
     }
 }

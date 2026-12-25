@@ -8,6 +8,8 @@ import br.com.similu.ui.SimIluSegmentedBar
 import br.com.similu.ui.SimIluSegmentOption
 import br.com.similu.ui.theme.SimIluTypography
 import br.com.similu.ui.theme.SimIluShapes
+import br.com.similu.ui.theme.SimIluSeriesA
+import br.com.similu.ui.theme.SimIluSeriesB
 import br.com.similu.ui.theme.simIluColorScheme
 
 import android.Manifest
@@ -391,8 +393,8 @@ class MainActivity : ComponentActivity() {
     @Composable private fun PolarPhotometryChart(ies: Photometry) {
         br.com.similu.photometry.ui.PolarPhotometryChart(
             listOf(
-                br.com.similu.photometry.ui.PolarCurve("C0–C180", ies, 0.0, 180.0, Color(0xFFD32F2F)),
-                br.com.similu.photometry.ui.PolarCurve("C90–C270", ies, 90.0, 270.0, Color(0xFF1565C0), dashed = true)
+                br.com.similu.photometry.ui.PolarCurve("C0–C180", ies, 0.0, 180.0, SimIluSeriesA),
+                br.com.similu.photometry.ui.PolarCurve("C90–C270", ies, 90.0, 270.0, SimIluSeriesB, dashed = true)
             )
         )
     }
