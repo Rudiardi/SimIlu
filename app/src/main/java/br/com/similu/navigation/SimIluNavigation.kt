@@ -101,7 +101,14 @@ fun SimIluGlyph(glyph: Int, tint: Color, filled: Boolean = false, modifier: Modi
         val cx = size.width / 2f
         val cy = size.height / 2f
         when (glyph) {
-            21 -> {\n                drawLine(tint, Offset(size.width*.12f,size.height*.88f), Offset(size.width*.12f,size.height*.12f), sw, StrokeCap.Round)\n                drawLine(tint, Offset(size.width*.12f,size.height*.88f), Offset(size.width*.92f,size.height*.88f), sw, StrokeCap.Round)\n                drawLine(tint, Offset(size.width*.22f,size.height*.72f), Offset(size.width*.43f,size.height*.52f), sw, StrokeCap.Round)\n                drawLine(tint, Offset(size.width*.43f,size.height*.52f), Offset(size.width*.62f,size.height*.62f), sw, StrokeCap.Round)\n                drawLine(tint, Offset(size.width*.62f,size.height*.62f), Offset(size.width*.88f,size.height*.22f), sw, StrokeCap.Round)\n            }\n            0 -> {
+            21 -> {
+                drawLine(tint, Offset(size.width*.12f,size.height*.88f), Offset(size.width*.12f,size.height*.12f), sw, StrokeCap.Round)
+                drawLine(tint, Offset(size.width*.12f,size.height*.88f), Offset(size.width*.92f,size.height*.88f), sw, StrokeCap.Round)
+                drawLine(tint, Offset(size.width*.22f,size.height*.72f), Offset(size.width*.43f,size.height*.52f), sw, StrokeCap.Round)
+                drawLine(tint, Offset(size.width*.43f,size.height*.52f), Offset(size.width*.62f,size.height*.62f), sw, StrokeCap.Round)
+                drawLine(tint, Offset(size.width*.62f,size.height*.62f), Offset(size.width*.88f,size.height*.22f), sw, StrokeCap.Round)
+            }
+            0 -> {
                 val pole = Path().apply { moveTo(size.width*.25f,size.height*.91f); lineTo(size.width*.25f,size.height*.28f); lineTo(size.width*.55f,size.height*.28f); lineTo(size.width*.70f,size.height*.18f) }
                 drawPath(pole, tint, style = stroke)
                 val head = Path().apply { moveTo(size.width*.55f,size.height*.28f); lineTo(size.width*.87f,size.height*.28f); lineTo(size.width*.91f,size.height*.35f); lineTo(size.width*.67f,size.height*.35f); close() }
