@@ -25,12 +25,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.similu.measurement.MeasurementEngine
 import br.com.similu.navigation.MeasurementViewModel
 
-private val Bg = Color(0xFF0A1020)
-private val CardBg = Color(0xFF121D31)
-private val Aqua = Color(0xFF42D9D0)
-private val Muted = Color(0xFF9AA9C2)
-private val Txt = Color(0xFFF3F6FF)
-
 @Composable
 fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
     val state by vm.state.collectAsState()

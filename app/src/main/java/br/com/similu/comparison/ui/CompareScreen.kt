@@ -67,12 +67,6 @@ import kotlinx.coroutines.withContext
 import androidx.compose.foundation.lazy.LazyColumn
 import java.util.Locale
 
-private val Bg = Color(0xFF0A1020)
-private val CardBg = Color(0xFF121D31)
-private val Aqua = Color(0xFF42D9D0)
-private val Muted = Color(0xFF9AA9C2)
-private val Txt = Color(0xFFF3F6FF)
-
 private data class ProfilesDerived(
     val a: br.com.similu.photometry.ProfileSeries,
     val b: br.com.similu.photometry.ProfileSeries,
