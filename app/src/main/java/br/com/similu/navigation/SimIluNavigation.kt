@@ -30,7 +30,8 @@ enum class SimIluTab(val label: String, val glyph: Int, val description: String)
     SIMULACAO("Simulação", 0, "Aba Simulação"),
     COMPARAR("Comparar", 1, "Aba Comparar"),
     MEDICAO("Medição", 2, "Aba Medição"),
-    AJUSTES("Ajustes", 3, "Aba Ajustes")
+    AJUSTES("Ajustes", 3, "Aba Ajustes"),
+    DESEMPENHO("Desempenho 📊", 21, "Análise de desempenho luminotécnico")
 }
 
 @Composable
@@ -94,13 +95,13 @@ private fun NavigationRail(selected: SimIluTab, onSelected: (SimIluTab) -> Unit)
 @Composable
 fun SimIluGlyph(glyph: Int, tint: Color, filled: Boolean = false, modifier: Modifier = Modifier.size(24.dp)) {
     val surfaceColor = MaterialTheme.colorScheme.surface
-    Canvas(modifier.semantics { contentDescription = when (glyph) { 0 -> "Poste de iluminação"; 1 -> "Comparação de colunas"; 2 -> "Régua de medição"; else -> "Engrenagem de ajustes" } }) {
+    Canvas(modifier.semantics { contentDescription = when (glyph) { 0 -> "Poste de iluminação"; 1 -> "Comparação de colunas"; 2 -> "Régua de medição"; 21 -> "Gráfico de desempenho"; else -> "Engrenagem de ajustes" } }) {
         val sw = 1.8.dp.toPx()
         val stroke = Stroke(sw, cap = StrokeCap.Round)
         val cx = size.width / 2f
         val cy = size.height / 2f
         when (glyph) {
-            0 -> {
+            21 -> {\n                drawLine(tint, Offset(size.width*.12f,size.height*.88f), Offset(size.width*.12f,size.height*.12f), sw, StrokeCap.Round)\n                drawLine(tint, Offset(size.width*.12f,size.height*.88f), Offset(size.width*.92f,size.height*.88f), sw, StrokeCap.Round)\n                drawLine(tint, Offset(size.width*.22f,size.height*.72f), Offset(size.width*.43f,size.height*.52f), sw, StrokeCap.Round)\n                drawLine(tint, Offset(size.width*.43f,size.height*.52f), Offset(size.width*.62f,size.height*.62f), sw, StrokeCap.Round)\n                drawLine(tint, Offset(size.width*.62f,size.height*.62f), Offset(size.width*.88f,size.height*.22f), sw, StrokeCap.Round)\n            }\n            0 -> {
                 val pole = Path().apply { moveTo(size.width*.25f,size.height*.91f); lineTo(size.width*.25f,size.height*.28f); lineTo(size.width*.55f,size.height*.28f); lineTo(size.width*.70f,size.height*.18f) }
                 drawPath(pole, tint, style = stroke)
                 val head = Path().apply { moveTo(size.width*.55f,size.height*.28f); lineTo(size.width*.87f,size.height*.28f); lineTo(size.width*.91f,size.height*.35f); lineTo(size.width*.67f,size.height*.35f); close() }
