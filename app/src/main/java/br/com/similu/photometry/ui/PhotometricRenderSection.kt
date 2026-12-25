@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -29,10 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private val RenderCard = Color(0xFF121D31)
-private val RenderText = Color(0xFFF3F6FF)
-private val RenderMuted = Color(0xFF9AA9C2)
-private val RenderAccent = Color(0xFF42D9D0)
 
 private data class RenderBitmaps(
     val a: androidx.compose.ui.graphics.ImageBitmap,
@@ -41,13 +38,17 @@ private data class RenderBitmaps(
 
 @Composable
 fun PhotometricRenderSection(state: CompareTabState) {
+    val renderCard = MaterialTheme.colorScheme.surface
+    val renderText = MaterialTheme.colorScheme.onSurface
+    val renderMuted = MaterialTheme.colorScheme.onSurfaceVariant
+    val renderAccent = MaterialTheme.colorScheme.primary
     val a = state.iesA
     val b = state.iesB
     if (a == null || b == null) {
-        Card(colors = CardDefaults.cardColors(containerColor = RenderCard)) {
+        Card(colors = CardDefaults.cardColors(containerColor = renderCard)) {
             Column(Modifier.padding(16.dp)) {
-                Text("Prévia renderizada", color = RenderAccent, fontSize = 12.sp)
-                Text("Importe as duas fotometrias IES para comparar a forma dos fachos.", color = RenderMuted, fontSize = 12.sp)
+                Text("Prévia renderizada", color = renderAccent, fontSize = 12.sp)
+                Text("Importe as duas fotometrias IES para comparar a forma dos fachos.", color = renderMuted, fontSize = 12.sp)
             }
         }
         return
@@ -93,9 +94,9 @@ fun PhotometricRenderSection(state: CompareTabState) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = RenderCard)) {
+        Card(colors = CardDefaults.cardColors(containerColor = renderCard)) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("PLANO DE PROJEÇÃO", color = RenderAccent, fontSize = 12.sp)
+                Text("PLANO DE PROJEÇÃO", color = renderAccent, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PreviewChoice("Piso", plane == PreviewPlane.FLOOR) { plane = PreviewPlane.FLOOR }
                     PreviewChoice("Parede", plane == PreviewPlane.WALL) { plane = PreviewPlane.WALL }
@@ -105,15 +106,15 @@ fun PhotometricRenderSection(state: CompareTabState) {
                 PreviewSlider("Distância", wallDistance, 1.0f..20.0f, "%.1f m", enabled = plane == PreviewPlane.WALL) { wallDistance = it }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Exposição comum", color = RenderText, fontSize = 12.sp)
-                        Text(if (commonExposure) "A e B usam o mesmo Eref" else "Cada imagem usa seu próprio Eref", color = RenderMuted, fontSize = 12.sp)
+                        Text("Exposição comum", color = renderText, fontSize = 12.sp)
+                        Text(if (commonExposure) "A e B usam o mesmo Eref" else "Cada imagem usa seu próprio Eref", color = renderMuted, fontSize = 12.sp)
                     }
                     Switch(checked = commonExposure, onCheckedChange = { commonExposure = it })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Cortina A | B", color = RenderText, fontSize = 12.sp)
-                        Text("Divisor arrastável sobre as duas imagens", color = RenderMuted, fontSize = 12.sp)
+                        Text("Cortina A | B", color = renderText, fontSize = 12.sp)
+                        Text("Divisor arrastável sobre as duas imagens", color = renderMuted, fontSize = 12.sp)
                     }
                     Switch(checked = curtainEnabled, onCheckedChange = { curtainEnabled = it })
                 }
@@ -121,27 +122,27 @@ fun PhotometricRenderSection(state: CompareTabState) {
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("PRÉVIA 192 × 192", color = RenderAccent, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text("PRÉVIA 192 × 192", color = renderAccent, fontSize = 12.sp, modifier = Modifier.weight(1f))
             Text(if (plane == PreviewPlane.FLOOR) "Piso horizontal" else "Parede vertical • d=" + String.format(Locale.US, "%.1f", wallDistance) + " m",
-                color = RenderMuted, fontSize = 12.sp)
+                color = renderMuted, fontSize = 12.sp)
         }
 
         if (bitmaps == null || grids == null) {
-            Text("Calculando prévias fotométricas…", color = RenderMuted, fontSize = 12.sp)
+            Text("Calculando prévias fotométricas…", color = renderMuted, fontSize = 12.sp)
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
                 if (!curtainEnabled) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("A • " + state.nameA, color = RenderText, fontSize = 12.sp, maxLines = 1)
+                        Text("A • " + state.nameA, color = renderText, fontSize = 12.sp, maxLines = 1)
                         Image(bitmaps!!.a, "Prévia fotométrica A", Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(7.dp)))
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("B • " + state.nameB, color = RenderText, fontSize = 12.sp, maxLines = 1)
+                        Text("B • " + state.nameB, color = renderText, fontSize = 12.sp, maxLines = 1)
                         Image(bitmaps!!.b, "Prévia fotométrica B", Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(7.dp)))
                     }
                 } else {
                     Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("A à esquerda • B à direita", color = RenderText, fontSize = 12.sp)
+                        Text("A à esquerda • B à direita", color = renderText, fontSize = 12.sp)
                         Slider(value = curtain, onValueChange = { curtain = it }, valueRange = 0.05f..0.95f)
                         Canvas(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(7.dp))
                             .pointerInput(Unit) {
@@ -162,19 +163,19 @@ fun PhotometricRenderSection(state: CompareTabState) {
                     }
                 }
                 Column(Modifier.width(40.dp).height(192.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(maxLux.toLuxLabel() + " lx", color = RenderMuted, fontSize = 12.sp)
+                    Text(maxLux.toLuxLabel() + " lx", color = renderMuted, fontSize = 12.sp)
                     Spacer(Modifier.height(2.dp))
                     Box(Modifier.width(13.dp).weight(1f).background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFF4DC), Color.Black))))
                     Spacer(Modifier.height(2.dp))
-                    Text("0 lx", color = RenderMuted, fontSize = 12.sp)
+                    Text("0 lx", color = renderMuted, fontSize = 12.sp)
                 }
             }
             Text("Emax A: " + grids!!.first.maximumLux.toLuxLabel() + " lx • Emax B: " + grids!!.second.maximumLux.toLuxLabel() + " lx",
-                color = RenderAccent, fontSize = 12.sp)
+                color = renderAccent, fontSize = 12.sp)
             Text(if (commonExposure) "Exposição comum: Eref = maior Emax entre A e B."
                 else "Exposição individual: cada imagem é normalizada pelo próprio Emax.",
-                color = RenderMuted, fontSize = 12.sp)
+                color = renderMuted, fontSize = 12.sp)
         }
     }
 }
@@ -191,8 +192,8 @@ private fun PreviewSlider(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = RenderText, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(String.format(Locale.US, format, value), color = RenderAccent, fontSize = 12.sp)
+            Text(label, color = renderText, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(String.format(Locale.US, format, value), color = renderAccent, fontSize = 12.sp)
         }
         Slider(value = value, onValueChange = onValueChange, valueRange = range, enabled = enabled)
     }

@@ -46,8 +46,11 @@ fun PolarPhotometryChart(
     modifier: Modifier = Modifier,
     title: String = "CURVA FOTOMÉTRICA POLAR"
 ) {
-    val textColor = Color(0xFF202124)
-    val mutedColor = Color(0xFF5F6368)
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val ringColor = MaterialTheme.colorScheme.outline
+    val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val pointColor = MaterialTheme.colorScheme.primary
     val plotDataState = produceState<Triple<List<PolarCurve>, List<Pair<List<Double>, List<Double>>>, Double>?>(null, curves) {
         value = withContext(Dispatchers.Default) {
             val sampled = curves.map { curve ->
@@ -68,7 +71,7 @@ fun PolarPhotometryChart(
         return
     }
     val data = plotData
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, color = textColor, fontSize = 12.sp)
             Text(if (curves.all { it.normalizedCdPerKlm }) "Intensidade luminosa • cd/klm" else "Intensidade luminosa • cd", color = mutedColor, fontSize = 12.sp)
@@ -95,7 +98,7 @@ fun PolarPhotometryChart(
                     val y = cy + radius * cos(a).toFloat()
                     drawLine(axisColor.copy(alpha = 0.65f), androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(x, y), 0.75.dp.toPx())
                 }
-                drawCircle(Color(0xFF374151), 2.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
+                drawCircle(pointColor, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
                 curves.forEachIndexed { index, curve ->
                     fun drawCurve(values: List<Double>, left: Boolean) {
                         val path = Path()
@@ -114,7 +117,7 @@ fun PolarPhotometryChart(
                     drawCurve(data.first[index].second, true)
                 }
                 val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = textColor.toArgb(); textSize = 9.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER
+                    color = textColor.toArgb(); textSize = 12.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER
                 }
                 val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     color = android.graphics.Color.rgb(48,57,66); textSize = 9.dp.toPx(); textAlign = android.graphics.Paint.Align.LEFT

@@ -35,14 +35,16 @@ private val A0 = SimIluSeriesA
 private val A90 = SimIluSeriesA
 private val B0 = SimIluSeriesB
 private val B90 = SimIluSeriesB
-private val Panel = Color(0xFF121D31)
-private val WhiteText = Color(0xFFF3F6FF)
-private val MutedText = Color(0xFF9AA9C2)
 
 private data class Trace(val name: String, val color: Color, val c: Double, val dashed: Boolean, val visible: Boolean)
 
 @Composable
 fun AdvancedPhotometricCurves(a: Photometry, b: Photometry, mountingHeight: Double, modifier: Modifier = Modifier) {
+    val panel = MaterialTheme.colorScheme.surface
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val accentColor = MaterialTheme.colorScheme.primary
+    val outlineColor = MaterialTheme.colorScheme.outline
     var a0 by remember { mutableStateOf(true) }
     var a90 by remember { mutableStateOf(true) }
     var b0 by remember { mutableStateOf(true) }
@@ -102,11 +104,11 @@ fun AdvancedPhotometricCurves(a: Photometry, b: Photometry, mountingHeight: Doub
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("DIAGRAMA POLAR", color = WhiteText, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { options = true }) { Text("Opções", color = Color(0xFF42D9D0), fontSize = 12.sp) }
+                    Text("DIAGRAMA POLAR", color = textColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { options = true }) { Text("Opções", color = accentColor, fontSize = 12.sp) }
                     DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
                         DropdownMenuItem(text = { Text(if (smooth) "Desativar suavização" else "Suavizar (0,5°)") }, onClick = { smooth = !smooth })
                         DropdownMenuItem(text = { Text(if (aa) "Desativar antialiasing" else "Ativar antialiasing") }, onClick = { aa = !aa })
@@ -133,7 +135,7 @@ fun AdvancedPhotometricCurves(a: Photometry, b: Photometry, mountingHeight: Doub
                         cursorGamma = g; cursorSide = side
                     }
                     Text("γ = " + cursorGamma.roundToInt() + "° • " + if (cursorSide > 0) "C0/C90" else "C180/C270",
-                        color = MutedText, fontSize = 12.sp)
+                        color = mutedColor, fontSize = 12.sp)
                     traces.forEachIndexed { index, trace ->
                         if (trace.visible) {
                             val c = if (index % 2 == 0) { if (cursorSide > 0) 0.0 else 180.0 } else { if (cursorSide > 0) 90.0 else 270.0 }
@@ -142,36 +144,36 @@ fun AdvancedPhotometricCurves(a: Photometry, b: Photometry, mountingHeight: Doub
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Box(Modifier.width(14.dp).height(3.dp).background(trace.color))
                                 Text(trace.name + ": " + (p.intensity(c, cursorGamma.toDouble()) * factor).roundToInt() +
-                                    if (normalized) " cd/klm" else " cd", color = WhiteText, fontSize = 12.sp)
+                                    if (normalized) " cd/klm" else " cd", color = textColor, fontSize = 12.sp)
                             }
                         }
                     }
-                } else Text("Calculando curvas…", color = MutedText, fontSize = 12.sp)
+                } else Text("Calculando curvas…", color = mutedColor, fontSize = 12.sp)
                 Text("γ 0° nadir (baixo) • 90° horizontal • 180° zênite • escala radial 1–2–5",
-                    color = MutedText, fontSize = 12.sp)
+                    color = mutedColor, fontSize = 12.sp)
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("PLANOS C E DISTRIBUIÇÃO HORIZONTAL", color = WhiteText, fontSize = 12.sp)
+                Text("PLANOS C E DISTRIBUIÇÃO HORIZONTAL", color = textColor, fontSize = 12.sp)
                 Text("Plano adicional C = " + cPlane.roundToInt() + "°", color = Color(0xFF42D9D0), fontSize = 12.sp)
                 Slider(value = cPlane, onValueChange = { cPlane = (it / 5f).roundToInt() * 5f }, valueRange = 0f..360f, steps = 71)
-                Text("Ângulo γ fixo = " + gammaPlane.roundToInt() + "°", color = WhiteText, fontSize = 12.sp)
+                Text("Ângulo γ fixo = " + gammaPlane.roundToInt() + "°", color = textColor, fontSize = 12.sp)
                 Slider(value = gammaPlane, onValueChange = { gammaPlane = it.roundToInt().toFloat() }, valueRange = 0f..180f, steps = 179)
-                Text("I × γ • plano C selecionado", color = WhiteText, fontSize = 12.sp)
+                Text("I × γ • plano C selecionado", color = textColor, fontSize = 12.sp)
                 CartesianPlot(listOf(a, b).map { p -> (0..180).map { g -> g.toDouble() to p.intensity(cPlane.toDouble(), g.toDouble()) * scale(p, normalized) } },
                     listOf(A0, B0), normalized)
-                Text("I × C • γ selecionado", color = WhiteText, fontSize = 12.sp)
+                Text("I × C • γ selecionado", color = textColor, fontSize = 12.sp)
                 CartesianPlot(listOf(a, b).map { p -> (0..360 step 5).map { c -> c.toDouble() to p.intensity(c.toDouble(), gammaPlane.toDouble()) * scale(p, normalized) } },
                     listOf(A0, B0), normalized)
             }
         }
 
         if (iso != null) {
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(12.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("DIAGRAMA DE ISOCANDELA", color = WhiteText, fontSize = 12.sp)
+                    Text("DIAGRAMA DE ISOCANDELA", color = textColor, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FilterChip(selected = isoProjection == 0, onClick = { isoProjection = 0 }, label = { Text("Projeção no solo", fontSize = 12.sp) })
                         FilterChip(selected = isoProjection == 1, onClick = { isoProjection = 1 }, label = { Text("C × γ", fontSize = 12.sp) })
@@ -180,7 +182,7 @@ fun AdvancedPhotometricCurves(a: Photometry, b: Photometry, mountingHeight: Doub
                     }
                     IsocandelaMap(iso!!, mountingHeight, isoProjection, isoOverlay, normalized)
                     Text("γ ≤ 80° • h = " + String.format("%.1f", mountingHeight) + " m • escala " +
-                        if (normalized) "cd/klm" else "cd", color = MutedText, fontSize = 12.sp)
+                        if (normalized) "cd/klm" else "cd", color = mutedColor, fontSize = 12.sp)
                 }
             }
         }
@@ -218,10 +220,10 @@ private fun PolarPlot(
     }) {
         val cx = size.width / 2f; val cy = size.height / 2f
         val radius = min(size.width * .43f, size.height * .39f)
-        val ringColor = Color(0xFF65748B)
+        val ringColor = outlineColor
         val native = drawContext.canvas.nativeCanvas
         val labelPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-            color = WhiteText.toArgb(); textSize = 12.sp.toPx(); textAlign = NativePaint.Align.CENTER
+            color = textColor.toArgb(); textSize = 12.sp.toPx(); textAlign = NativePaint.Align.CENTER
         }
         var ring = step
         while (ring <= peak * 1.0001) {
@@ -270,11 +272,11 @@ private fun PolarPlot(
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("C180 / C270", color = MutedText, fontSize = 12.sp)
-        Text("C0 / C90", color = MutedText, fontSize = 12.sp)
+        Text("C180 / C270", color = mutedColor, fontSize = 12.sp)
+        Text("C0 / C90", color = mutedColor, fontSize = 12.sp)
     }
     Text("Imax " + peak.roundToInt() + (if (normalized) " cd/klm" else " cd") + " • passo radial " + step.roundToInt(),
-        color = MutedText, fontSize = 12.sp)
+        color = mutedColor, fontSize = 12.sp)
 }
 
 @Composable
@@ -297,7 +299,7 @@ private fun CartesianPlot(series: List<List<Pair<Double, Double>>>, colors: List
         }
     }
     Text("Imax " + peak.roundToInt() + (if (normalized) " cd/klm" else " cd") + " • A vermelho • B azul",
-        color = MutedText, fontSize = 12.sp)
+        color = mutedColor, fontSize = 12.sp)
 }
 
 @Composable
@@ -348,19 +350,19 @@ private fun IsocandelaMap(data: List<List<Triple<Double, Double, Double>>>, heig
     selected?.let {
         Text("x=" + String.format("%.1f", it.first) + " m • y=" + String.format("%.1f", it.second) +
             " m • I=" + it.third.roundToInt() + (if (normalized) " cd/klm" else " cd"),
-            color = WhiteText, fontSize = 12.sp)
+            color = textColor, fontSize = 12.sp)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(if (mode == 0) "−" + (height * tan(Math.toRadians(80.0))).roundToInt() + " m" else "C0°", color = MutedText, fontSize = 12.sp)
-        Text(if (mode == 0) "Origem" else "γ 0–80°", color = MutedText, fontSize = 12.sp)
-        Text(if (mode == 0) "+" + (height * tan(Math.toRadians(80.0))).roundToInt() + " m" else "C360°", color = MutedText, fontSize = 12.sp)
+        Text(if (mode == 0) "−" + (height * tan(Math.toRadians(80.0))).roundToInt() + " m" else "C0°", color = mutedColor, fontSize = 12.sp)
+        Text(if (mode == 0) "Origem" else "γ 0–80°", color = mutedColor, fontSize = 12.sp)
+        Text(if (mode == 0) "+" + (height * tan(Math.toRadians(80.0))).roundToInt() + " m" else "C360°", color = mutedColor, fontSize = 12.sp)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         (0..5).forEach { i -> Box(Modifier.weight(1f).height(7.dp).background(heat(i / 5.0))) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("0 " + (if (normalized) "cd/klm" else "cd"), color = MutedText, fontSize = 12.sp)
-        Text("Imax " + maxValue.roundToInt() + (if (normalized) " cd/klm" else " cd"), color = MutedText, fontSize = 12.sp)
+        Text("0 " + (if (normalized) "cd/klm" else "cd"), color = mutedColor, fontSize = 12.sp)
+        Text("Imax " + maxValue.roundToInt() + (if (normalized) " cd/klm" else " cd"), color = mutedColor, fontSize = 12.sp)
     }
 }
 
