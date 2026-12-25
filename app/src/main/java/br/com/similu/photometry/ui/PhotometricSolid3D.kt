@@ -93,7 +93,7 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D31)), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("SÓLIDO FOTOMÉTRICO • I(C, γ)", color = Color(0xFFF3F6FF), fontSize = 11.sp)
+                Text("SÓLIDO FOTOMÉTRICO • I(C, γ)", color = Color(0xFFF3F6FF), fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     SolidModeChip("Aramado", mode == SolidMode.WIREFRAME) { mode = SolidMode.WIREFRAME }
                     SolidModeChip("Superfície", mode == SolidMode.SHADED) { mode = SolidMode.SHADED }
@@ -101,14 +101,14 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                     SolidModeChip("Separar", mode == SolidMode.SIDE_BY_SIDE) { mode = SolidMode.SIDE_BY_SIDE }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Escala comum A/B", color = Color(0xFFCAD5E5), fontSize = 9.sp, modifier = Modifier.weight(1f))
+                    Text("Escala comum A/B", color = Color(0xFFCAD5E5), fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Switch(checked = commonScale, onCheckedChange = { commonScale = it })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick = { yaw = 35f; pitch = 28f; zoom = 1f }) { Text("Reiniciar", fontSize = 9.sp) }
-                    OutlinedButton(onClick = { yaw = 0f; pitch = 88f }) { Text("Planta", fontSize = 9.sp) }
-                    OutlinedButton(onClick = { yaw = 0f; pitch = 0f }) { Text("Frente", fontSize = 9.sp) }
-                    OutlinedButton(onClick = { yaw = 90f; pitch = 0f }) { Text("Lateral", fontSize = 9.sp) }
+                    OutlinedButton(onClick = { yaw = 35f; pitch = 28f; zoom = 1f }) { Text("Reiniciar", fontSize = 12.sp) }
+                    OutlinedButton(onClick = { yaw = 0f; pitch = 88f }) { Text("Planta", fontSize = 12.sp) }
+                    OutlinedButton(onClick = { yaw = 0f; pitch = 0f }) { Text("Frente", fontSize = 12.sp) }
+                    OutlinedButton(onClick = { yaw = 90f; pitch = 0f }) { Text("Lateral", fontSize = 12.sp) }
                 }
                 if (mesh == null) {
                     Box(Modifier.fillMaxWidth().height(340.dp), contentAlignment = Alignment.Center) {
@@ -146,7 +146,7 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                             Offset(centerX.toFloat(), centerY.toFloat()+20.dp.toPx()), 1.5.dp.toPx())
                         val native = drawContext.canvas.nativeCanvas
                         val axisPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-                            color = android.graphics.Color.WHITE; textSize = 9.sp.toPx(); textAlign = NativePaint.Align.CENTER
+                            color = android.graphics.Color.WHITE; textSize = 12.sp.toPx(); textAlign = NativePaint.Align.CENTER
                         }
                         native.drawText("C0°", centerX.toFloat(), (centerY-axis-5).toFloat(), axisPaint)
                         native.drawText("C180°", centerX.toFloat(), (centerY+axis+14).toFloat(), axisPaint)
@@ -218,15 +218,15 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("NADIR ↓", color = Color(0xFF42D9D0), fontSize = 8.sp)
-                        Text("A • vermelho", color = Color(0xFFFF7777), fontSize = 9.sp)
-                        if (mode != SolidMode.SHADED) Text("B • azul", color = Color(0xFF69A9FF), fontSize = 9.sp)
-                        Text("C: 10° • γ: 5°", color = Color(0xFF9AA9C2), fontSize = 9.sp)
+                        Text("NADIR ↓", color = Color(0xFF42D9D0), fontSize = 12.sp)
+                        Text("A • vermelho", color = Color(0xFFFF7777), fontSize = 12.sp)
+                        if (mode != SolidMode.SHADED) Text("B • azul", color = Color(0xFF69A9FF), fontSize = 12.sp)
+                        Text("C: 10° • γ: 5°", color = Color(0xFF9AA9C2), fontSize = 12.sp)
                     }
                     Text("Escala radial: 0 • 25 • 50 • 75 • 100% de Imax (cd/klm)",
-                        color = Color(0xFF9AA9C2), fontSize = 8.sp)
+                        color = Color(0xFF9AA9C2), fontSize = 12.sp)
                     Text("Arraste para girar • pinça para zoom • malha com 1.332 amostras por luminária",
-                        color = Color(0xFF9AA9C2), fontSize = 9.sp)
+                        color = Color(0xFF9AA9C2), fontSize = 12.sp)
                 }
             }
         }
@@ -235,5 +235,5 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
 
 @Composable
 private fun SolidModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(label, fontSize = 8.sp, maxLines = 1) })
+    FilterChip(selected = selected, onClick = onClick, label = { Text(label, fontSize = 12.sp, maxLines = 1) })
 }

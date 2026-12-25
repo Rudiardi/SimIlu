@@ -64,14 +64,14 @@ fun PolarPhotometryChart(
     val snapshot = plotDataState.value
     val plotData = snapshot?.takeIf { polarSnapshotMatches(curves, it.first) }?.let { it.second to it.third }
     if (plotData == null) {
-        Text("Calculando diagrama polar…", color = mutedColor, fontSize = 9.sp, modifier = modifier)
+        Text("Calculando diagrama polar…", color = mutedColor, fontSize = 12.sp, modifier = modifier)
         return
     }
     val data = plotData
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(title, color = textColor, fontSize = 11.sp)
-            Text(if (curves.all { it.normalizedCdPerKlm }) "Intensidade luminosa • cd/klm" else "Intensidade luminosa • cd", color = mutedColor, fontSize = 9.sp)
+            Text(title, color = textColor, fontSize = 12.sp)
+            Text(if (curves.all { it.normalizedCdPerKlm }) "Intensidade luminosa • cd/klm" else "Intensidade luminosa • cd", color = mutedColor, fontSize = 12.sp)
             Canvas(Modifier.fillMaxWidth().height(300.dp)) {
                 val w = size.width
                 val h = size.height
@@ -139,11 +139,11 @@ fun PolarPhotometryChart(
             curves.forEach { curve ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(22.dp).height(3.dp).background(curve.color))
-                    Text(curve.name, color = textColor, fontSize = 9.sp)
-                    if (curve.dashed) Text("tracejado", color = mutedColor, fontSize = 8.sp)
+                    Text(curve.name, color = textColor, fontSize = 12.sp)
+                    if (curve.dashed) Text("tracejado", color = mutedColor, fontSize = 12.sp)
                 }
             }
-            Text("γ = 0° para baixo • 90° horizontal • 180° para cima • escala radial em passos de 200", color = mutedColor, fontSize = 8.sp)
+            Text("γ = 0° para baixo • 90° horizontal • 180° para cima • escala radial em passos de 200", color = mutedColor, fontSize = 12.sp)
         }
     }
 }

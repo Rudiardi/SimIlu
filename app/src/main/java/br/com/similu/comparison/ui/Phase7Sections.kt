@@ -57,45 +57,45 @@ fun Phase7ClassificationSection(state: CompareTabState) {
             PhotometricAnalysis.analyze(a, fluxA, height, rotationA) to PhotometricAnalysis.analyze(b, fluxB, height, rotationB)
         }
     }
-    if (summaries == null) { Text("Calculando métricas fotométricas…", color = P7Muted, fontSize = 11.sp); return }
+    if (summaries == null) { Text("Calculando métricas fotométricas…", color = P7Muted, fontSize = 12.sp); return }
     val sa = summaries!!.first; val sb = summaries!!.second
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Medições calculadas a partir da distribuição angular do IES. A classificação BUG não é presumida.", color = P7Muted, fontSize = 10.sp)
+        Text("Medições calculadas a partir da distribuição angular do IES. A classificação BUG não é presumida.", color = P7Muted, fontSize = 12.sp)
         Phase7Card("FLUXO POR ZONAS DE 10°") {
-            Text("Fluxo zonal (lm) e percentual acumulado do fluxo integrado.", color = P7Muted, fontSize = 9.sp)
+            Text("Fluxo zonal (lm) e percentual acumulado do fluxo integrado.", color = P7Muted, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { LegendDot(P7A, "A"); LegendDot(P7B, "B") }
             ZoneBars(sa, sb); ZoneCumulative(sa, sb); ZoneTable(sa, sb)
         }
         Phase7Card("LCS / ZONAS TM-15") {
-            Text("Frente = C0–C180; traseira = C180–C360. Uplight integrado em todos os planos C.", color = P7Muted, fontSize = 9.sp)
+            Text("Frente = C0–C180; traseira = C180–C360. Uplight integrado em todos os planos C.", color = P7Muted, fontSize = 12.sp)
             LcsTable(sa, sb)
             Divider(color = Color(0xFF29364C))
-            Text("Zonas laterais auxiliares (não são classes BUG):", color = P7Muted, fontSize = 9.sp)
+            Text("Zonas laterais auxiliares (não são classes BUG):", color = P7Muted, fontSize = 12.sp)
             ComparisonLine("Lateral esquerda · C45–135°", sa.lateralLeftLumens, sb.lateralLeftLumens, "lm")
             ComparisonLine("Lateral direita · C225–315°", sa.lateralRightLumens, sb.lateralRightLumens, "lm")
             Text(if (sa.upperHemisphereComplete && sb.upperHemisphereComplete) "Hemisfera superior disponível nos dois arquivos."
                 else "Pelo menos um IES não contém dados suficientes acima do horizonte; UL/UH e BUG não podem ser inferidos.",
-                color = if (sa.upperHemisphereComplete && sb.upperHemisphereComplete) P7Muted else Color(0xFFFFC66D), fontSize = 9.sp)
-            Text("BUG: não classificado. A classificação só será habilitada quando a tabela oficial de limiares estiver implementada em BugThresholds.kt (R7).", color = Color(0xFFFFC66D), fontSize = 10.sp)
+                color = if (sa.upperHemisphereComplete && sb.upperHemisphereComplete) P7Muted else Color(0xFFFFC66D), fontSize = 12.sp)
+            Text("BUG: não classificado. A classificação só será habilitada quando a tabela oficial de limiares estiver implementada em BugThresholds.kt (R7).", color = Color(0xFFFFC66D), fontSize = 12.sp)
         }
         Phase7Card("TIPO IES, ALCANCE, CORTE E CÓDIGO CIE") {
             InfoMetric("Tipo IES I–V", sa.iesType ?: "N/A", sb.iesType ?: "N/A",
                 "Estimado pelo traço de meia intensidade (50% de Imax), relativo à altura de montagem. Tipos I–IV usam limites transversais 1,00 / 1,75 / 2,75 MH; Tipo V requer simetria radial. Orientação C0 considerada frente.")
             InfoMetric("Alcance longitudinal", reachText(sa), reachText(sb),
                 "Projeção no piso da direção de máxima candela, dividida pela altura de montagem (MH). Curto: 1,00–2,25 MH; médio: 2,25–3,75 MH; longo: 3,75–6,00 MH. Também são mostrados muito curto e muito longo.")
-            Text("Critério medido — A: " + sa.iesTypeMeasured, color = P7Muted, fontSize = 9.sp)
-            Text("Critério medido — B: " + sb.iesTypeMeasured, color = P7Muted, fontSize = 9.sp)
-            Text("Alcance — A: " + p7Format(sa.longitudinalReachMeasured) + " MH · B: " + p7Format(sb.longitudinalReachMeasured) + " MH", color = P7Muted, fontSize = 9.sp)
+            Text("Critério medido — A: " + sa.iesTypeMeasured, color = P7Muted, fontSize = 12.sp)
+            Text("Critério medido — B: " + sb.iesTypeMeasured, color = P7Muted, fontSize = 12.sp)
+            Text("Alcance — A: " + p7Format(sa.longitudinalReachMeasured) + " MH · B: " + p7Format(sb.longitudinalReachMeasured) + " MH", color = P7Muted, fontSize = 12.sp)
             Divider(color = Color(0xFF29364C))
             InfoMetric("Classe de corte (legada)", sa.cutoffClass, sb.cutoffClass,
                 "Critérios legados IES: Full cutoff = 0 cd acima de 90° e ≤100 cd/klm acima de 80°; Cutoff = ≤25 e ≤100; Semi-cutoff = ≤50 e ≤200; demais = Non-cutoff. Exige fluxo nominal das lâmpadas e hemisfera superior completa. O sistema foi substituído pelo LCS/BUG.")
-            Text("A: " + sa.cutoffNote, color = P7Muted, fontSize = 9.sp); Text("B: " + sb.cutoffNote, color = P7Muted, fontSize = 9.sp)
+            Text("A: " + sa.cutoffNote, color = P7Muted, fontSize = 12.sp); Text("B: " + sb.cutoffNote, color = P7Muted, fontSize = 12.sp)
             Divider(color = Color(0xFF29364C))
             InfoMetric("Código de fluxo CIE", sa.cieFluxCode, sb.cieFluxCode,
                 "N1=FC1/FC4 (cone 41,4°); N2=FC2/FC4 (60°); N3=FC3/FC4 (75,5°); N4=FC4/F (fluxo descendente/total); N5=F/fluxo nominal das lâmpadas (LOR). N5 fica indisponível em fotometria absoluta.")
         }
         Phase7Card("INTENSIDADE EM ALTOS ÂNGULOS") {
-            Text("Máxima intensidade por plano horizontal, normalizada para cd/klm.", color = P7Muted, fontSize = 9.sp)
+            Text("Máxima intensidade por plano horizontal, normalizada para cd/klm.", color = P7Muted, fontSize = 12.sp)
             listOf(70, 80, 88, 90).forEach { ComparisonLine("I" + it, sa.glareCandelaPerKlm[it], sb.glareCandelaPerKlm[it], "cd/klm") }
             Divider(color = Color(0xFF29364C)); GlareClassEditor(sa, sb)
         }
@@ -122,15 +122,15 @@ private fun GlareClassEditor(a: PhotometricSummary, b: PhotometricSummary) {
         classes.forEach { json.put(JSONObject().put("name", it.name).put("limit", it.limit)) }
         prefs.edit().putString("classes", json.toString()).apply()
     }
-    Text("Classes de intensidade definidas pelo usuário", color = P7Text, fontSize = 10.sp)
-    Text("Tabela vazia por padrão. Informe o limite superior em cd/klm; a primeira faixa que cobre a medição será aplicada.", color = P7Muted, fontSize = 9.sp)
+    Text("Classes de intensidade definidas pelo usuário", color = P7Text, fontSize = 12.sp)
+    Text("Tabela vazia por padrão. Informe o limite superior em cd/klm; a primeira faixa que cobre a medição será aplicada.", color = P7Muted, fontSize = 12.sp)
     classes.forEachIndexed { index, item ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             OutlinedTextField(item.name, { classes[index] = classes[index].copy(name = it) }, Modifier.weight(1f),
-                label = { Text("Classe") }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp))
+                label = { Text("Classe") }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp))
             OutlinedTextField(item.limit, { classes[index] = classes[index].copy(limit = it) }, Modifier.weight(1f),
                 label = { Text("Até cd/klm") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp))
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp))
             TextButton(onClick = { classes.removeAt(index) }) { Text("×", color = Color(0xFFFF8A8A)) }
         }
     }
@@ -139,10 +139,10 @@ private fun GlareClassEditor(a: PhotometricSummary, b: PhotometricSummary) {
         val limit = p7Number(item.limit, Double.NaN)
         if (item.name.isNotBlank() && limit.isFinite() && limit >= 0.0) item.name to limit else null
     }.sortedBy { it.second }
-    if (sorted.isEmpty()) Text("Sem classes configuradas — nenhuma classificação de intensidade será exibida.", color = P7Muted, fontSize = 9.sp)
+    if (sorted.isEmpty()) Text("Sem classes configuradas — nenhuma classificação de intensidade será exibida.", color = P7Muted, fontSize = 12.sp)
     else {
-        listOf("I70" to a.glareCandelaPerKlm[70], "I80" to a.glareCandelaPerKlm[80], "I88" to a.glareCandelaPerKlm[88], "I90" to a.glareCandelaPerKlm[90]).forEach { Text(it.first + " A: " + glareClass(it.second, sorted), color = P7Text, fontSize = 9.sp) }
-        listOf("I70" to b.glareCandelaPerKlm[70], "I80" to b.glareCandelaPerKlm[80], "I88" to b.glareCandelaPerKlm[88], "I90" to b.glareCandelaPerKlm[90]).forEach { Text(it.first + " B: " + glareClass(it.second, sorted), color = P7Text, fontSize = 9.sp) }
+        listOf("I70" to a.glareCandelaPerKlm[70], "I80" to a.glareCandelaPerKlm[80], "I88" to a.glareCandelaPerKlm[88], "I90" to a.glareCandelaPerKlm[90]).forEach { Text(it.first + " A: " + glareClass(it.second, sorted), color = P7Text, fontSize = 12.sp) }
+        listOf("I70" to b.glareCandelaPerKlm[70], "I80" to b.glareCandelaPerKlm[80], "I88" to b.glareCandelaPerKlm[88], "I90" to b.glareCandelaPerKlm[90]).forEach { Text(it.first + " B: " + glareClass(it.second, sorted), color = P7Text, fontSize = 12.sp) }
     }
 }
 private data class GlareClassLimit(val name: String, val limit: String)
@@ -171,36 +171,36 @@ fun Phase7UtilizationSection(state: CompareTabState) {
             UtilizationAnalysis.calculate(a, height, rotationA, widths.first, widths.second) to UtilizationAnalysis.calculate(b, height, rotationB, widths.first, widths.second)
         }
     }
-    if (results == null) { Text("Integrando a iluminância no plano…", color = P7Muted, fontSize = 11.sp); return }
+    if (results == null) { Text("Integrando a iluminância no plano…", color = P7Muted, fontSize = 12.sp); return }
     val ua = results!!.first; val ub = results!!.second
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("UF(w) = (1/Φ) · ∫₀ʷ ∫₋₂₀ʰ⁺²⁰ʰ E(x,y) dy dx. Integração numérica no plano horizontal, para uma luminária isolada.", color = P7Muted, fontSize = 10.sp)
+        Text("UF(w) = (1/Φ) · ∫₀ʷ ∫₋₂₀ʰ⁺²⁰ʰ E(x,y) dy dx. Integração numérica no plano horizontal, para uma luminária isolada.", color = P7Muted, fontSize = 12.sp)
         Phase7Card("CURVA UF × w/h") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { LegendDot(P7A, "Rua A"); LegendDot(P7B, "Rua B") }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { LegendDot(P7SideA, "Calçada A"); LegendDot(P7SideB, "Calçada B") }
             UtilizationChart(ua, ub)
-            Text("Eixo horizontal: largura integrada em múltiplos da altura de montagem (w/h).", color = P7Muted, fontSize = 9.sp)
+            Text("Eixo horizontal: largura integrada em múltiplos da altura de montagem (w/h).", color = P7Muted, fontSize = 12.sp)
         }
         Phase7Card("TABELA UF POR LARGURA") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("w/h", color = P7Muted, fontSize = 9.sp); Text("Rua A / B", color = P7Muted, fontSize = 9.sp); Text("Calçada A / B", color = P7Muted, fontSize = 9.sp)
+                Text("w/h", color = P7Muted, fontSize = 12.sp); Text("Rua A / B", color = P7Muted, fontSize = 12.sp); Text("Calçada A / B", color = P7Muted, fontSize = 12.sp)
             }
             for (i in ua.points.indices) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(p7Format(ua.points[i], 0) + "h", color = P7Text, fontSize = 10.sp)
-                    Text(p7Format(ua.streetValues[i], 4) + " / " + p7Format(ub.streetValues[i], 4), color = P7Text, fontSize = 10.sp)
-                    Text(p7Format(ua.sidewalkValues[i], 4) + " / " + p7Format(ub.sidewalkValues[i], 4), color = P7Text, fontSize = 10.sp)
+                    Text(p7Format(ua.points[i], 0) + "h", color = P7Text, fontSize = 12.sp)
+                    Text(p7Format(ua.streetValues[i], 4) + " / " + p7Format(ub.streetValues[i], 4), color = P7Text, fontSize = 12.sp)
+                    Text(p7Format(ua.sidewalkValues[i], 4) + " / " + p7Format(ub.sidewalkValues[i], 4), color = P7Text, fontSize = 12.sp)
                 }
                 if (i != ua.points.lastIndex) Divider(color = Color(0xFF29364C))
             }
         }
         Phase7Card("FATOR DE UTILIZAÇÃO DA VIA CONFIGURADA") {
-            Text("Largura da pista desde a projeção da luminária: " + p7Format(widths.first) + " m (" + p7Format(widths.first / height) + "h).", color = P7Muted, fontSize = 10.sp)
+            Text("Largura da pista desde a projeção da luminária: " + p7Format(widths.first) + " m (" + p7Format(widths.first / height) + "h).", color = P7Muted, fontSize = 12.sp)
             ComparisonLine("UF rua · A × B", ua.configuredStreetFactor, ub.configuredStreetFactor, "UF")
-            Text("Largura do lado calçada desde a projeção da luminária: " + p7Format(widths.second) + " m.", color = P7Muted, fontSize = 10.sp)
+            Text("Largura do lado calçada desde a projeção da luminária: " + p7Format(widths.second) + " m.", color = P7Muted, fontSize = 12.sp)
             ComparisonLine("UF calçada · A × B", ua.configuredSidewalkFactor, ub.configuredSidewalkFactor, "UF")
         }
-        Text("Ymax = 20h; malha de pontos médios. UF é adimensional e não varia com MF/fator de fluxo, pois esses fatores escalam E e Φ igualmente.", color = P7Muted, fontSize = 9.sp)
+        Text("Ymax = 20h; malha de pontos médios. UF é adimensional e não varia com MF/fator de fluxo, pois esses fatores escalam E e Φ igualmente.", color = P7Muted, fontSize = 12.sp)
     }
 }
 
@@ -256,7 +256,7 @@ private fun ZoneBars(a: PhotometricSummary, b: PhotometricSummary) {
                 listOf(P7A, P7B), listOf("A", "B"), "lm")
         }
         Text((0 until 18).joinToString("  •  ") { "${it * 10}–${(it + 1) * 10}°" },
-            color = P7Muted, fontSize = 6.sp)
+            color = P7Muted, fontSize = 12.sp)
     }
 }
 
@@ -280,38 +280,38 @@ private fun ZoneCumulative(a: PhotometricSummary, b: PhotometricSummary) {
         series(b.zones.map{it.percentOfLuminaireFlux}.runningFold(0.0){acc,v->acc+v}.drop(1),P7B)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("A • fluxo acumulado", color = P7A, fontSize = 8.sp)
-        Text("B • fluxo acumulado", color = P7B, fontSize = 8.sp)
+        Text("A • fluxo acumulado", color = P7A, fontSize = 12.sp)
+        Text("B • fluxo acumulado", color = P7B, fontSize = 12.sp)
     }
 }
 @Composable
 private fun ZoneTable(a: PhotometricSummary, b: PhotometricSummary) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("γ", color = P7Muted, fontSize = 9.sp); Text("A · lm", color = P7A, fontSize = 9.sp); Text("A acum.", color = P7A, fontSize = 9.sp)
-        Text("B · lm", color = P7B, fontSize = 9.sp); Text("B acum.", color = P7B, fontSize = 9.sp)
+        Text("γ", color = P7Muted, fontSize = 12.sp); Text("A · lm", color = P7A, fontSize = 12.sp); Text("A acum.", color = P7A, fontSize = 12.sp)
+        Text("B · lm", color = P7B, fontSize = 12.sp); Text("B acum.", color = P7B, fontSize = 12.sp)
     }
     a.zones.forEachIndexed { index, za ->
         val zb = b.zones[index]
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(za.gammaStartDeg.toString() + "–" + za.gammaEndDeg + "°", color = P7Text, fontSize = 9.sp)
-            Text(if (za.available) p7Format(za.fluxLumens, 1) else "—", color = P7A, fontSize = 9.sp)
-            Text(p7Format(za.cumulativeFluxLumens / a.integratedFluxLumens.coerceAtLeast(1e-12) * 100.0, 1) + "%", color = P7A, fontSize = 9.sp)
-            Text(if (zb.available) p7Format(zb.fluxLumens, 1) else "—", color = P7B, fontSize = 9.sp)
-            Text(p7Format(zb.cumulativeFluxLumens / b.integratedFluxLumens.coerceAtLeast(1e-12) * 100.0, 1) + "%", color = P7B, fontSize = 9.sp)
+            Text(za.gammaStartDeg.toString() + "–" + za.gammaEndDeg + "°", color = P7Text, fontSize = 12.sp)
+            Text(if (za.available) p7Format(za.fluxLumens, 1) else "—", color = P7A, fontSize = 12.sp)
+            Text(p7Format(za.cumulativeFluxLumens / a.integratedFluxLumens.coerceAtLeast(1e-12) * 100.0, 1) + "%", color = P7A, fontSize = 12.sp)
+            Text(if (zb.available) p7Format(zb.fluxLumens, 1) else "—", color = P7B, fontSize = 12.sp)
+            Text(p7Format(zb.cumulativeFluxLumens / b.integratedFluxLumens.coerceAtLeast(1e-12) * 100.0, 1) + "%", color = P7B, fontSize = 12.sp)
         }
     }
 }
 @Composable
 private fun LcsTable(a: PhotometricSummary, b: PhotometricSummary) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Zona", color = P7Muted, fontSize = 9.sp); Text("A · lm / %", color = P7A, fontSize = 9.sp); Text("B · lm / %", color = P7B, fontSize = 9.sp)
+        Text("Zona", color = P7Muted, fontSize = 12.sp); Text("A · lm / %", color = P7A, fontSize = 12.sp); Text("B · lm / %", color = P7B, fontSize = 12.sp)
     }
     a.lcsZones.forEachIndexed { i, za ->
         val zb = b.lcsZones[i]
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(za.code, color = P7Text, fontSize = 10.sp)
-            Text(if (za.fluxLumens != null) p7Format(za.fluxLumens, 1) + " / " + p7Format(za.percentOfLuminaireFlux, 1) + "%" else "—", color = P7A, fontSize = 9.sp)
-            Text(if (zb.fluxLumens != null) p7Format(zb.fluxLumens, 1) + " / " + p7Format(zb.percentOfLuminaireFlux, 1) + "%" else "—", color = P7B, fontSize = 9.sp)
+            Text(za.code, color = P7Text, fontSize = 12.sp)
+            Text(if (za.fluxLumens != null) p7Format(za.fluxLumens, 1) + " / " + p7Format(za.percentOfLuminaireFlux, 1) + "%" else "—", color = P7A, fontSize = 12.sp)
+            Text(if (zb.fluxLumens != null) p7Format(zb.fluxLumens, 1) + " / " + p7Format(zb.percentOfLuminaireFlux, 1) + "%" else "—", color = P7B, fontSize = 12.sp)
         }
     }
 }
@@ -319,8 +319,8 @@ private fun LcsTable(a: PhotometricSummary, b: PhotometricSummary) {
 private fun InfoMetric(label: String, a: String, b: String, explanation: String) {
     var show by remember(label) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(label, color = P7Text, fontSize = 10.sp, modifier = Modifier.weight(1f))
-        Text(a, color = P7A, fontSize = 10.sp); Text("×", color = P7Muted, fontSize = 9.sp); Text(b, color = P7B, fontSize = 10.sp)
+        Text(label, color = P7Text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text(a, color = P7A, fontSize = 12.sp); Text("×", color = P7Muted, fontSize = 12.sp); Text(b, color = P7B, fontSize = 12.sp)
         TextButton(onClick = { show = true }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text("ⓘ", color = P7A, fontSize = 12.sp) }
     }
     if (show) AlertDialog(onDismissRequest = { show = false }, confirmButton = { TextButton(onClick = { show = false }) { Text("Fechar") } },
@@ -329,24 +329,24 @@ private fun InfoMetric(label: String, a: String, b: String, explanation: String)
 @Composable
 private fun ComparisonLine(label: String, a: Double?, b: Double?, unit: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = P7Text, fontSize = 10.sp, modifier = Modifier.weight(1f))
-        Text(p7Format(a, 2) + " " + unit, color = P7A, fontSize = 10.sp); Spacer(Modifier.width(8.dp))
-        Text(p7Format(b, 2) + " " + unit, color = P7B, fontSize = 10.sp)
+        Text(label, color = P7Text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text(p7Format(a, 2) + " " + unit, color = P7A, fontSize = 12.sp); Spacer(Modifier.width(8.dp))
+        Text(p7Format(b, 2) + " " + unit, color = P7B, fontSize = 12.sp)
     }
 }
 @Composable
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(8.dp).background(color, RoundedCornerShape(50))); Text(label, color = P7Muted, fontSize = 9.sp)
+        Box(Modifier.size(8.dp).background(color, RoundedCornerShape(50))); Text(label, color = P7Muted, fontSize = 12.sp)
     }
 }
 @Composable
 private fun Phase7Card(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = P7Card), shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(title, color = P7A, fontSize = 11.sp); content()
+            Text(title, color = P7A, fontSize = 12.sp); content()
         }
     }
 }
 @Composable
-private fun Phase7Empty(title: String, message: String) { Phase7Card(title) { Text(message, color = P7Muted, fontSize = 11.sp) } }
+private fun Phase7Empty(title: String, message: String) { Phase7Card(title) { Text(message, color = P7Muted, fontSize = 12.sp) } }
