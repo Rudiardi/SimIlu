@@ -152,7 +152,7 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                         drawLine(gridColor, Offset((centerX-axis).toFloat(), centerY.toFloat()), Offset((centerX+axis).toFloat(), centerY.toFloat()), 1.dp.toPx())
                         drawLine(gridColor, Offset(centerX.toFloat(), (centerY-axis).toFloat()), Offset(centerX.toFloat(), (centerY+axis).toFloat()), 1.dp.toPx())
                         drawCircle(gridColor, 3.dp.toPx(), Offset(centerX.toFloat(), centerY.toFloat()))
-                        drawLine(Color(0xFF42D9D0), Offset(centerX.toFloat(), centerY.toFloat()+4.dp.toPx()),
+                        drawLine(accentColor, Offset(centerX.toFloat(), centerY.toFloat()+4.dp.toPx()),
                             Offset(centerX.toFloat(), centerY.toFloat()+20.dp.toPx()), 1.5.dp.toPx())
                         val native = drawContext.canvas.nativeCanvas
                         val axisPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
@@ -216,27 +216,27 @@ fun PhotometricSolid3D(a: Photometry, b: Photometry, modifier: Modifier = Modifi
                                 drawMesh(meshes.first, if (commonScale) commonRadius else maxA, SimIluSeriesA, wire = true)
                                 drawMesh(meshes.second, if (commonScale) commonRadius else maxB, SimIluSeriesB, wire = true)
                             }
-                            SolidMode.SHADED -> drawMesh(meshes.first, if (commonScale) commonRadius else maxA, Color(0xFFFF4B4B))
+                            SolidMode.SHADED -> drawMesh(meshes.first, if (commonScale) commonRadius else maxA, SimIluSeriesA)
                             SolidMode.OVERLAY -> {
                                 drawMesh(meshes.first, if (commonScale) commonRadius else maxA, SimIluSeriesA)
                                 drawMesh(meshes.second, if (commonScale) commonRadius else maxB, SimIluSeriesB)
                             }
                             SolidMode.SIDE_BY_SIDE -> {
-                                drawMesh(meshes.first, if (commonScale) commonRadius else maxA, Color(0xFFFF3B30), -size.width * .22)
-                                drawMesh(meshes.second, if (commonScale) commonRadius else maxB, Color(0xFF168BFF), size.width * .22)
+                                drawMesh(meshes.first, if (commonScale) commonRadius else maxA, SimIluSeriesA, -size.width * .22)
+                                drawMesh(meshes.second, if (commonScale) commonRadius else maxB, SimIluSeriesB, size.width * .22)
                             }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("NADIR ↓", color = Color(0xFF42D9D0), fontSize = 12.sp)
+                        Text("NADIR ↓", color = accentColor, fontSize = 12.sp)
                         Text("Série A", color = SimIluSeriesA, fontSize = 12.sp)
                         if (mode != SolidMode.SHADED) Text("Série B", color = SimIluSeriesB, fontSize = 12.sp)
                         Text("C: 10° • γ: 5°", color = mutedColor, fontSize = 12.sp)
                     }
                     Text("Escala radial: 0 • 25 • 50 • 75 • 100% de Imax (cd/klm)",
-                        color = Color(0xFF9AA9C2), fontSize = 12.sp)
+                        color = mutedColor, fontSize = 12.sp)
                     Text("Arraste para girar • pinça para zoom • malha com 1.332 amostras por luminária",
-                        color = Color(0xFF9AA9C2), fontSize = 12.sp)
+                        color = mutedColor, fontSize = 12.sp)
                 }
             }
         }

@@ -477,7 +477,7 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
         }
         if (indicatorsA.efficacyLmW == null || indicatorsB.efficacyLmW == null) {
             Text("Informe a potência de entrada de A e B para calcular lm/W, W/m², Dp e kW/km.",
-                color = Color(0xFFFFC66D), fontSize = 12.sp)
+                color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
         }
     }
 }
@@ -553,7 +553,7 @@ private fun PhotometricFileInfoPanel(a: br.com.similu.ies.Photometry, b: br.com.
                     "Ângulos: C ${p.horizontalAngles.size} • γ ${p.verticalAngles.size}"
                 )
                 lines.forEach { Text(it,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp) }
-                p.warnings.forEach { Text("⚠ $it",color=Color(0xFFFFC66D),fontSize=12.sp) }
+                p.warnings.forEach { Text("⚠ $it",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp) }
             }
         }
     }
@@ -1045,7 +1045,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                     SpanSweepChart(state.spanSweep, false, state.targetU0.toDecimalOrNull(), maxA, maxB)
                     Text(if (state.spanSweepByHeight) "Altura de montagem (m): 4–20" else "Vão entre postes (m): 10–80", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     Text((if (!sweepComplete) "Varredura incompleta — máximo ainda não validado. " else (if (state.spanSweepByHeight) "Maior altura" else "Maior vão") + " conforme metas: A " + (maxA?.toInt()?.toString() ?: "—") + " m • B " + (maxB?.toInt()?.toString() ?: "—") + " m"),
-                        color = if (sweepComplete) MaterialTheme.colorScheme.onSurface else Color(0xFFFFC66D), fontSize = 12.sp)
+                        color = if (sweepComplete) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
                     if (!state.spanSweepByHeight && maxA != null && maxB != null) {
                         val polesA = br.com.similu.photometry.ComparisonAnalytics.poleCountPerKm(state.roadConfig, maxA)
                         val polesB = br.com.similu.photometry.ComparisonAnalytics.poleCountPerKm(state.roadConfig, maxB)
@@ -1393,7 +1393,7 @@ private fun HeatmapPanel(
     val bitmap = bitmapResult?.getOrNull()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, maxLines = 1)
-        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(12.dp))
+        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
             .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
                 detectTapGestures { tap ->
                     val drawW = size.width - axisLeft - axisRight
@@ -1452,7 +1452,7 @@ private fun ComparisonMapCanvas(
     val bitmap = bitmapResult?.getOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
-        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(12.dp))
+        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
             .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
                 detectTapGestures { tap ->
                     val drawW = size.width - axisLeft - axisRight
@@ -1518,7 +1518,7 @@ private fun HeatmapDifferenceCanvas(
     }
     val bitmap = bitmapResult?.getOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(Color(0xFF080D17), RoundedCornerShape(12.dp))
+    Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
         .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
             detectTapGestures { tap ->
                 val drawW = size.width - axisLeft - axisRight

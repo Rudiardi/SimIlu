@@ -294,7 +294,7 @@ class MainActivity : ComponentActivity() {
                                 } }
                             }
                         }
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(3, MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Geometria da via", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) }
                                 Text("Arraste o controle ou digite diretamente o valor.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
@@ -322,11 +322,11 @@ class MainActivity : ComponentActivity() {
                                     FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Lateral + central") })
                                 }
                                 if (polePlacement != PolePlacement.LATERAL && (median < 0.8f || trafficDirections != 2)) {
-                                    Text(if (trafficDirections != 2) "O posteamento central exige via de mão dupla e canteiro central." else "Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = Color(0xFFFFC66D), fontSize = 12.sp)
+                                    Text(if (trafficDirections != 2) "O posteamento central exige via de mão dupla e canteiro central." else "Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
                                 }
                             }
                         }
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Parâmetros complementares", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold); Text("Somente digitação • valores padrão editáveis", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Altura do poste (m)", pole, Modifier.weight(1f), 1f..30f) { pole = it; markTextEdited() }; NumericField("Avanço (m)", outreach, Modifier.weight(1f), 0f..6f) { outreach = it; markTextEdited() } }
@@ -379,7 +379,10 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("DESEMPENHO 📊", color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SimIluGlyph(21, colors.primary)
+                Text("DESEMPENHO", color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            }
                 Text("Análise da curva fotométrica carregada na Simulação", color = colors.onSurfaceVariant, fontSize = 12.sp)
                 Text(if (ies == null) "Nenhuma curva carregada" else fileName, color = colors.primary, fontSize = 12.sp)
             }
@@ -481,7 +484,7 @@ class MainActivity : ComponentActivity() {
 
     private data class PerformanceClassResult(val name: String, val value: Double?, val minLux: Double, val minUniformity: Double)
 
-    private data class PerformanceClassResult(val name: String, val value: Double?, val minLux: Double, val minUniformity: Double)
+
 
     @Composable private fun MatrixDetailScreen(m: Metrics, ies: Photometry?, rotation: Float, refined: Boolean, busy: Boolean, onRefined: (Boolean) -> Unit, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -493,7 +496,7 @@ class MainActivity : ComponentActivity() {
             MetricPanel(m)
             if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary); Text("Atualizando a malha… a matriz anterior permanece visível.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
             if (ies != null) PolarPhotometryChart(ies)
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("MALHA DETALHADA • POR SENTIDO DE CIRCULAÇÃO", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text(if (refined) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else m.nx.toString() + " pontos transversais × " + m.ny + " pontos longitudinais (" + (if (m.directionLabels.distinct().size > 1) "10 por sentido" else "um sentido") + ").", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
@@ -507,7 +510,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) MaterialTheme.colorScheme.primary else Color(0xCC0A1020), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold) } }
+    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold) } }
 
     @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sliderChange: (Float) -> Unit, textChange: (Float) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -576,9 +579,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun MatrixLabelCell(label: String, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, accent: Boolean) {
         Canvas(Modifier.width(width).height(height)) {
-            drawRoundRect(Color(0xFF1C2B45))
+            drawRoundRect(MaterialTheme.colorScheme.surfaceVariant)
             val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (accent) android.graphics.Color.rgb(66, 217, 208) else android.graphics.Color.WHITE
+                color = (if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface).toArgb()
                 textSize = if (accent) 8.dp.toPx() else 8.dp.toPx()
                 textAlign = android.graphics.Paint.Align.CENTER
                 typeface = if (accent) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
