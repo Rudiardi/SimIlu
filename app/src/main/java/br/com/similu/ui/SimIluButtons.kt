@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,7 +42,7 @@ fun SimIluTabButton(
     val c = MaterialTheme.colorScheme
     val tint = if (!enabled) c.onSurfaceVariant.copy(alpha = .38f) else if (selected) c.primary else c.onSurfaceVariant
     Column(
-        modifier.clip(RoundedCornerShape(12.dp))
+        modifier.clip(MaterialTheme.shapes.medium)
             .background(if (selected) c.primary.copy(alpha = .10f) else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(enabled, onClick = onClick)
             .heightIn(min = SimIluSpacing.controlHeight).defaultMinSize(minWidth = SimIluSpacing.controlHeight)
@@ -97,7 +96,7 @@ fun SimIluActionButton(
         modifier = modifier.heightIn(min = 48.dp).defaultMinSize(minWidth = 48.dp)
             .semantics { contentDescription = label },
         color = if (primary) c.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-        contentColor = foreground, shape = RoundedCornerShape(12.dp),
+        contentColor = foreground, shape = MaterialTheme.shapes.medium,
         border = if (primary) null else BorderStroke(1.dp, tint.copy(alpha = if (enabled) 0.65f else 0.22f))
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = SimIluSpacing.x3, vertical = SimIluSpacing.x2),
@@ -120,7 +119,7 @@ fun SimIluIconButton(
     Surface(
         onClick = onClick, enabled = enabled,
         modifier = modifier.size(48.dp).semantics { contentDescription = description },
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = if (selected) c.primary.copy(alpha = .10f) else androidx.compose.ui.graphics.Color.Transparent,
         border = BorderStroke(1.dp, tint.copy(alpha = if (enabled) .45f else .2f))
     ) {
@@ -140,7 +139,7 @@ fun SimIluChip(
     Surface(
         onClick = onClick, enabled = enabled,
         modifier = modifier.height(48.dp).semantics { contentDescription = label },
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = if (selected) c.primary.copy(alpha = .10f) else androidx.compose.ui.graphics.Color.Transparent,
         border = BorderStroke(1.dp, tint.copy(alpha = if (enabled) .45f else .18f))
     ) {

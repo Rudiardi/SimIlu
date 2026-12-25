@@ -82,8 +82,7 @@ fun PolarPhotometryChart(
                 val cy = 22.dp.toPx()
                 val radius = min(w / 2f - 36.dp.toPx(), h - 52.dp.toPx()).coerceAtLeast(1f)
                 val scale = data.second
-                val ringColor = Color(0xFFB8C1CC)
-                val axisColor = Color(0xFF66717D)
+
                 val native = drawContext.canvas.nativeCanvas
                 val save = native.save()
                 native.clipRect(0f, 0f, w, h)
