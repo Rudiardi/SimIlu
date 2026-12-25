@@ -655,51 +655,52 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 vm.update { it.copy(show3d = true) }
             },show3d)
             if (show3d) {
-                SimIluChip("A",state.selected3dA,{vm.update{it.copy(selected3dA=true)}})
-                SimIluChip("B",!state.selected3dA,{vm.update{it.copy(selected3dA=false)}})
-                SimIluChip("Cena",!state.heat3d,{vm.update{it.copy(heat3d=false)}})
-                SimIluChip("Lux",state.heat3d,{vm.update{it.copy(heat3d=true)}})
-                TextButton(onClick = { vm.update { it.copy(map3dCompact = !it.map3dCompact) } }) {
-                    Text(if (state.map3dCompact) "Ampliar painel" else "Compactar", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                }
-                TextButton(onClick = { vm.update { it.copy(map3dExpanded = !it.map3dExpanded) } }) {
-                    Text(if (state.map3dExpanded) "Fechar tela cheia" else "Tela cheia", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                }
-            }
-        }
-        if (show3d) {
-            val selectedMetrics = if (state.selected3dA) a else b
-            val selectedName = if (state.selected3dA) state.nameA else state.nameB
-            Text("$selectedName • Em ${selectedMetrics.average.toUi()} lx • Emin ${selectedMetrics.minimum.toUi()} lx • Emax ${selectedMetrics.maximum.toUi()} lx • U₀ ${selectedMetrics.uniformity.toUi()}",
-                color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-            val updateRoadView: (RoadView) -> Unit = { view ->
-                view.setMetrics(selectedMetrics)
-                val cfg = state.roadConfig
+            val cfg = state.roadConfig
+            val camera = Triple(state.cameraYaw, state.cameraPitch, state.cameraDistance)
+            val updateGeometry: (RoadView, br.com.similu.photometry.Metrics) -> Unit = { view, metrics ->
+                view.setMetrics(metrics)
                 view.setGeometry(cfg.roadWidth.toFloat(), cfg.spacing.toFloat(), cfg.mountingHeight.toFloat(),
                     cfg.armLength.toFloat(), cfg.poleHeight.toFloat(), cfg.outreach.toFloat(),
                     cfg.sidewalkWidth.toFloat(), cfg.curbOffset.toFloat(), cfg.medianWidth.toFloat(),
                     cfg.arrangement.ordinal, cfg.lanesPerDirection, cfg.trafficDirections, cfg.polePlacement.ordinal)
-                view.setDisplayMode(false, state.heat3d)
+                view.setDisplayMode(false, true)
+            }
+            @Composable
+            fun PairViews(modifier: Modifier) {
+                Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("A • ${state.nameA}", color = SimIluSeriesA, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Em ${a.average.toUi()} lx", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        RoadMap3DHost(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            yaw = camera.first, pitch = camera.second, distance = camera.third,
+                            onCameraChanged = { v -> vm.update { it.copy(cameraYaw = v.first, cameraPitch = v.second, cameraDistance = v.third) } },
+                            update = { view -> updateGeometry(view, a) }
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("B • ${state.nameB}", color = SimIluSeriesB, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Em ${b.average.toUi()} lx", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        RoadMap3DHost(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            yaw = camera.first, pitch = camera.second, distance = camera.third,
+                            onCameraChanged = { v -> vm.update { it.copy(cameraYaw = v.first, cameraPitch = v.second, cameraDistance = v.third) } },
+                            update = { view -> updateGeometry(view, b) }
+                        )
+                    }
+                }
             }
             if (state.map3dExpanded) {
                 Dialog(onDismissRequest = { vm.update { it.copy(map3dExpanded = false) } }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        RoadMap3DHost(
-                            modifier = Modifier.fillMaxSize(),
-                            yaw = state.cameraYaw, pitch = state.cameraPitch, distance = state.cameraDistance,
-                            onCameraChanged = { camera -> vm.update { it.copy(cameraYaw = camera.first, cameraPitch = camera.second, cameraDistance = camera.third) } },
-                            update = updateRoadView
-                        )
+                        PairViews(Modifier.fillMaxSize().padding(8.dp))
                     }
                 }
             } else {
-                RoadMap3DHost(
-                    modifier = Modifier.fillMaxWidth().height(if (state.map3dCompact) 250.dp else map3dExpandedHeight),
-                    yaw = state.cameraYaw, pitch = state.cameraPitch, distance = state.cameraDistance,
-                    onCameraChanged = { camera -> vm.update { it.copy(cameraYaw = camera.first, cameraPitch = camera.second, cameraDistance = camera.third) } },
-                    update = updateRoadView
-                )
+                PairViews(Modifier.fillMaxWidth().height(if (state.map3dCompact) 250.dp else map3dExpandedHeight))
             }
+            Text("Arraste qualquer lado para girar as duas vistas. Use dois dedos para aproximar ou afastar ambas.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
         if (!show3d) {
             SimIluSegmentedBar(
@@ -777,12 +778,24 @@ private fun RoadMap3DHost(
     val context = LocalContext.current
     AndroidView(
         factory = {
-            RoadView(context).apply { setCameraState(yaw, pitch, distance) }
+            RoadView(context).apply {
+                setCameraState(yaw, pitch, distance)
+                setCameraChangedListener(onCameraChanged)
+            }
         },
         modifier = modifier,
-        update = update,
+        update = { view ->
+            val current = view.getCameraState()
+            if (kotlin.math.abs(current.first - yaw) > 0.15f ||
+                kotlin.math.abs(current.second - pitch) > 0.15f ||
+                kotlin.math.abs(current.third - distance) > 0.015f) {
+                view.setCameraState(yaw, pitch, distance)
+            }
+            update(view)
+        },
         onRelease = { view ->
             onCameraChanged(view.getCameraState())
+            view.setCameraChangedListener(null)
             view.shutdown()
         }
     )
