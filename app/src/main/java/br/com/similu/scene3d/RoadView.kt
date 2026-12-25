@@ -17,6 +17,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 class RoadView(context: Context) : GLSurfaceView(context) {
     private val renderer3d = RoadRenderer()
+    var onCameraChange: ((yaw: Float, pitch: Float, distance: Float) -> Unit)? = null
+    var onCameraCommit: ((yaw: Float, pitch: Float, distance: Float) -> Unit)? = null
     private var attached = false
     private var renderingRequested = true
     private var resumed = false
@@ -55,6 +57,8 @@ class RoadView(context: Context) : GLSurfaceView(context) {
     fun shutdown() {
         if (shutDown) return
         shutDown = true
+        onCameraChange = null
+        onCameraCommit = null
         syncRenderingLifecycle()
         renderer3d.shutdown()
     }
@@ -100,18 +104,23 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         Triple(renderer3d.yaw, renderer3d.pitch, renderer3d.distance)
 
     fun setCameraState(yaw: Float, pitch: Float, distance: Float) {
-        renderer3d.yaw = ((yaw % 360f) + 360f) % 360f
-        renderer3d.pitch = pitch.coerceIn(8f, 88f)
-        renderer3d.distance = distance.coerceIn(3f, 22f)
-        requestRender()
+        val nextYaw = ((yaw % 360f) + 360f) % 360f
+        val nextPitch = pitch.coerceIn(8f, 88f)
+        val nextDistance = distance.coerceIn(3f, 22f)
+        val changed = abs(renderer3d.yaw - nextYaw) > 1e-4f ||
+            abs(renderer3d.pitch - nextPitch) > 1e-4f ||
+            abs(renderer3d.distance - nextDistance) > 1e-4f
+        if (changed) {
+            renderer3d.yaw = nextYaw
+            renderer3d.pitch = nextPitch
+            renderer3d.distance = nextDistance
+            requestRender()
+        }
     }
 
     /** Restaura um enquadramento inicial que privilegia a leitura da via e dos postes. */
     fun resetCamera() {
-        renderer3d.yaw = 35f
-        renderer3d.pitch = 48f
-        renderer3d.distance = 7.5f
-        requestRender()
+        setCameraState(35f, 48f, 7.5f)
     }
 
     fun setThemeDark(dark: Boolean) { if (renderer3d.darkTheme != dark) { renderer3d.darkTheme = dark; requestRender() } }
@@ -122,26 +131,60 @@ class RoadView(context: Context) : GLSurfaceView(context) {
             requestRender()
         }
     }
+    fun setHeatLogarithmic(logarithmic: Boolean) {
+        if (renderer3d.heatLogarithmic != logarithmic) {
+            renderer3d.heatLogarithmic = logarithmic
+            renderer3d.invalidateHeatmap()
+            requestRender()
+        }
+    }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { lastX=e.x; lastY=e.y; dragging=true; return true }
-            MotionEvent.ACTION_POINTER_DOWN -> { lastSpan=span(e); return true }
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                lastX = e.x; lastY = e.y; dragging = true
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                lastSpan = span(e); dragging = false
+                return true
+            }
             MotionEvent.ACTION_MOVE -> {
+                var cameraChanged = false
                 if (e.pointerCount >= 2) {
-                    val now=span(e)
-                    if(lastSpan>0f && now>0f) renderer3d.distance=(renderer3d.distance*lastSpan/now).coerceIn(3f,22f)
-                    lastSpan=now
-                } else if(dragging) {
-                    val dx=e.x-lastX; val dy=e.y-lastY
-                    if(e.eventTime-e.downTime>0) {
-                        renderer3d.yaw=(renderer3d.yaw+dx*0.45f)%360f
-                        renderer3d.pitch=(renderer3d.pitch-dy*0.35f).coerceIn(8f,88f)
+                    val now = span(e)
+                    if (lastSpan > 0f && now > 0f) {
+                        renderer3d.distance = (renderer3d.distance * lastSpan / now).coerceIn(3f, 22f)
+                        cameraChanged = true
+                    }
+                    lastSpan = now
+                } else if (dragging) {
+                    val dx = e.x - lastX; val dy = e.y - lastY
+                    if (e.eventTime - e.downTime > 0 && (dx != 0f || dy != 0f)) {
+                        renderer3d.yaw = (((renderer3d.yaw + dx * 0.45f) % 360f) + 360f) % 360f
+                        renderer3d.pitch = (renderer3d.pitch - dy * 0.35f).coerceIn(8f, 88f)
+                        cameraChanged = true
                     }
                 }
-                lastX=e.x; lastY=e.y; requestRender(); return true
+                lastX = e.x; lastY = e.y
+                if (cameraChanged) {
+                    onCameraChange?.invoke(renderer3d.yaw, renderer3d.pitch, renderer3d.distance)
+                    requestRender()
+                }
+                return true
             }
-            MotionEvent.ACTION_POINTER_UP -> { lastSpan=0f; return true }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dragging=false; lastSpan=0f; return true }
+            MotionEvent.ACTION_POINTER_UP -> {
+                lastSpan = 0f; dragging = false
+                onCameraCommit?.invoke(renderer3d.yaw, renderer3d.pitch, renderer3d.distance)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                dragging = false; lastSpan = 0f
+                onCameraCommit?.invoke(renderer3d.yaw, renderer3d.pitch, renderer3d.distance)
+                return true
+            }
         }
         return true
     }
@@ -172,6 +215,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     @Volatile var topView=false
     @Volatile var darkTheme=true
     @Volatile var heatMode=false
+    @Volatile var heatLogarithmic=false
     @Volatile var metrics: Metrics?=null
     private var program=0
     private var position=0
@@ -222,6 +266,7 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         texturedLocation=GLES20.glGetUniformLocation(program,"textured")
         heatTextureIds=IntArray(2)
         heatSignature=0
+        heatMetrics=null
     }
     private fun applyBackground() { if (darkTheme) GLES20.glClearColor(0.035f,0.055f,0.09f,1f) else GLES20.glClearColor(0.96f,0.97f,0.985f,1f) }
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -394,27 +439,41 @@ private class RoadRenderer : GLSurfaceView.Renderer {
             heatMetrics = m
             val generation = ++heatGeneration
             val snapshot = m
+            val logScale = heatLogarithmic
             try {
                 heatExecutor.execute task@{
                     if (isShutdown) return@task
                     try {
                 val outW=min(2048,max(512,nx*4)); val outH=min(2048,max(512,ny*4))
                 val pixels=ByteBuffer.allocateDirect(outW*outH*4)
-                val stops=arrayOf(
-                    doubleArrayOf(0.0,0.0,0.0,0.0), doubleArrayOf(1.25,0.48,0.0,0.72),
-                    doubleArrayOf(2.5,0.0,0.10,1.0), doubleArrayOf(3.75,0.0,0.85,1.0),
-                    doubleArrayOf(5.0,0.0,0.78,0.12), doubleArrayOf(6.25,1.0,0.95,0.0),
-                    doubleArrayOf(7.5,1.0,0.42,0.0), doubleArrayOf(8.75,0.90,0.0,0.0),
-                    doubleArrayOf(10.0,1.0,1.0,1.0))
-                val lut=Array(1001) { index ->
-                    val lux=index/100.0
-                    if(lux>=10.0) intArrayOf(255,255,255) else {
-                        val i=(0 until stops.lastIndex).first { lux<=stops[it+1][0] }
-                        val a=stops[i]; val b=stops[i+1]
-                        val t=((lux-a[0])/(b[0]-a[0])).coerceIn(0.0,1.0)
-                        IntArray(3) { c -> ((a[c+1]*(1-t)+b[c+1]*t)*255).roundToInt() }
+                val palette = arrayOf(
+                    intArrayOf(0, 0, 0), intArrayOf(122, 0, 184), intArrayOf(0, 0, 255),
+                    intArrayOf(0, 255, 255), intArrayOf(0, 255, 0), intArrayOf(255, 255, 0),
+                    intArrayOf(255, 107, 0), intArrayOf(255, 0, 0), intArrayOf(255, 255, 255)
+                )
+                val logLevels = doubleArrayOf(0.0, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0)
+                fun colorAt(lux: Double): IntArray {
+                    val v = if (lux.isFinite()) lux.coerceAtLeast(0.0) else 0.0
+                    val t = if (!logScale) {
+                        v.coerceAtMost(10.0) / 10.0 * (palette.size - 1)
+                    } else {
+                        val segment = (0 until logLevels.lastIndex).firstOrNull { v <= logLevels[it + 1] }
+                            ?: (logLevels.lastIndex - 1)
+                        val fraction = ((v - logLevels[segment]) / (logLevels[segment + 1] - logLevels[segment]))
+                            .coerceIn(0.0, 1.0)
+                        (segment + fraction) / (logLevels.size - 1) * (palette.size - 1)
+                    }
+                    val bounded = t.coerceIn(0.0, (palette.size - 1).toDouble())
+                    val i = bounded.toInt().coerceIn(0, palette.lastIndex - 1)
+                    val f = bounded - i
+                    return IntArray(3) { c ->
+                        (palette[i][c] * (1.0 - f) + palette[i + 1][c] * f).roundToInt().coerceIn(0, 255)
                     }
                 }
+                val maxLuxLut = if (logScale) 30.0 else 10.0
+                val lutScale = 100.0
+                val lutSize = (maxLuxLut * lutScale).roundToInt()
+                val lut = Array(lutSize + 1) { index -> colorAt(index / lutScale) }
                 fun sample(px:Double,py:Double):Double {
                     val x=px.coerceIn(0.0,(nx-1).toDouble()); val y=py.coerceIn(0.0,(ny-1).toDouble())
                     val x0=floor(x).toInt(); val y0=floor(y).toInt()
@@ -422,13 +481,14 @@ private class RoadRenderer : GLSurfaceView.Renderer {
                     val fx=x-x0; val fy=y-y0
                     val a=snapshot.visualAt(x0,y0)*(1-fx)+snapshot.visualAt(x1,y0)*fx
                     val b=snapshot.visualAt(x0,y1)*(1-fx)+snapshot.visualAt(x1,y1)*fx
-                    return a*(1-fy)+b*fy
+                    val v=a*(1-fy)+b*fy
+                    return if (v.isFinite()) v else 0.0
                 }
                 for(py in 0 until outH) {
                     val sy=py.toDouble()*(ny-1)/(outH-1).coerceAtLeast(1)
                     for(px in 0 until outW) {
                         val sx=px.toDouble()*(nx-1)/(outW-1).coerceAtLeast(1)
-                        val rgb=lut[(sample(sx,sy)*100.0).roundToInt().coerceIn(0,1000)]
+                        val rgb=lut[(sample(sx,sy)*lutScale).roundToInt().coerceIn(0,lutSize)]
                         pixels.put(rgb[0].toByte()); pixels.put(rgb[1].toByte()); pixels.put(rgb[2].toByte()); pixels.put(0xFF.toByte())
                     }
                 }
