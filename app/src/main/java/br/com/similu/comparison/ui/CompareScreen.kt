@@ -621,11 +621,29 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
     }
 }
 
+private class SharedRoadCamera(
+    var yaw: Float,
+    var pitch: Float,
+    var distance: Float
+) {
+    fun update(y: Float, p: Float, d: Float) {
+        yaw = y
+        pitch = p
+        distance = d
+    }
+    fun reset() {
+        yaw = 35f
+        pitch = 48f
+        distance = 7.5f
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     val show3d = state.show3d
-    val context = LocalContext.current
-    val map3dExpandedHeight = LocalConfiguration.current.screenHeightDp.dp * 0.60f
+    val sideBySideHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.48f).coerceIn(280.dp, 460.dp)
+    val single3dHeight = LocalConfiguration.current.screenHeightDp.dp * 0.60f
     val result = state.result
     if (state.stale) {
         EmptySection("Via desatualizada", "Os parâmetros ou as fotometrias foram alterados após a última comparação. Execute Comparar novamente para atualizar os mapas com a geometria atual.")
@@ -642,6 +660,48 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         EmptySection("Mapas indisponíveis", "A comparação foi calculada, mas a grade visual recebida está incompleta ou inconsistente. Execute Comparar novamente para regenerar os mapas.")
         return
     }
+    val sharedCamera = remember { SharedRoadCamera(state.cameraYaw, state.cameraPitch, state.cameraDistance) }
+    val inlineViewARef = remember { mutableStateOf<RoadView?>(null) }
+    val inlineViewBRef = remember { mutableStateOf<RoadView?>(null) }
+    val dialogViewARef = remember { mutableStateOf<RoadView?>(null) }
+    val dialogViewBRef = remember { mutableStateOf<RoadView?>(null) }
+    val nullViewRef = remember { mutableStateOf<RoadView?>(null) }
+    fun configureView(view: RoadView, metrics: br.com.similu.photometry.Metrics) {
+        view.setMetrics(metrics)
+        val cfg = state.roadConfig
+        view.setGeometry(
+            cfg.roadWidth.toFloat(), cfg.spacing.toFloat(), cfg.mountingHeight.toFloat(),
+            cfg.armLength.toFloat(), cfg.poleHeight.toFloat(), cfg.outreach.toFloat(),
+            cfg.sidewalkWidth.toFloat(), cfg.curbOffset.toFloat(), cfg.medianWidth.toFloat(),
+            cfg.arrangement.ordinal, cfg.lanesPerDirection, cfg.trafficDirections, cfg.polePlacement.ordinal
+        )
+        view.setDisplayMode(false, state.heat3d)
+        view.setHeatLogarithmic(state.logarithmicMapScale)
+    }
+    fun commitCamera(y: Float, p: Float, d: Float) {
+        sharedCamera.update(y, p, d)
+        vm.update { it.copy(cameraYaw = y, cameraPitch = p, cameraDistance = d) }
+    }
+    fun resetBothCameras() {
+        sharedCamera.reset()
+        listOf(inlineViewARef.value, inlineViewBRef.value, dialogViewARef.value, dialogViewBRef.value).forEach {
+            it?.setCameraState(sharedCamera.yaw, sharedCamera.pitch, sharedCamera.distance)
+        }
+        vm.update { it.copy(cameraYaw = sharedCamera.yaw, cameraPitch = sharedCamera.pitch, cameraDistance = sharedCamera.distance) }
+    }
+    fun toggleSyncCameras() {
+        val next = !state.sync3dCameras
+        if (next) {
+            (dialogViewARef.value ?: inlineViewARef.value)?.getCameraState()?.let { (y, p, d) ->
+                sharedCamera.update(y, p, d)
+                inlineViewBRef.value?.setCameraState(y, p, d)
+                dialogViewBRef.value?.setCameraState(y, p, d)
+                vm.update { it.copy(sync3dCameras = true, cameraYaw = y, cameraPitch = p, cameraDistance = d) }
+                return
+            }
+        }
+        vm.update { it.copy(sync3dCameras = next) }
+    }
     val index = safeSelectedMapIndex(state.selectedMapIndex, a.visualGrid.size)
     val cursorText = index?.let {
         val xIndex = it % a.visualNx
@@ -653,18 +713,31 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         "x=${String.format(Locale("pt","BR"), "%.2f", x)} m • y=${String.format(Locale("pt","BR"), "%.2f", y)} m • A=${luxA.toUi()} lx • B=${luxB.toUi()} lx • Δ=${(luxA-luxB).toUi()} lx"
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            SimIluIconButton(12,"Vista 2D",{ vm.update { it.copy(show3d = false) } },!show3d)
-            SimIluIconButton(13,"Vista 3D",{
-                vm.update { it.copy(show3d = true) }
-            },show3d)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            SimIluIconButton(12, "Vista 2D", { vm.update { it.copy(show3d = false) } }, !show3d)
+            SimIluIconButton(13, "Vista 3D", { vm.update { it.copy(show3d = true) } }, show3d)
             if (show3d) {
-                SimIluChip("A",state.selected3dA,{vm.update{it.copy(selected3dA=true)}})
-                SimIluChip("B",!state.selected3dA,{vm.update{it.copy(selected3dA=false)}})
-                SimIluChip("Cena",!state.heat3d,{vm.update{it.copy(heat3d=false)}})
-                SimIluChip("Lux",state.heat3d,{vm.update{it.copy(heat3d=true)}})
+                SimIluChip("Lado a lado", state.sideBySide3d, { vm.update { it.copy(sideBySide3d = true) } })
+                SimIluChip("Só A", !state.sideBySide3d && state.selected3dA, { vm.update { it.copy(sideBySide3d = false, selected3dA = true) } })
+                SimIluChip("Só B", !state.sideBySide3d && !state.selected3dA, { vm.update { it.copy(sideBySide3d = false, selected3dA = false) } })
+                SimIluChip("Cena", !state.heat3d, { vm.update { it.copy(heat3d = false) } })
+                SimIluChip("Lux", state.heat3d, { vm.update { it.copy(heat3d = true) } })
+                if (state.sideBySide3d) {
+                    SimIluChip("Eixos travados", state.sync3dCameras, { toggleSyncCameras() })
+                }
+                if (state.heat3d) {
+                    SimIluChip("Escala log", state.logarithmicMapScale, { vm.update { it.copy(logarithmicMapScale = !it.logarithmicMapScale) } })
+                }
+                TextButton(onClick = { resetBothCameras() }) {
+                    Text("Resetar", color = Aqua, fontSize = 10.sp)
+                }
                 TextButton(onClick = { vm.update { it.copy(map3dCompact = !it.map3dCompact) } }) {
-                    Text(if (state.map3dCompact) "Ampliar painel" else "Compactar", color = Aqua, fontSize = 10.sp)
+                    Text(if (state.map3dCompact) "Ampliar" else "Compactar", color = Aqua, fontSize = 10.sp)
                 }
                 TextButton(onClick = { vm.update { it.copy(map3dExpanded = !it.map3dExpanded) } }) {
                     Text(if (state.map3dExpanded) "Fechar tela cheia" else "Tela cheia", color = Aqua, fontSize = 10.sp)
@@ -672,38 +745,136 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             }
         }
         if (show3d) {
-            val selectedMetrics = if (state.selected3dA) a else b
-            val selectedName = if (state.selected3dA) state.nameA else state.nameB
-            Text("$selectedName • Em ${selectedMetrics.average.toUi()} lx • Emin ${selectedMetrics.minimum.toUi()} lx • Emax ${selectedMetrics.maximum.toUi()} lx • U₀ ${selectedMetrics.uniformity.toUi()}",
-                color = Aqua, fontSize = 10.sp)
-            val updateRoadView: (RoadView) -> Unit = { view ->
-                view.setMetrics(selectedMetrics)
-                val cfg = state.roadConfig
-                view.setGeometry(cfg.roadWidth.toFloat(), cfg.spacing.toFloat(), cfg.mountingHeight.toFloat(),
-                    cfg.armLength.toFloat(), cfg.poleHeight.toFloat(), cfg.outreach.toFloat(),
-                    cfg.sidewalkWidth.toFloat(), cfg.curbOffset.toFloat(), cfg.medianWidth.toFloat(),
-                    cfg.arrangement.ordinal, cfg.lanesPerDirection, cfg.trafficDirections, cfg.polePlacement.ordinal)
-                view.setDisplayMode(false, state.heat3d)
-            }
             if (state.map3dExpanded) {
                 Dialog(onDismissRequest = { vm.update { it.copy(map3dExpanded = false) } }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Surface(Modifier.fillMaxSize(), color = Color(0xFF080D17)) {
-                        RoadMap3DHost(
-                            modifier = Modifier.fillMaxSize(),
-                            yaw = state.cameraYaw, pitch = state.cameraPitch, distance = state.cameraDistance,
-                            onCameraChanged = { camera -> vm.update { it.copy(cameraYaw = camera.first, cameraPitch = camera.second, cameraDistance = camera.third) } },
-                            update = updateRoadView
-                        )
+                        Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FlowRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SimIluChip("Cena", !state.heat3d, { vm.update { it.copy(heat3d = false) } })
+                                SimIluChip("Lux", state.heat3d, { vm.update { it.copy(heat3d = true) } })
+                                if (state.sideBySide3d) {
+                                    SimIluChip("Eixos travados", state.sync3dCameras, { toggleSyncCameras() })
+                                }
+                                if (state.heat3d) {
+                                    SimIluChip("Escala log", state.logarithmicMapScale, { vm.update { it.copy(logarithmicMapScale = !it.logarithmicMapScale) } })
+                                }
+                                TextButton(onClick = { resetBothCameras() }) { Text("Resetar", color = Aqua, fontSize = 10.sp) }
+                                TextButton(onClick = { vm.update { it.copy(map3dExpanded = false) } }) { Text("Fechar", color = Aqua, fontSize = 10.sp) }
+                            }
+                            if (state.sideBySide3d) {
+                                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Road3DPanel(
+                                        title = "A • ${state.nameA}",
+                                        accent = Color(0xFFFF7777),
+                                        metrics = a,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        viewModifier = Modifier.weight(1f).fillMaxWidth(),
+                                        sharedCamera = sharedCamera,
+                                        syncCameras = state.sync3dCameras,
+                                        viewRef = dialogViewARef,
+                                        peerRef = dialogViewBRef,
+                                        onCameraCommit = ::commitCamera,
+                                        update = { configureView(it, a) }
+                                    )
+                                    Road3DPanel(
+                                        title = "B • ${state.nameB}",
+                                        accent = Color(0xFF69A9FF),
+                                        metrics = b,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        viewModifier = Modifier.weight(1f).fillMaxWidth(),
+                                        sharedCamera = sharedCamera,
+                                        syncCameras = state.sync3dCameras,
+                                        viewRef = dialogViewBRef,
+                                        peerRef = dialogViewARef,
+                                        onCameraCommit = ::commitCamera,
+                                        update = { configureView(it, b) }
+                                    )
+                                }
+                            } else {
+                                val selectedMetrics = if (state.selected3dA) a else b
+                                val selectedName = if (state.selected3dA) state.nameA else state.nameB
+                                Road3DPanel(
+                                    title = "${if (state.selected3dA) "A" else "B"} • $selectedName",
+                                    accent = if (state.selected3dA) Color(0xFFFF7777) else Color(0xFF69A9FF),
+                                    metrics = selectedMetrics,
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    viewModifier = Modifier.weight(1f).fillMaxWidth(),
+                                    sharedCamera = sharedCamera,
+                                    syncCameras = true,
+                                    viewRef = dialogViewARef,
+                                    peerRef = nullViewRef,
+                                    onCameraCommit = ::commitCamera,
+                                    update = { configureView(it, selectedMetrics) }
+                                )
+                            }
+                            if (state.heat3d) DialuxLegend(state.logarithmicMapScale)
+                        }
                     }
                 }
+            } else if (state.sideBySide3d) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Road3DPanel(
+                        title = "A • ${state.nameA}",
+                        accent = Color(0xFFFF7777),
+                        metrics = a,
+                        modifier = Modifier.weight(1f),
+                        viewModifier = Modifier.fillMaxWidth().height(if (state.map3dCompact) 220.dp else sideBySideHeight),
+                        sharedCamera = sharedCamera,
+                        syncCameras = state.sync3dCameras,
+                        viewRef = inlineViewARef,
+                        peerRef = inlineViewBRef,
+                        onCameraCommit = ::commitCamera,
+                        update = { configureView(it, a) }
+                    )
+                    Road3DPanel(
+                        title = "B • ${state.nameB}",
+                        accent = Color(0xFF69A9FF),
+                        metrics = b,
+                        modifier = Modifier.weight(1f),
+                        viewModifier = Modifier.fillMaxWidth().height(if (state.map3dCompact) 220.dp else sideBySideHeight),
+                        sharedCamera = sharedCamera,
+                        syncCameras = state.sync3dCameras,
+                        viewRef = inlineViewBRef,
+                        peerRef = inlineViewARef,
+                        onCameraCommit = ::commitCamera,
+                        update = { configureView(it, b) }
+                    )
+                }
             } else {
-                RoadMap3DHost(
-                    modifier = Modifier.fillMaxWidth().height(if (state.map3dCompact) 250.dp else map3dExpandedHeight),
-                    yaw = state.cameraYaw, pitch = state.cameraPitch, distance = state.cameraDistance,
-                    onCameraChanged = { camera -> vm.update { it.copy(cameraYaw = camera.first, cameraPitch = camera.second, cameraDistance = camera.third) } },
-                    update = updateRoadView
+                val selectedMetrics = if (state.selected3dA) a else b
+                val selectedName = if (state.selected3dA) state.nameA else state.nameB
+                Road3DPanel(
+                    title = "${if (state.selected3dA) "A" else "B"} • $selectedName",
+                    accent = if (state.selected3dA) Color(0xFFFF7777) else Color(0xFF69A9FF),
+                    metrics = selectedMetrics,
+                    modifier = Modifier.fillMaxWidth(),
+                    viewModifier = Modifier.fillMaxWidth().height(if (state.map3dCompact) 250.dp else single3dHeight),
+                    sharedCamera = sharedCamera,
+                    syncCameras = true,
+                    viewRef = inlineViewARef,
+                    peerRef = nullViewRef,
+                    onCameraCommit = ::commitCamera,
+                    update = { configureView(it, selectedMetrics) }
                 )
             }
+            if (state.heat3d) {
+                DialuxLegend(state.logarithmicMapScale)
+            }
+            val areaBetter = br.com.similu.photometry.ComparisonAnalytics.percentAreaWhereAGreaterThanB(a, b)
+            areaBetter?.let { Text(String.format(Locale("pt", "BR"), "A > B em %.1f%% da área da pista", it), color = Aqua, fontSize = 10.sp) }
+            Text(
+                when {
+                    !state.sideBySide3d -> "Arraste para girar • pinça para dar zoom."
+                    state.sync3dCameras -> "Eixos travados: girar ou dar zoom em A ou B move ambas automaticamente."
+                    else -> "Eixos independentes: cada simulação mantém seu próprio ângulo e zoom."
+                },
+                color = Muted, fontSize = 9.sp
+            )
         }
         if (!show3d) {
             SimIluSegmentedBar(listOf(SimIluSegmentOption(5,"Lado a lado",CompareMapMode.LADO_A_LADO.name),SimIluSegmentOption(14,"Cortina",CompareMapMode.CORTINA.name),SimIluSegmentOption(6,"Diferença",CompareMapMode.DIFERENCA.name),SimIluSegmentOption(11,"Razão A/B",CompareMapMode.RAZAO.name)),state.mapMode.name,{v->CompareMapMode.values().firstOrNull{it.name==v}?.let{m->vm.update{it.copy(mapMode=m)}}},true,Modifier.fillMaxWidth())
@@ -722,7 +893,11 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                     HeatmapPanel("B • " + state.nameB, b.visualGrid, b.visualNx, b.visualNy, Modifier.weight(1f),
                         state.roadConfig, b.visualX, b.visualY, selectedIndex = index, dashedContours = true, logarithmic = state.logarithmicMapScale, onTap = { selected -> vm.update { it.copy(selectedMapIndex = selected) } })
                 }
-                Text("Escala fixa 0–10 lx • A isolinhas contínuas • B isolinhas tracejadas.", color = Muted, fontSize = 9.sp)
+                Text(
+                    if (state.logarithmicMapScale) "Escala logarítmica • A isolinhas contínuas • B isolinhas tracejadas."
+                    else "Escala fixa 0–10 lx • A isolinhas contínuas • B isolinhas tracejadas.",
+                    color = Muted, fontSize = 9.sp
+                )
             }
             CompareMapMode.CORTINA -> {
                 Slider(value = state.curtainPosition, onValueChange = { value -> vm.update { it.copy(curtainPosition = value) } }, valueRange = 0.05f..0.95f)
@@ -757,23 +932,95 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
 }
 
 @Composable
+private fun Road3DPanel(
+    title: String,
+    accent: Color,
+    metrics: br.com.similu.photometry.Metrics,
+    modifier: Modifier,
+    viewModifier: Modifier,
+    sharedCamera: SharedRoadCamera,
+    syncCameras: Boolean,
+    viewRef: MutableState<RoadView?>,
+    peerRef: MutableState<RoadView?>,
+    onCameraCommit: (Float, Float, Float) -> Unit,
+    update: (RoadView) -> Unit
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            title,
+            color = accent,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+        Text(
+            "Em ${metrics.average.toUi()} lx • Emin ${metrics.minimum.toUi()} • U₀ ${metrics.uniformity.toUi()}",
+            color = Muted,
+            fontSize = 8.sp,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+        RoadMap3DHost(
+            modifier = viewModifier,
+            sharedCamera = sharedCamera,
+            syncCameras = syncCameras,
+            viewRef = viewRef,
+            peerRef = peerRef,
+            onCameraCommit = onCameraCommit,
+            update = update
+        )
+    }
+}
+
+@Composable
 private fun RoadMap3DHost(
     modifier: Modifier,
-    yaw: Float,
-    pitch: Float,
-    distance: Float,
-    onCameraChanged: (Triple<Float, Float, Float>) -> Unit,
+    sharedCamera: SharedRoadCamera,
+    syncCameras: Boolean,
+    viewRef: MutableState<RoadView?>,
+    peerRef: MutableState<RoadView?>,
+    onCameraCommit: (Float, Float, Float) -> Unit,
     update: (RoadView) -> Unit
 ) {
     val context = LocalContext.current
+    val currentSync by rememberUpdatedState(syncCameras)
+    val currentOnCommit by rememberUpdatedState(onCameraCommit)
+    val currentUpdate by rememberUpdatedState(update)
     AndroidView(
         factory = {
-            RoadView(context).apply { setCameraState(yaw, pitch, distance) }
+            RoadView(context).apply {
+                setCameraState(sharedCamera.yaw, sharedCamera.pitch, sharedCamera.distance)
+                onCameraChange = { yaw, pitch, distance ->
+                    if (currentSync) {
+                        sharedCamera.update(yaw, pitch, distance)
+                        peerRef.value?.setCameraState(yaw, pitch, distance)
+                    }
+                }
+                onCameraCommit = { yaw, pitch, distance ->
+                    if (currentSync) {
+                        sharedCamera.update(yaw, pitch, distance)
+                        peerRef.value?.setCameraState(yaw, pitch, distance)
+                        currentOnCommit(yaw, pitch, distance)
+                    }
+                }
+                viewRef.value = this
+            }
         },
         modifier = modifier,
-        update = update,
+        update = { view ->
+            viewRef.value = view
+            if (currentSync) {
+                view.setCameraState(sharedCamera.yaw, sharedCamera.pitch, sharedCamera.distance)
+            }
+            currentUpdate(view)
+        },
         onRelease = { view ->
-            onCameraChanged(view.getCameraState())
+            if (currentSync) {
+                val (y, p, d) = view.getCameraState()
+                sharedCamera.update(y, p, d)
+                currentOnCommit(y, p, d)
+            }
+            if (viewRef.value === view) viewRef.value = null
             view.shutdown()
         }
     )
