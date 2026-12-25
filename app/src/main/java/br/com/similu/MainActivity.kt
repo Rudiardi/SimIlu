@@ -14,6 +14,15 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import kotlin.math.roundToInt
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -109,11 +118,41 @@ class MainActivity : ComponentActivity() {
             resultsStale = true
             requestAutomaticCalculation(br.com.similu.settings.normalCalculationDelayMs(persistedSettings))
         }
-        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }; var previewCollapsed by remember { mutableStateOf(false) }; val controlsScrollState = rememberScrollState(); var previousControlsScroll by remember { mutableIntStateOf(0) }
-        LaunchedEffect(controlsScrollState.value) { val current = controlsScrollState.value; if (current > previousControlsScroll + 3) previewCollapsed = true else if (current < previousControlsScroll - 3) previewCollapsed = false; previousControlsScroll = current }
+        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
+        val controlsScrollState = rememberScrollState()
+        val density = LocalDensity.current
+        val previewHeight = 280.dp
+        val previewHeightPx = with(density) { previewHeight.toPx() }
+        val previewCoverPx = remember { mutableFloatStateOf(0f) }
+        val previewNestedScroll = remember(previewHeightPx) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    val old = previewCoverPx.floatValue
+                    val next = (old - available.y).coerceIn(0f, previewHeightPx)
+                    previewCoverPx.floatValue = next
+                    return Offset(0f, old - next)
+                }
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    val current = previewCoverPx.floatValue
+                    val target = when {
+                        available.y < -250f -> previewHeightPx
+                        available.y > 250f -> 0f
+                        else -> current
+                    }
+                    if (target != current) {
+                        val animation = Animatable(current)
+                        animation.animateTo(target, animationSpec = tween(durationMillis = 220)) {
+                            previewCoverPx.floatValue = value
+                        }
+                        return Velocity(0f, available.y)
+                    }
+                    return Velocity.Zero
+                }
+            }
+        }
         val imeVisible = WindowInsets.isImeVisible
         var roadView by remember { mutableStateOf<RoadView?>(null) }
-        LaunchedEffect(imeVisible, roadView, selectedTab) { roadView?.setRenderingEnabled(!imeVisible && selectedTab == SimIluTab.SIMULACAO) }
+        LaunchedEffect(roadView, selectedTab, previewCoverPx.floatValue) { roadView?.setRenderingEnabled(selectedTab == SimIluTab.SIMULACAO && previewCoverPx.floatValue < previewHeightPx - 1f) }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
         val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
         val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsError = "Permita o acesso à localização." }
@@ -159,7 +198,8 @@ class MainActivity : ComponentActivity() {
                         Column { Text("SIMILU", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 12.sp); Text("SIMULAÇÃO VIÁRIA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, letterSpacing = 12.sp) }
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     }
-                    Box(Modifier.fillMaxWidth().then(if (imeVisible) Modifier.height(0.dp) else if (previewCollapsed) Modifier.height(56.dp) else Modifier.weight(0.82f).heightIn(min = 280.dp)).padding(12.dp).clipToBounds()) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+                    Box(Modifier.fillMaxWidth().height(previewHeight).align(Alignment.TopCenter).padding(12.dp).clipToBounds()) {
                         AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat); view.setThemeDark(darkTheme) }, onRelease = { view -> view.shutdown(); if (roadView === view) roadView = null })
                         Row(
                             Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp),
@@ -167,22 +207,22 @@ class MainActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Surface(
-                                modifier = Modifier.weight(1f).clickable { previewCollapsed = !previewCollapsed },
+                                modifier = Modifier.weight(1f),
                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color(0x5542D9D0))
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        if (previewCollapsed) "PRÉ-VISUALIZAÇÃO 3D" else "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m pista  ·  ${spacing.toUi()} m vão  ·  ${height.toUi()} m altura",
+                                        "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m pista  ·  ${spacing.toUi()} m vão  ·  ${height.toUi()} m altura",
                                         modifier = Modifier.weight(1f),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = if (previewCollapsed) 1 else 2,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(if (previewCollapsed) "＋" else "−", color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
+                                    
                                 }
                             }
                             SimIluIconButton(if (topView) 12 else 13, "Alternar vista 2D e 3D", { topView = !topView }, topView)
@@ -190,7 +230,7 @@ class MainActivity : ComponentActivity() {
                             SimIluIconButton(14, "Ajustar enquadramento", { roadView?.resetCamera() })
                         }
                         if (heat && metrics != null) {
-                            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = Color(0xCC101827), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) {
+                            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                                 Row(Modifier.padding(horizontal = 5.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                                     val stops = listOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
                                     val labels = listOf("0","1,25","2,5","3,75","5","6,25","7,5","8,75","≥10")
@@ -199,7 +239,24 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(controlsScrollState).imePadding().padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .offset { androidx.compose.ui.unit.IntOffset(0, (previewHeightPx - previewCoverPx.floatValue).roundToInt()) }
+                            .height(with(density) {
+                                (constraints.maxHeight.toFloat() - previewHeightPx + previewCoverPx.floatValue)
+                                    .coerceAtLeast(0f).toDp()
+                            })
+                            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                            .nestedScroll(previewNestedScroll)
+                            .verticalScroll(controlsScrollState)
+                            .imePadding()
+                            .padding(horizontal = 14.dp)
+                            .padding(bottom = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 4.dp)
+                            .width(32.dp).height(4.dp)
+                            .background(MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("Configure a via e execute a análise", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
                             AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else if (resultsStale) "Pendente • Simular" else "Resultados atualizados") })
@@ -280,6 +337,7 @@ class MainActivity : ComponentActivity() {
                         errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
                         if (ies != null) SimIluActionButton(4, if (busy) "Recalculando…" else "Simular", { manualCalculation = true; calculationRequest++; resultsStale = true }, SimIluEmphasis.Primary, Modifier.fillMaxWidth(), enabled = ies != null)
                         Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
                     }
                 }
             } else if (selectedTab == SimIluTab.COMPARAR) {
