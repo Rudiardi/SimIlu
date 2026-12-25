@@ -205,6 +205,10 @@ private fun PolarPlot(
     references: Boolean, beam: Boolean, antialias: Boolean, cursor: Float, side: Int,
     onCursor: (Float, Int) -> Unit
 ) {
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+
     val peak = data.flatMap { it.first + it.second }.maxOfOrNull { it.first }?.coerceAtLeast(1.0) ?: 1.0
     val step = niceStep(peak)
     Canvas(Modifier.fillMaxWidth().height(300.dp).pointerInput(Unit) {
@@ -281,6 +285,8 @@ private fun PolarPlot(
 
 @Composable
 private fun CartesianPlot(series: List<List<Pair<Double, Double>>>, colors: List<Color>, normalized: Boolean) {
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+
     val peak = series.flatten().maxOfOrNull { it.second }?.coerceAtLeast(1.0) ?: 1.0
     Canvas(Modifier.fillMaxWidth().height(155.dp)) {
         val left = 42.dp.toPx(); val right = size.width - 8.dp.toPx()
@@ -304,6 +310,9 @@ private fun CartesianPlot(series: List<List<Pair<Double, Double>>>, colors: List
 
 @Composable
 private fun IsocandelaMap(data: List<List<Triple<Double, Double, Double>>>, height: Double, mode: Int, overlay: Boolean, normalized: Boolean) {
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+
     val maxValue = data.flatten().maxOfOrNull { it.third }?.coerceAtLeast(1.0) ?: 1.0
     var selected by remember { mutableStateOf<Triple<Double, Double, Double>?>(null) }
     Canvas(Modifier.fillMaxWidth().height(260.dp).pointerInput(data, mode) {

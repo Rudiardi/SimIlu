@@ -190,6 +190,8 @@ private fun PreviewSlider(
     label: String, value: Float, range: ClosedFloatingPointRange<Float>, format: String,
     enabled: Boolean = true, onValueChange: (Float) -> Unit
 ) {
+    val renderText = MaterialTheme.colorScheme.onSurface
+    val renderAccent = MaterialTheme.colorScheme.primary
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = renderText, fontSize = 12.sp, modifier = Modifier.weight(1f))

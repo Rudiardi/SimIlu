@@ -1145,7 +1145,7 @@ private fun CompareSectionContent(
         CompareSection.CLASSIFICACAO -> PhotometricClassificationSection(state)
         CompareSection.UTILIZACAO -> UtilizationSection(state)
         CompareSection.EQUIVALENCIA -> EquivalenceSection(state, vm)
-        CompareSection.RELATÓRIO -> ReportSection(state, vm)
+        CompareSection.RELATORIO -> ReportSection(state, vm)
         CompareSection.PERFIS -> ProfilesSection(state, vm)
         CompareSection.VAO_MAXIMO -> MaxSpanSection(state, vm, { onStartSweep(state) }, onCancelSweep)
         CompareSection.METAS -> TargetsSection(state, vm)
@@ -1656,7 +1656,7 @@ private fun CompareSection.label() = when (this) {
     CompareSection.CLASSIFICACAO -> "Classificação"
     CompareSection.UTILIZACAO -> "Utilização"
     CompareSection.EQUIVALENCIA -> "Equivalência"
-    CompareSection.RELATÓRIO -> "Relatório"
+    CompareSection.RELATORIO -> "Relatório"
     CompareSection.PERFIS -> "Perfis"
     CompareSection.VAO_MAXIMO -> "Vão máx."
     CompareSection.METAS -> "Metas"
@@ -1670,7 +1670,7 @@ private fun CompareSection.glyph() = when (this) {
     CompareSection.CLASSIFICACAO -> 11
     CompareSection.UTILIZACAO -> 3
     CompareSection.EQUIVALENCIA -> 14
-    CompareSection.RELATÓRIO -> 18
+    CompareSection.RELATORIO -> 18
     CompareSection.PERFIS -> 7
     CompareSection.VAO_MAXIMO -> 10
     CompareSection.METAS -> 11
@@ -1684,7 +1684,7 @@ private fun CompareSection.shortLabel() = when (this) {
     CompareSection.CLASSIFICACAO -> "Cl"
     CompareSection.UTILIZACAO -> "U"
     CompareSection.EQUIVALENCIA -> "Eq"
-    CompareSection.RELATÓRIO -> "Rp"
+    CompareSection.RELATORIO -> "Rp"
     CompareSection.PERFIS -> "P"
     CompareSection.VAO_MAXIMO -> "Vm"
     CompareSection.METAS -> "M"

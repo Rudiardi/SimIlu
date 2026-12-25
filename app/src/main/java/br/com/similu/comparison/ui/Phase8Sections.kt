@@ -24,11 +24,6 @@ import br.com.similu.photometry.ComparisonAnalytics
 import br.com.similu.photometry.LightingEngine
 import java.util.Locale
 
-private val MaterialTheme.colorScheme.surface = Color(0xFF121D31)
-private val MaterialTheme.colorScheme.onSurface = Color(0xFFF3F6FF)
-private val MaterialTheme.colorScheme.onSurfaceVariant = Color(0xFF9AA9C2)
-private val SimIluSeriesA = Color(0xFF42D9D0)
-private val SimIluSeriesB = Color(0xFFFFB45C)
 
 private fun p8Number(value: String): Double? =
     value.trim().replace(",", ".").toDoubleOrNull()?.takeIf { it.isFinite() }
@@ -56,7 +51,7 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
     val powerB = p8Number(state.powerB)?.takeIf { it > 0.0 }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MaterialTheme.colorScheme.surface("SUBSTITUIÇÃO B NO LUGAR DE A") {
+        P8CardSection("SUBSTITUIÇÃO B NO LUGAR DE A") {
             Text("Fator de fluxo necessário para B = Em(A) ÷ Em(B).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             EquivalenceDirection(
                 sourceLabel = "A → B",
@@ -67,7 +62,7 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
                 basePower = powerB
             )
         }
-        MaterialTheme.colorScheme.surface("SUBSTITUIÇÃO A NO LUGAR DE B") {
+        P8CardSection("SUBSTITUIÇÃO A NO LUGAR DE B") {
             Text("Fator de fluxo necessário para A = Em(B) ÷ Em(A).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             EquivalenceDirection(
                 sourceLabel = "B → A",
@@ -78,11 +73,11 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
                 basePower = powerA
             )
         }
-        MaterialTheme.colorScheme.surface("PREMISSAS DO CÁLCULO") {
+        P8CardSection("PREMISSAS DO CÁLCULO") {
             Text("A iluminância é tratada como linear em relação ao fluxo luminoso. A potência estimada varia na mesma proporção, mantendo a eficácia da luminária substituta constante. O resultado não altera a distribuição angular, U₀, ofuscamento, temperatura ou vida útil.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             Text("Em A: ${p8Fmt(emA)} lx • Em B: ${p8Fmt(emB)} lx", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
         }
-        MaterialTheme.colorScheme.surface("ENERGIA E CUSTO POR QUILÔMETRO") {
+        P8CardSection("ENERGIA E CUSTO POR QUILÔMETRO") {
             Text("Horas anuais de operação (suposição)", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             OutlinedTextField(
                 value = state.energyHoursPerYear,
@@ -184,8 +179,8 @@ private fun EnergyLine(label: String, a: Double?, b: Double?, unit: String) {
 }
 
 @Composable
-private fun MaterialTheme.colorScheme.surface(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
+private fun P8CardSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, color = SimIluSeriesA, fontSize = 12.sp)
             content()
@@ -195,5 +190,5 @@ private fun MaterialTheme.colorScheme.surface(title: String, content: @Composabl
 
 @Composable
 private fun P8CardSection(title: String, message: String) {
-    MaterialTheme.colorScheme.surface(title) { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
+    P8CardSection(title) { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
 }

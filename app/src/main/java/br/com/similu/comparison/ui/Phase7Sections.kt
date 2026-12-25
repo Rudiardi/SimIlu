@@ -35,13 +35,6 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
 
-private val MaterialTheme.colorScheme.surface = Color(0xFF121D31)
-private val MaterialTheme.colorScheme.onSurface = Color(0xFFF3F6FF)
-private val MaterialTheme.colorScheme.onSurfaceVariant = Color(0xFF9AA9C2)
-private val SimIluSeriesA = Color(0xFF42D9D0)
-private val SimIluSeriesB = Color(0xFFFFB45C)
-private val SimIluSeriesA = Color(0xFF9B8CFF)
-private val SimIluSeriesB = Color(0xFFFF83B8)
 
 private fun p7Number(value: String, fallback: Double = 0.0): Double = value.trim().replace(",", ".").toDoubleOrNull() ?: fallback
 private fun p7Format(value: Double?, digits: Int = 2): String =
