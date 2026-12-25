@@ -262,9 +262,9 @@ class MainActivity : ComponentActivity() {
                             AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else if (resultsStale) "Pendente • Simular" else "Resultados atualizados") })
                         }
                         metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (resultsStale) Text("Resultados desatualizados – toque em Simular", color = Color(0xFFFFC66D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            if (resultsStale) Text("Resultados desatualizados – toque em Simular", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Box(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }) { MetricPanel(m) }; SimIluActionButton(5, "Ver matriz detalhada e resultados", { showMatrix = true }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth()) } }
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF283A59))) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(0, MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) }
                                 Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
@@ -334,7 +334,7 @@ class MainActivity : ComponentActivity() {
                                 gpsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                             }
                         }
-                        errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
+                        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                         if (ies != null) SimIluActionButton(4, if (busy) "Recalculando…" else "Simular", { manualCalculation = true; calculationRequest++; resultsStale = true }, SimIluEmphasis.Primary, Modifier.fillMaxWidth(), enabled = ies != null)
                         Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
@@ -375,7 +375,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) MaterialTheme.colorScheme.primary else Color(0xCC0A1020), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0x5542D9D0))) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold) } }
+    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) MaterialTheme.colorScheme.primary else Color(0xCC0A1020), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold) } }
 
     @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sliderChange: (Float) -> Unit, textChange: (Float) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -456,7 +456,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun MetricPanel(m: Metrics) {
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172A3B)), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF2E6570))) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
             Column(Modifier.padding(12.dp)) { Text("RESULTADO DA SIMULAÇÃO", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(7.dp)); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Metric("Em", m.average, true); Metric("Emin", m.minimum, true); Metric("Emax", m.maximum, true); Metric("U₀", m.uniformity, false) } }
         }
     }
