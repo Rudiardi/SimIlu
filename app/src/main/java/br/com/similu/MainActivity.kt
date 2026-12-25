@@ -578,10 +578,13 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun MatrixLabelCell(label: String, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, accent: Boolean) {
+        val cellBackground = MaterialTheme.colorScheme.surfaceVariant
+        val primaryText = MaterialTheme.colorScheme.primary
+        val normalText = MaterialTheme.colorScheme.onSurface
         Canvas(Modifier.width(width).height(height)) {
-            drawRoundRect(MaterialTheme.colorScheme.surfaceVariant)
+            drawRoundRect(cellBackground)
             val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = (if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface).toArgb()
+                color = (if (accent) primaryText else normalText).toArgb()
                 textSize = if (accent) 8.dp.toPx() else 8.dp.toPx()
                 textAlign = android.graphics.Paint.Align.CENTER
                 typeface = if (accent) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
