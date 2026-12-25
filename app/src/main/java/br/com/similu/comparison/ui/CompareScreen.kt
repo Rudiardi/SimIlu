@@ -860,7 +860,7 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
                 Text("DISTRIBUIÇÃO ACUMULADA", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
                 Text("% da área da pista com iluminância ≥ x lx", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 CumulativeChart(distributionA.areaPercentAtOrAbove, distributionB.areaPercentAtOrAbove, state.targetEm.toDecimalOrNull(), distributionA.thresholds.lastOrNull() ?: 1.0)
-                Text("A • vermelho     B • azul", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text("Série A     Série B", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -906,7 +906,7 @@ private fun ProfileChart(a: List<Double>, b: List<Double>, markPosts: Boolean, a
             drawLine(Color.White.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(left + width, top),
                 androidx.compose.ui.geometry.Offset(left + width, top + height), 1.dp.toPx())
         }
-        listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
+        listOf(a to SimIluSeriesA, b to SimIluSeriesB).forEach { (values, color) ->
             if (values.isNotEmpty()) {
                 val path = Path()
                 values.forEachIndexed { i, value ->
@@ -933,7 +933,7 @@ private fun CumulativeChart(a: List<Double>, b: List<Double>, targetLux: Double?
                 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f,4f)))
             drawValueLabel("Meta " + ChartAnnotations.formatPtBr(targetLux) + " lx", x + 3f, top + 10f, android.graphics.Color.YELLOW)
         }
-        listOf(a to Color(0xFFFF3B30), b to Color(0xFF0A84FF)).forEach { (values, color) ->
+        listOf(a to SimIluSeriesA, b to SimIluSeriesB).forEach { (values, color) ->
             if (values.isNotEmpty()) {
                 val path = Path()
                 values.forEachIndexed { i, value ->
@@ -960,15 +960,15 @@ private fun NormalizedMetricsChart(metrics: List<Pair<String, Pair<Double, Doubl
             val bValue = if (metric.second.first > 0.0) metric.second.second / metric.second.first * 100.0 else 0.0
             val ah = height * (aValue / maxRatio).toFloat(); val bh = height * (bValue / maxRatio).toFloat()
             val xa = left + index * group + group * .08f; val xb = left + index * group + group * .52f
-            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(group * .34f, ah))
-            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(group * .34f, bh))
+            drawRect(SimIluSeriesA, androidx.compose.ui.geometry.Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(group * .34f, ah))
+            drawRect(SimIluSeriesB, androidx.compose.ui.geometry.Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(group * .34f, bh))
             drawValueLabel("100", xa + group * .1f, top + height - ah - 3f, android.graphics.Color.RED)
             drawValueLabel(ChartAnnotations.formatPtBr(bValue), xb + group * .05f, top + height - bh - 3f, android.graphics.Color.BLUE)
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("A • vermelho", color = Color(0xFFFF3B30), fontSize = 12.sp)
-        Text("B • azul", color = Color(0xFF0A84FF), fontSize = 12.sp)
+        Text("Série A", color = SimIluSeriesA, fontSize = 12.sp)
+        Text("Série B", color = SimIluSeriesB, fontSize = 12.sp)
     }
 }
 @Composable
@@ -994,13 +994,13 @@ private fun HistogramChart(a: List<Int>, b: List<Int>, thresholds: List<Double>)
             val x = left + i * group
             val xa = x + group * .08f
             val xb = x + group * .52f
-            drawRect(Color(0xFFFF3B30), androidx.compose.ui.geometry.Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(group * .38f, ah))
-            drawRect(Color(0xFF0A84FF), androidx.compose.ui.geometry.Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(group * .38f, bh))
+            drawRect(SimIluSeriesA, androidx.compose.ui.geometry.Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(group * .38f, ah))
+            drawRect(SimIluSeriesB, androidx.compose.ui.geometry.Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(group * .38f, bh))
             if (av > 0) drawValueLabel(av.toString(), xa + group * .19f, top + height - ah - 2.dp.toPx(), android.graphics.Color.RED, 8f)
             if (bv > 0) drawValueLabel(bv.toString(), xb + group * .19f, top + height - bh - 2.dp.toPx(), android.graphics.Color.BLUE, 8f)
         }
         drawColorLegend(left + width - 116.dp.toPx(), top + 2.dp.toPx(), 108.dp.toPx(),
-            listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)), listOf("A", "B"), "pontos")
+            listOf(SimIluSeriesA, SimIluSeriesB), listOf("A", "B"), "pontos")
     }
 }
 @Composable
@@ -1080,7 +1080,7 @@ private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f,4f)))
             drawValueLabel("Meta ${ChartAnnotations.formatPtBr(target)} ${if (plotEm) "lx" else "U₀"}", left + 4.dp.toPx(), y - 3.dp.toPx(), android.graphics.Color.YELLOW, 8f)
         }
-        listOf(maxA to Color(0xFFFF3B30), maxB to Color(0xFF0A84FF)).forEach { (limit,color) ->
+        listOf(maxA to SimIluSeriesA, maxB to SimIluSeriesB).forEach { (limit,color) ->
             val index = limit?.let { v -> points.indexOfLast { it.spacing <= v } } ?: -1
             if (index >= 0 && points.size > 1) {
                 val x = left + width * index / (points.size - 1)
@@ -1088,8 +1088,8 @@ private fun SpanSweepChart(points: List<br.com.similu.photometry.SpanSweepPoint>
             }
         }
         drawColorLegend(left + width - 105.dp.toPx(), top + 2.dp.toPx(), 98.dp.toPx(),
-            listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)), listOf("A", "B"), if (plotEm) "lx" else "U₀")
-        listOf(Color(0xFFFF3B30), Color(0xFF0A84FF)).forEachIndexed { index,color ->
+            listOf(SimIluSeriesA, SimIluSeriesB), listOf("A", "B"), if (plotEm) "lx" else "U₀")
+        listOf(SimIluSeriesA, SimIluSeriesB).forEachIndexed { index,color ->
             val path = Path()
             points.forEachIndexed { i,p ->
                 val v = if (plotEm) { if (index==0) p.emA else p.emB } else { if(index==0) p.u0A else p.u0B }
