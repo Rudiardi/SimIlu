@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
 import br.com.similu.navigation.SimIluGlyph
+import br.com.similu.ui.theme.SimIluSpacing
 
 @Immutable
 data class SimIluSegmentOption(val glyph: Int, val label: String, val value: String = label)
@@ -28,9 +29,9 @@ enum class SimIluEmphasis { Primary, Secondary, Danger }
 
 @Composable
 fun SimIluButtonContainer(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Surface(modifier, color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+    Surface(modifier, color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = SimIluSpacing.x1, vertical = SimIluSpacing.x1),
+            horizontalArrangement = Arrangement.spacedBy(SimIluSpacing.x1), verticalAlignment = Alignment.CenterVertically, content = content)
     }
 }
 
@@ -45,12 +46,12 @@ fun SimIluTabButton(
         modifier.clip(RoundedCornerShape(12.dp))
             .background(if (selected) c.primary.copy(alpha = .10f) else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(enabled, onClick = onClick)
-            .heightIn(min = 48.dp).defaultMinSize(minWidth = 48.dp)
+            .heightIn(min = SimIluSpacing.controlHeight).defaultMinSize(minWidth = SimIluSpacing.controlHeight)
             .padding(horizontal = 3.dp, vertical = 3.dp)
             .semantics { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
-        SimIluGlyph(glyph, tint, selected && enabled, Modifier.size(22.dp))
+        SimIluGlyph(glyph, tint, selected && enabled, Modifier.size(24.dp))
         Text(label, color = tint, fontSize = labelFontSize,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
@@ -99,9 +100,9 @@ fun SimIluActionButton(
         contentColor = foreground, shape = RoundedCornerShape(12.dp),
         border = if (primary) null else BorderStroke(1.dp, tint.copy(alpha = if (enabled) 0.65f else 0.22f))
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = SimIluSpacing.x3, vertical = SimIluSpacing.x2),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SimIluGlyph(glyph, foreground.copy(alpha = if (enabled) 1f else .38f), false, Modifier.size(20.dp))
+            SimIluGlyph(glyph, foreground.copy(alpha = if (enabled) 1f else .38f), false, Modifier.size(24.dp))
             Text(label, color = foreground.copy(alpha = if (enabled) 1f else .38f),
                 fontWeight = FontWeight.Medium, fontSize = 14.sp, maxLines = 1,
                 softWrap = false, overflow = TextOverflow.Ellipsis)

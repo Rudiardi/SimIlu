@@ -1,6 +1,7 @@
 package br.com.similu.navigation
 
 import br.com.similu.ui.SimIluTabButton
+import br.com.similu.ui.theme.SimIluSpacing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -62,10 +63,10 @@ fun SimIluNavigationLayout(
 private fun FloatingNavigationBar(selected: SimIluTab, onSelected: (SimIluTab) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, bottom = 4.dp).height(68.dp),
+            .padding(start = SimIluSpacing.x3, end = SimIluSpacing.x3, bottom = SimIluSpacing.x1).height(68.dp),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp),
-        shadowElevation = 2.dp
+        shape = MaterialTheme.shapes.medium,
+        shadowElevation = 0.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 4.dp),
