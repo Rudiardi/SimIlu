@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.viewmodel.compose.viewModel
+import br.com.similu.ui.theme.SimIluNumericTextStyle
 import br.com.similu.measurement.MeasurementEngine
 import br.com.similu.navigation.MeasurementViewModel
 
@@ -82,6 +83,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
                             singleLine = true,
                             label = { Text("C${col+1}", fontSize = 12.sp) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            textStyle = SimIluNumericTextStyle,
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
@@ -102,7 +104,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
 
 @Composable
 private fun NumberSetting(label: String, value: String, modifier: Modifier, change: (String) -> Unit) {
-    OutlinedTextField(value, change, modifier, label = { Text(label, fontSize = 12.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(12.dp))
+    OutlinedTextField(value, change, modifier, label = { Text(label, fontSize = 12.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle, shape = RoundedCornerShape(12.dp))
 }
 
 @Composable

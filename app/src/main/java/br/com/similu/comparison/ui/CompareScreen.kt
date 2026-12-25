@@ -1,4 +1,5 @@
 package br.com.similu.comparison.ui
+import br.com.similu.ui.theme.SimIluNumericTextStyle
 import br.com.similu.ui.theme.SimIluSeriesA
 import br.com.similu.ui.theme.SimIluSeriesB
 import br.com.similu.ui.SimIluActionButton
@@ -368,7 +369,7 @@ private fun LuminairePickerCard(
 @Composable
 private fun CompactField(label: String, value: String, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, modifier = Modifier.fillMaxWidth(), label = { Text(label, fontSize = 12.sp) },
-        singleLine = true, textStyle = MaterialTheme.typography.bodySmall, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+        singleLine = true, textStyle = SimIluNumericTextStyle, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
 }
 
 @Composable
@@ -518,8 +519,8 @@ private fun PerformanceRadar(a: br.com.similu.photometry.ComparisonIndicators, b
                 polygon(valuesA,SimIluSeriesA); polygon(valuesB,SimIluSeriesB)
             }
             Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text("Série A",color=Color(0xFFFF3B30),fontSize=12.sp)
-                Text("Série B",color=Color(0xFF0A84FF),fontSize=12.sp)
+                Text("Série A",color=SimIluSeriesA,fontSize=12.sp)
+                Text("Série B",color=SimIluSeriesB,fontSize=12.sp)
             }
             names.forEachIndexed { i,name -> Text("$name: A ${(valuesA[i]*100).toInt()}% • B ${(valuesB[i]*100).toInt()}%",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp) }
         }
@@ -843,7 +844,7 @@ private fun ProfilesSection(state: CompareTabState, vm: CompareViewModel) {
                 Text("PERFIL LONGITUDINAL • FAIXA SELECIONADA", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
                 Text("Coluna selecionada da grade; eixo Y percorre o vão.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 ProfileChart(profilesA.longitudinal, profilesB.longitudinal, true, state.roadConfig.spacing, "posição longitudinal (m)")
-                Text("A • vermelho     B • azul     |     postes nas extremidades do vão", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text("Série A     Série B     |     postes nas extremidades do vão", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {

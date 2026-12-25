@@ -6,6 +6,7 @@ import br.com.similu.ui.SimIluChip
 import br.com.similu.ui.SimIluEmphasis
 import br.com.similu.ui.SimIluSegmentedBar
 import br.com.similu.ui.SimIluSegmentOption
+import br.com.similu.ui.theme.SimIluNumericTextStyle
 import br.com.similu.ui.theme.SimIluTypography
 import br.com.similu.ui.theme.SimIluShapes
 import br.com.similu.ui.theme.SimIluSeriesA
@@ -381,13 +382,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sliderChange: (Float) -> Unit, textChange: (Float) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> textChange(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.primary), suffix = { Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(12.dp)) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> textChange(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), suffix = { Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(12.dp)) }
             Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = sliderChange, valueRange = range)
         }
     }
 
     @Composable private fun NumericField(label: String, value: Float, modifier: Modifier, range: ClosedFloatingPointRange<Float>, change: (Float) -> Unit) {
-        OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = 12.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(12.dp))
+        OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = 12.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(12.dp))
     }
 
     @Composable private fun PolarPhotometryChart(ies: Photometry) {
