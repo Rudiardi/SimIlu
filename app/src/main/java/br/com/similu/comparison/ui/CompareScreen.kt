@@ -716,8 +716,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             SimIluIconButton(12, "Vista 2D", { vm.update { it.copy(show3d = false) } }, !show3d)
             SimIluIconButton(13, "Vista 3D", { vm.update { it.copy(show3d = true) } }, show3d)
@@ -752,8 +751,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                             FlowRow(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                itemVerticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 SimIluChip("Cena", !state.heat3d, { vm.update { it.copy(heat3d = false) } })
                                 SimIluChip("Lux", state.heat3d, { vm.update { it.copy(heat3d = true) } })
@@ -996,7 +994,7 @@ private fun RoadMap3DHost(
                         peerRef.value?.setCameraState(yaw, pitch, distance)
                     }
                 }
-                onCameraCommit = { yaw, pitch, distance ->
+                this.onCameraCommit = { yaw, pitch, distance ->
                     if (currentSync) {
                         sharedCamera.update(yaw, pitch, distance)
                         peerRef.value?.setCameraState(yaw, pitch, distance)
