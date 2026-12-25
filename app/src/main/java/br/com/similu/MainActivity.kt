@@ -398,7 +398,7 @@ class MainActivity : ComponentActivity() {
                                 else Text("✕ Não atende", color = Color(0xFFE57373), fontWeight = FontWeight.Bold)
                             }
                             Text("Em mín. ${result.minLux} lux • U₀ mín. ${result.minUniformity}", color = colors.onSurfaceVariant, fontSize = 10.sp)
-                            HorizontalDivider(color = colors.outlineVariant)
+                            Divider(color = colors.outlineVariant)
                         }
                     }
                 }
