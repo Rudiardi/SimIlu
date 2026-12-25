@@ -654,7 +654,8 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             SimIluIconButton(13,"Vista 3D",{
                 vm.update { it.copy(show3d = true) }
             },show3d)
-            if (show3d) {
+        }
+        if (show3d) {
             val cfg = state.roadConfig
             val camera = Triple(state.cameraYaw, state.cameraPitch, state.cameraDistance)
             val updateGeometry: (RoadView, br.com.similu.photometry.Metrics) -> Unit = { view, metrics ->
