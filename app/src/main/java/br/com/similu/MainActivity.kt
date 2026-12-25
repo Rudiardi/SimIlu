@@ -333,6 +333,8 @@ class MainActivity : ComponentActivity() {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = classification.startsWith("V"), onClick = { classification = "V1–V5 (referência histórica)"; results = emptyList() }, label = { Text("V1–V5") })
                         FilterChip(selected = classification.startsWith("C"), onClick = { classification = "C0–C5 (conflito)"; results = emptyList() }, label = { Text("C0–C5") })
+                        FilterChip(selected = classification.startsWith("M"), onClick = { classification = "M1–M6 (veículos)"; results = emptyList() }, label = { Text("M1–M6") })
+                        FilterChip(selected = classification.startsWith("P"), onClick = { classification = "P1–P6 (pedestres)"; results = emptyList() }, label = { Text("P1–P6") })
                     }
                     Text("Curva: ${ies?.let { "fotometria disponível" } ?: "importe uma IES/LDT na Simulação"}. MF ${"%.2f".format(java.util.Locale("pt","BR"), mf)} • fluxo ${"%.2f".format(java.util.Locale("pt","BR"), flux)} • rotação ${azimuth.toInt()}°", color = colors.onSurfaceVariant, fontSize = 10.sp)
                     if (simulationStale) Text("A Simulação tem alterações pendentes. O Desempenho usa os parâmetros atuais e a curva carregada.", color = Color(0xFFFFC66D), fontSize = 10.sp)
@@ -340,6 +342,8 @@ class MainActivity : ComponentActivity() {
                         onClick = {
                             val values = listOf(parse(roadText), parse(spacingText), parse(heightText), parse(armText))
                             if (ies == null) { message = "Carregue uma curva IES/LDT na aba Simulação."; return@Button }
+                            if (classification.startsWith("M")) { message = "As classes M1–M6 exigem verificação de luminância média, uniformidades, TI e razão de áreas adjacentes. O motor atual calcula iluminância horizontal; por segurança, não vou apresentar um espaçamento como conforme para classe M."; return@Button }
+                            if (classification.startsWith("P")) { message = "As classes P1–P6 exigem verificação própria das iluminâncias horizontais e, quando aplicável, verticais em áreas de pedestres. Essa malha específica ainda não está implementada; não vou apresentar um resultado como conforme."; return@Button }
                             if (blankCount != 1 || values.filterNotNull().size != 3) { message = "Deixe exatamente um dos quatro campos vazio e preencha os outros três."; return@Button }
                             if (values.filterNotNull().any { !it.isFinite() || it <= 0.0 }) { message = "Informe valores numéricos positivos."; return@Button }
                             calculating = true; message = null; results = emptyList()
@@ -402,8 +406,11 @@ class MainActivity : ComponentActivity() {
             message?.let { Text(it, color = colors.onSurfaceVariant, fontSize = 11.sp) }
             Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("NOTA NORMATIVA", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("A NBR 5101:2024 adota classes M para vias de tráfego motorizado, C para áreas de conflito e P para áreas de pedestres. As classes V1–V5 pertencem a edições anteriores e são mantidas aqui apenas como referência histórica. A análise atual calcula iluminância média e uniformidade; não calcula luminância, uniformidade longitudinal, TI ou todos os critérios de conformidade da norma. Portanto, não deve ser apresentada como certificação de atendimento.", color = colors.onSurfaceVariant, fontSize = 10.sp)
+                    Text("CLASSIFICAÇÃO VIÁRIA • NBR 5101:2024", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("A classificação começa pela função da área: M para vias exclusivas de veículos motorizados; C para áreas de conflito entre veículos, pedestres e ciclistas; P para vias de pedestres. A definição considera hierarquia e função da via, velocidade regulamentada, volume e composição do tráfego, separação de fluxos e presença de usuários vulneráveis.", color = colors.onSurfaceVariant, fontSize = 10.sp)
+                    Text("Para a classe C, o volume noturno de veículos em pista única é: muito baixo <150 veículos/h; baixo 150–300; moderado 300–600; alto 600–1.200; muito alto >1.200. A classe definitiva também depende dos demais fatores e seus pesos; não deve ser escolhida apenas pelo volume.", color = colors.onSurfaceVariant, fontSize = 10.sp)
+                    Text("NOTA SOBRE O CÁLCULO", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("A NBR 5101:2024 adota classes M1–M6 para vias exclusivas de veículos, C0–C5 para áreas de conflito e P1–P6 para pedestres. V1–V5 são mantidas somente como referência de edições anteriores. Nesta versão, o cálculo numérico é disponibilizado para a referência V e para os requisitos de iluminância média e uniformidade das classes C; os demais critérios, inclusive TI, não são verificados. Classes M e P ficam identificadas, mas sem cálculo automático até que os respectivos modelos de luminância e malhas de pedestres sejam implementados. Resultado parcial não equivale a declaração de conformidade normativa.", color = colors.onSurfaceVariant, fontSize = 10.sp)
                 }
             }
         }
