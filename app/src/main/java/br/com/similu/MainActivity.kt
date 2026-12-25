@@ -418,7 +418,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private data class PerformanceClassResult(val name: String, val value: Double?, val minLux: Double, val minUniformity: Double)
-\n    @Composable private fun MatrixDetailScreen(m: Metrics, ies: Photometry?, rotation: Float, refined: Boolean, busy: Boolean, onRefined: (Boolean) -> Unit, onBack: () -> Unit) {
+
+    @Composable private fun MatrixDetailScreen(m: Metrics, ies: Photometry?, rotation: Float, refined: Boolean, busy: Boolean, onRefined: (Boolean) -> Unit, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("‹ Voltar", color = AQUA) }
