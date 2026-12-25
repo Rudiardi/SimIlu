@@ -68,11 +68,11 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
                 } catch (e: Exception) { error = e.message }
             },SimIluEmphasis.Primary)
         }
-        error?.let { Text(it, color = Color(0xFFFFC66D), fontSize = 11.sp) }
+        error?.let { Text(it, color = Color(0xFFFFC66D), fontSize = 12.sp) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(state.rows, key = { it }) { row ->
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("L${row+1}", Modifier.width(30.dp).align(Alignment.CenterVertically), color = Aqua, fontSize = 10.sp)
+                    Text("L${row+1}", Modifier.width(30.dp).align(Alignment.CenterVertically), color = Aqua, fontSize = 12.sp)
                     repeat(state.columns) { col ->
                         val index = row * state.columns + col
                         OutlinedTextField(
@@ -80,9 +80,9 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
                             onValueChange = { value -> vm.update { old -> old.copy(cells = old.cells + (index to value), generated = false, result = null) } },
                             modifier = Modifier.width(76.dp),
                             singleLine = true,
-                            label = { Text("C${col+1}", fontSize = 9.sp) },
+                            label = { Text("C${col+1}", fontSize = 12.sp) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(12.dp)
                         )
                     }
                 }
@@ -91,7 +91,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
         state.result?.let { result ->
             Card(colors = CardDefaults.cardColors(containerColor = CardBg)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("RESULTADO DA MEDIÇÃO", color = Aqua, fontSize = 11.sp)
+                    Text("RESULTADO DA MEDIÇÃO", color = Aqua, fontSize = 12.sp)
                     Text("Em ${"%.2f".format(result.average)} lx • Emin ${"%.2f".format(result.minimum)} lx • Emax ${"%.2f".format(result.maximum)} lx • U₀ ${"%.3f".format(result.uniformity)}", color = Txt, fontSize = 12.sp)
                     MeasurementHeatmap(result.values, result.rows, result.columns)
                 }
@@ -102,7 +102,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
 
 @Composable
 private fun NumberSetting(label: String, value: String, modifier: Modifier, change: (String) -> Unit) {
-    OutlinedTextField(value, change, modifier, label = { Text(label, fontSize = 10.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(9.dp))
+    OutlinedTextField(value, change, modifier, label = { Text(label, fontSize = 12.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(12.dp))
 }
 
 @Composable
