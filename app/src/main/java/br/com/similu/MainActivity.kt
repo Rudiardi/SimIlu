@@ -349,11 +349,11 @@ class MainActivity : ComponentActivity() {
                             calculating = true; message = null; results = emptyList()
                             val missing = fields.indexOfFirst { it.isBlank() }
                             val thresholds = if (classification.startsWith("V")) listOf(
-                                Triple("V1", 30.0, 0.40), Triple("V2", 20.0, 0.30), Triple("V3", 15.0, 0.20),
-                                Triple("V4", 10.0, 0.20), Triple("V5", 5.0, 0.20)
+                                Triple("V5", 5.0, 0.20), Triple("V4", 10.0, 0.20), Triple("V3", 15.0, 0.20),
+                                Triple("V2", 20.0, 0.30), Triple("V1", 30.0, 0.40)
                             ) else listOf(
-                                Triple("C0", 50.0, 0.38), Triple("C1", 30.0, 0.38), Triple("C2", 20.0, 0.28),
-                                Triple("C3", 15.0, 0.18), Triple("C4", 10.0, 0.18), Triple("C5", 7.5, 0.18)
+                                Triple("C5", 7.5, 0.18), Triple("C4", 10.0, 0.18), Triple("C3", 15.0, 0.18),
+                                Triple("C2", 20.0, 0.28), Triple("C1", 30.0, 0.38), Triple("C0", 50.0, 0.38)
                             )
                             scope.launch {
                                 val computed = withContext(Dispatchers.Default) {
@@ -391,6 +391,7 @@ class MainActivity : ComponentActivity() {
                 Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("RESULTADO POR CLASSIFICAÇÃO", color = colors.onSurface, fontWeight = FontWeight.Bold)
+                        Text("Valor calculado: " + when (fields.indexOfFirst { it.isBlank() }) { 0 -> "largura da rua"; 1 -> "distância entre postes"; 2 -> "altura de montagem"; 3 -> "comprimento do braço"; else -> "parâmetro" }, color = colors.onSurfaceVariant, fontSize = 11.sp)
                         results.forEach { result ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(result.name, Modifier.weight(1f), color = colors.onSurface, fontWeight = FontWeight.Bold)
