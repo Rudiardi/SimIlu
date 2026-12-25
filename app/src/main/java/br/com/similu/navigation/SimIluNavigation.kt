@@ -8,6 +8,8 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 
 enum class SimIluTab(val label: String, val glyph: Int, val description: String) {
     SIMULACAO("Simulação", 0, "Aba Simulação"),
+    DESEMPENHO("Desempenho", 21, "Análise de desempenho luminotécnico"),
     COMPARAR("Comparar", 1, "Aba Comparar"),
     MEDICAO("Medição", 2, "Aba Medição"),
     AJUSTES("Ajustes", 3, "Aba Ajustes")
@@ -69,12 +72,12 @@ private fun FloatingNavigationBar(selected: SimIluTab, onSelected: (SimIluTab) -
         shadowElevation = 0.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
-            Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SimIluTab.entries.forEach { tab ->
-                SimIluTabButton(tab.glyph, tab.label, selected == tab, { onSelected(tab) }, Modifier.weight(1f))
+                SimIluTabButton(tab.glyph, tab.label, selected == tab, { onSelected(tab) }, Modifier.width(68.dp))
             }
         }
     }
@@ -102,7 +105,7 @@ fun SimIluGlyph(glyph: Int, tint: Color, filled: Boolean = false, modifier: Modi
         3 -> { outlined = Icons.Outlined.Settings; selected = Icons.Filled.Settings }
         4 -> { outlined = Icons.Outlined.Tune; selected = Icons.Filled.Tune }
         5 -> { outlined = Icons.Outlined.GridView; selected = Icons.Filled.GridView }
-        in 6..9 -> { outlined = Icons.Outlined.ShowChart; selected = Icons.Filled.ShowChart }
+        in 6..9, 21 -> { outlined = Icons.Outlined.ShowChart; selected = Icons.Filled.ShowChart }
         10 -> { outlined = Icons.Outlined.SwapHoriz; selected = Icons.Filled.SwapHoriz }
         11, 13 -> { outlined = Icons.Outlined.ViewInAr; selected = Icons.Filled.ViewInAr }
         12 -> { outlined = Icons.Outlined.GridOn; selected = Icons.Filled.GridOn }

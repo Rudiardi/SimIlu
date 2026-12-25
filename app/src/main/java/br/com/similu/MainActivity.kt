@@ -343,6 +343,8 @@ class MainActivity : ComponentActivity() {
                     }
                     }
                 }
+            } else if (selectedTab == SimIluTab.DESEMPENHO) {
+                PerformanceScreen(ies, fileName, config, mf.toDouble(), flux.toDouble(), tilt.toDouble(), azimuth.toDouble(), resultsStale)
             } else if (selectedTab == SimIluTab.COMPARAR) {
                 CompareScreen(config, tilt.toDouble(), refinedGrid, { selectedTab = SimIluTab.SIMULACAO })
             } else if (selectedTab == SimIluTab.MEDICAO) {
@@ -353,6 +355,133 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    @Composable private fun PerformanceScreen(
+        ies: Photometry?, fileName: String, baseConfig: RoadConfig,
+        mf: Double, flux: Double, tilt: Double, azimuth: Double, simulationStale: Boolean
+    ) {
+        val colors = MaterialTheme.colorScheme
+        var roadText by remember(baseConfig.roadWidth) { mutableStateOf(baseConfig.roadWidth.toString()) }
+        var spacingText by remember(baseConfig.spacing) { mutableStateOf(baseConfig.spacing.toString()) }
+        var heightText by remember(baseConfig.mountingHeight) { mutableStateOf(baseConfig.mountingHeight.toString()) }
+        var armText by remember(baseConfig.armLength) { mutableStateOf(baseConfig.armLength.toString()) }
+        var classification by remember { mutableStateOf("V1–V5 (referência histórica)") }
+        var results by remember { mutableStateOf<List<PerformanceClassResult>>(emptyList()) }
+        var calculating by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf<String?>(null) }
+        val scope = rememberCoroutineScope()
+        fun parse(text: String) = text.replace(",", ".").toDoubleOrNull()
+        val fields = listOf(roadText, spacingText, heightText, armText)
+        val blankCount = fields.count { it.isBlank() }
+        Column(
+            Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.safeDrawing)
+                .verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("DESEMPENHO 📊", color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Análise da curva fotométrica carregada na Simulação", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                Text(if (ies == null) "Nenhuma curva carregada" else fileName, color = colors.primary, fontSize = 12.sp)
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = MaterialTheme.shapes.medium) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("GEOMETRIA DA VIA", color = colors.onSurface, fontWeight = FontWeight.Bold)
+                    Text("Preencha três parâmetros e deixe somente um vazio. O campo vazio será calculado para cada classe.", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    OutlinedTextField(roadText, { roadText = it; results = emptyList() }, Modifier.fillMaxWidth(), label = { Text("Largura da rua (m)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), suffix = { Text("m") })
+                    OutlinedTextField(spacingText, { spacingText = it; results = emptyList() }, Modifier.fillMaxWidth(), label = { Text("Distância entre postes (m)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), suffix = { Text("m") })
+                    OutlinedTextField(heightText, { heightText = it; results = emptyList() }, Modifier.fillMaxWidth(), label = { Text("Altura de montagem (m)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), suffix = { Text("m") })
+                    OutlinedTextField(armText, { armText = it; results = emptyList() }, Modifier.fillMaxWidth(), label = { Text("Comprimento do braço (m)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), suffix = { Text("m") })
+                    Text("Classificação viária", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = classification.startsWith("V"), onClick = { classification = "V1–V5 (referência histórica)"; results = emptyList() }, label = { Text("V1–V5") })
+                        FilterChip(selected = classification.startsWith("C"), onClick = { classification = "C0–C5 (conflito)"; results = emptyList() }, label = { Text("C0–C5") })
+                        FilterChip(selected = classification.startsWith("M"), onClick = { classification = "M1–M6 (veículos)"; results = emptyList() }, label = { Text("M1–M6") })
+                        FilterChip(selected = classification.startsWith("P"), onClick = { classification = "P1–P6 (pedestres)"; results = emptyList() }, label = { Text("P1–P6") })
+                    }
+                    Text("Curva: ${ies?.let { "fotometria disponível" } ?: "importe uma IES/LDT na Simulação"}. MF ${"%.2f".format(java.util.Locale("pt","BR"), mf)} • fluxo ${"%.2f".format(java.util.Locale("pt","BR"), flux)} • rotação ${azimuth.toInt()}°", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    if (simulationStale) Text("A Simulação tem alterações pendentes. O Desempenho usa os parâmetros atuais e a curva carregada.", color = colors.tertiary, fontSize = 12.sp)
+                    Button(
+                        onClick = {
+                            val values = listOf(parse(roadText), parse(spacingText), parse(heightText), parse(armText))
+                            if (ies == null) { message = "Carregue uma curva IES/LDT na aba Simulação."; return@Button }
+                            if (classification.startsWith("M")) { message = "As classes M1–M6 exigem verificação de luminância média, uniformidades, TI e razão de áreas adjacentes. O motor atual calcula iluminância horizontal; por segurança, não vou apresentar um espaçamento como conforme para classe M."; return@Button }
+                            if (classification.startsWith("P")) { message = "As classes P1–P6 exigem verificação própria das iluminâncias horizontais e, quando aplicável, verticais em áreas de pedestres. Essa malha específica ainda não está implementada; não vou apresentar um resultado como conforme."; return@Button }
+                            if (blankCount != 1 || values.filterNotNull().size != 3) { message = "Deixe exatamente um dos quatro campos vazio e preencha os outros três."; return@Button }
+                            if (values.filterNotNull().any { !it.isFinite() || it <= 0.0 }) { message = "Informe valores numéricos positivos."; return@Button }
+                            calculating = true; message = null; results = emptyList()
+                            val missing = fields.indexOfFirst { it.isBlank() }
+                            val thresholds = if (classification.startsWith("V")) listOf(
+                                Triple("V5", 5.0, 0.20), Triple("V4", 10.0, 0.20), Triple("V3", 15.0, 0.20),
+                                Triple("V2", 20.0, 0.30), Triple("V1", 30.0, 0.40)
+                            ) else listOf(
+                                Triple("C5", 7.5, 0.18), Triple("C4", 10.0, 0.18), Triple("C3", 15.0, 0.18),
+                                Triple("C2", 20.0, 0.28), Triple("C1", 30.0, 0.38), Triple("C0", 50.0, 0.38)
+                            )
+                            scope.launch {
+                                val computed = withContext(Dispatchers.Default) {
+                                    thresholds.map { (name, minLux, minUniformity) ->
+                                        val range = when (missing) { 0 -> 4.0..20.0; 1 -> 2.0..200.0; 2 -> 4.0..20.0; else -> 0.3..5.0 }
+                                        val step = when (missing) { 0 -> 0.5; 1 -> 1.0; 2 -> 0.5; else -> 0.1 }
+                                        var best: Double? = null
+                                        var candidate = range.start
+                                        while (candidate <= range.endInclusive + 1e-9) {
+                                            val cfg = baseConfig.copy(
+                                                roadWidth = if (missing == 0) candidate else values[0]!!,
+                                                spacing = if (missing == 1) candidate else values[1]!!,
+                                                mountingHeight = if (missing == 2) candidate else values[2]!!,
+                                                armLength = if (missing == 3) candidate else values[3]!!
+                                            )
+                                            val metric = runCatching { LightingEngine.evaluate(ies!!, cfg, mf, flux, tilt, azimuth, false) }.getOrNull()
+                                            val passes = metric != null && metric.average >= minLux && metric.uniformity >= minUniformity
+                                            if (passes) best = candidate
+                                            candidate += step
+                                        }
+                                        PerformanceClassResult(name, best, minLux, minUniformity)
+                                    }
+                                }
+                                results = computed
+                                calculating = false
+                                message = if (computed.all { it.value == null }) "Nenhuma das classes avaliadas atende aos critérios com os parâmetros informados." else "Resultado calculado pela malha simplificada de iluminância. Confira os limites normativos e os demais critérios aplicáveis."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !calculating
+                    ) { Text(if (calculating) "Calculando…" else "Calcular desempenho por classe") }
+                }
+            }
+            if (results.isNotEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = MaterialTheme.shapes.medium) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("RESULTADO POR CLASSIFICAÇÃO", color = colors.onSurface, fontWeight = FontWeight.Bold)
+                        Text("Valor calculado: " + when (fields.indexOfFirst { it.isBlank() }) { 0 -> "largura da rua"; 1 -> "distância entre postes"; 2 -> "altura de montagem"; 3 -> "comprimento do braço"; else -> "parâmetro" }, color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        results.forEach { result ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(result.name, Modifier.weight(1f), color = colors.onSurface, fontWeight = FontWeight.Bold)
+                                if (result.value != null) Text("✓ ${"%.1f".format(java.util.Locale("pt","BR"), result.value)} m", color = colors.primary, fontWeight = FontWeight.Bold)
+                                else Text("✕ Não atende", color = colors.error, fontWeight = FontWeight.Bold)
+                            }
+                            Text("Em mín. ${result.minLux} lux • U₀ mín. ${result.minUniformity}", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                            Divider(color = colors.outlineVariant)
+                        }
+                    }
+                }
+            }
+            message?.let { Text(it, color = colors.onSurfaceVariant, fontSize = 12.sp) }
+            Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant), shape = MaterialTheme.shapes.medium) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("CLASSIFICAÇÃO VIÁRIA • NBR 5101:2024", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("A classificação começa pela função da área: M para vias exclusivas de veículos motorizados; C para áreas de conflito entre veículos, pedestres e ciclistas; P para vias de pedestres. A definição considera hierarquia e função da via, velocidade regulamentada, volume e composição do tráfego, separação de fluxos e presença de usuários vulneráveis.", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    Text("Para a classe C, o volume noturno de veículos em pista única é: muito baixo <150 veículos/h; baixo 150–300; moderado 300–600; alto 600–1.200; muito alto >1.200. A classe definitiva também depende dos demais fatores e seus pesos; não deve ser escolhida apenas pelo volume.", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    Text("NOTA SOBRE O CÁLCULO", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("A NBR 5101:2024 adota classes M1–M6 para vias exclusivas de veículos, C0–C5 para áreas de conflito e P1–P6 para pedestres. V1–V5 são mantidas somente como referência de edições anteriores. Nesta versão, o cálculo numérico é disponibilizado para a referência V e para os requisitos de iluminância média e uniformidade das classes C; os demais critérios, inclusive TI, não são verificados. Classes M e P ficam identificadas, mas sem cálculo automático até que os respectivos modelos de luminância e malhas de pedestres sejam implementados. Resultado parcial não equivale a declaração de conformidade normativa.", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+
+    private data class PerformanceClassResult(val name: String, val value: Double?, val minLux: Double, val minUniformity: Double)
+
+    private data class PerformanceClassResult(val name: String, val value: Double?, val minLux: Double, val minUniformity: Double)
 
     @Composable private fun MatrixDetailScreen(m: Metrics, ies: Photometry?, rotation: Float, refined: Boolean, busy: Boolean, onRefined: (Boolean) -> Unit, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
