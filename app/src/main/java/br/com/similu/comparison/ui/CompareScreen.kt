@@ -253,16 +253,6 @@ fun CompareScreen(
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("COMPARAR", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
-                    Text(state.nameA + "  ×  " + state.nameB, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
-                    Text(state.roadConfig.summary(), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                }
-                SimIluActionButton(0, "Simulação", onEditSimulation)
-            }
-        }
-        item {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                 LuminairePickerCard("A", state.nameA, state.powerA, state.mfA, state.fluxA, state.rotationA,
                     Modifier.weight(1f), { pickerA.launch(arrayOf("*/*")) },
@@ -276,6 +266,13 @@ fun CompareScreen(
                     { v -> updateCalculationParameters { it.copy(mfB = v) } },
                     { v -> updateCalculationParameters { it.copy(fluxB = v) } },
                     { updateCalculationParameters(br.com.similu.settings.rotationCalculationDelayMs(persistedSettings)) { it.copy(rotationB = (((it.rotationB.toDecimalOrNull() ?: 0.0) + 90.0) % 360.0).toInt().toString()) } })
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("COMPARAR", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
+                Text(state.nameA + "  ×  " + state.nameB, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                Text(state.roadConfig.summary(), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
             }
         }
         item {
