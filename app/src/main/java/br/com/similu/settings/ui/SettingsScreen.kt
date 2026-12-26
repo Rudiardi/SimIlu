@@ -51,7 +51,7 @@ fun SettingsScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Ajustes", color = txt, style = MaterialTheme.typography.headlineSmall)
-        Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Tema do aplicativo", color = accent, fontSize = 12.sp)
                 FlowRow(
@@ -78,7 +78,7 @@ fun SettingsScreen() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text("Escala DIALux fixa", color = txt)
-                        Text("Paleta fixa de 0 a 10 lx", color = muted, fontSize = 10.sp)
+                        Text("Paleta fixa de 0 a 10 lx", color = muted, fontSize = 12.sp)
                     }
                     Switch(settings.fixedDialuxScale, { v -> scope.launch { repository.update { it.copy(fixedDialuxScale = v) } } })
                 }
@@ -93,7 +93,7 @@ fun SettingsScreen() {
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Valores padrão", color = accent, fontSize = 12.sp)
                 OutlinedTextField(
@@ -112,7 +112,7 @@ fun SettingsScreen() {
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Tempos de recálculo", color = accent, fontSize = 12.sp)
                 DelaySetting(
@@ -127,10 +127,10 @@ fun SettingsScreen() {
                     range = 100..2000,
                     onChange = { v -> scope.launch { repository.update { it.copy(rotationDelayMs = v) } } }
                 )
-                Text("Os tempos são aplicados automaticamente aos recálculos da Simulação e do Comparar.", color = muted, fontSize = 10.sp)
+                Text("Os tempos são aplicados automaticamente aos recálculos da Simulação e do Comparar.", color = muted, fontSize = 12.sp)
             }
         }
-        Text("SimIlu • versão ${BuildConfig.VERSION_NAME}", color = muted, fontSize = 11.sp)
+        Text("SimIlu • versão ${BuildConfig.VERSION_NAME}", color = muted, fontSize = 12.sp)
     }
 }
 

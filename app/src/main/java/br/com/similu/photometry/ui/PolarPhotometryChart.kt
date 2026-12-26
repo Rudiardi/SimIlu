@@ -46,8 +46,11 @@ fun PolarPhotometryChart(
     modifier: Modifier = Modifier,
     title: String = "CURVA FOTOMÉTRICA POLAR"
 ) {
-    val textColor = Color(0xFF202124)
-    val mutedColor = Color(0xFF5F6368)
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val ringColor = MaterialTheme.colorScheme.outline
+    val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val pointColor = MaterialTheme.colorScheme.primary
     val plotDataState = produceState<Triple<List<PolarCurve>, List<Pair<List<Double>, List<Double>>>, Double>?>(null, curves) {
         value = withContext(Dispatchers.Default) {
             val sampled = curves.map { curve ->
@@ -64,14 +67,14 @@ fun PolarPhotometryChart(
     val snapshot = plotDataState.value
     val plotData = snapshot?.takeIf { polarSnapshotMatches(curves, it.first) }?.let { it.second to it.third }
     if (plotData == null) {
-        Text("Calculando diagrama polar…", color = mutedColor, fontSize = 9.sp, modifier = modifier)
+        Text("Calculando diagrama polar…", color = mutedColor, fontSize = 12.sp, modifier = modifier)
         return
     }
     val data = plotData
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(title, color = textColor, fontSize = 11.sp)
-            Text(if (curves.all { it.normalizedCdPerKlm }) "Intensidade luminosa • cd/klm" else "Intensidade luminosa • cd", color = mutedColor, fontSize = 9.sp)
+            Text(title, color = textColor, fontSize = 12.sp)
+            Text(if (curves.all { it.normalizedCdPerKlm }) "Intensidade luminosa • cd/klm" else "Intensidade luminosa • cd", color = mutedColor, fontSize = 12.sp)
             Canvas(Modifier.fillMaxWidth().height(300.dp)) {
                 val w = size.width
                 val h = size.height
@@ -79,8 +82,7 @@ fun PolarPhotometryChart(
                 val cy = 22.dp.toPx()
                 val radius = min(w / 2f - 36.dp.toPx(), h - 52.dp.toPx()).coerceAtLeast(1f)
                 val scale = data.second
-                val ringColor = Color(0xFFB8C1CC)
-                val axisColor = Color(0xFF66717D)
+
                 val native = drawContext.canvas.nativeCanvas
                 val save = native.save()
                 native.clipRect(0f, 0f, w, h)
@@ -95,7 +97,7 @@ fun PolarPhotometryChart(
                     val y = cy + radius * cos(a).toFloat()
                     drawLine(axisColor.copy(alpha = 0.65f), androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(x, y), 0.75.dp.toPx())
                 }
-                drawCircle(Color(0xFF374151), 2.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
+                drawCircle(pointColor, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
                 curves.forEachIndexed { index, curve ->
                     fun drawCurve(values: List<Double>, left: Boolean) {
                         val path = Path()
@@ -114,7 +116,7 @@ fun PolarPhotometryChart(
                     drawCurve(data.first[index].second, true)
                 }
                 val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = textColor.toArgb(); textSize = 9.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER
+                    color = textColor.toArgb(); textSize = 12.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER
                 }
                 val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     color = android.graphics.Color.rgb(48,57,66); textSize = 9.dp.toPx(); textAlign = android.graphics.Paint.Align.LEFT
@@ -139,11 +141,11 @@ fun PolarPhotometryChart(
             curves.forEach { curve ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(22.dp).height(3.dp).background(curve.color))
-                    Text(curve.name, color = textColor, fontSize = 9.sp)
-                    if (curve.dashed) Text("tracejado", color = mutedColor, fontSize = 8.sp)
+                    Text(curve.name, color = textColor, fontSize = 12.sp)
+                    if (curve.dashed) Text("tracejado", color = mutedColor, fontSize = 12.sp)
                 }
             }
-            Text("γ = 0° para baixo • 90° horizontal • 180° para cima • escala radial em passos de 200", color = mutedColor, fontSize = 8.sp)
+            Text("γ = 0° para baixo • 90° horizontal • 180° para cima • escala radial em passos de 200", color = mutedColor, fontSize = 12.sp)
         }
     }
 }

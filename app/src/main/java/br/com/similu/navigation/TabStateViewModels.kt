@@ -37,7 +37,7 @@ data class CompareTabState(
     val differenceLimitLux: String = "5",
     val logarithmicMapScale: Boolean = false,
     val selectedMapIndex: Int? = null,
-    val show3d: Boolean = false,
+    val show3d: Boolean = true,
     val selected3dA: Boolean = true,
     val heat3d: Boolean = false,
     val map3dExpanded: Boolean = false,

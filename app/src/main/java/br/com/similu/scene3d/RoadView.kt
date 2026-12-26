@@ -25,6 +25,13 @@ class RoadView(context: Context) : GLSurfaceView(context) {
     private var lastY = 0f
     private var lastSpan = 0f
     private var dragging = false
+    @Volatile private var cameraChangedListener: ((Triple<Float, Float, Float>) -> Unit)? = null
+    fun setCameraChangedListener(listener: ((Triple<Float, Float, Float>) -> Unit)?) {
+        cameraChangedListener = listener
+    }
+    private fun notifyCameraChanged() {
+        cameraChangedListener?.invoke(getCameraState())
+    }
     init {
         setEGLContextClientVersion(2)
         setEGLConfigChooser(8, 8, 8, 8, 24, 0)
@@ -138,7 +145,10 @@ class RoadView(context: Context) : GLSurfaceView(context) {
                         renderer3d.pitch=(renderer3d.pitch-dy*0.35f).coerceIn(8f,88f)
                     }
                 }
-                lastX=e.x; lastY=e.y; requestRender(); return true
+                lastX=e.x; lastY=e.y
+                requestRender()
+                notifyCameraChanged()
+                return true
             }
             MotionEvent.ACTION_POINTER_UP -> { lastSpan=0f; return true }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dragging=false; lastSpan=0f; return true }

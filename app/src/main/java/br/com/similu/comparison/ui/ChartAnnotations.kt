@@ -67,7 +67,7 @@ internal object ChartAnnotations {
 
 internal fun DrawScope.drawAxisTicks(left: Float, top: Float, width: Float, height: Float,
     xLabels: List<String>, yLabels: List<String>, xUnit: String, yUnit: String) {
-    val px = 9.sp.toPx()
+    val px = 12.sp.toPx()
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = px }
     ChartAnnotations.drawAxes(drawContext.canvas.nativeCanvas, paint, left, top, width, height, xLabels, yLabels, xUnit, yUnit, px)
 }
@@ -84,7 +84,7 @@ internal fun DrawScope.drawColorLegend(x: Float, y: Float, width: Float, colors:
     colors.forEachIndexed { index, color ->
         drawRect(color, Offset(x + index * segment, y), Size(segment, 6.dp.toPx()))
     }
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.sp.toPx(); textAlign = Paint.Align.CENTER; color = 0xFFB9C4D5.toInt() }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12.sp.toPx(); textAlign = Paint.Align.CENTER; color = 0xFFB9C4D5.toInt() }
     labels.forEachIndexed { index, label ->
         drawContext.canvas.nativeCanvas.drawText(label, x + segment * (index + .5f), y + 17.dp.toPx(), paint)
     }
