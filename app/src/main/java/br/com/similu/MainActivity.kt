@@ -17,14 +17,11 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Velocity
 import kotlin.math.roundToInt
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -48,6 +45,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -135,27 +134,16 @@ class MainActivity : ComponentActivity() {
                     previewCoverPx.floatValue = next
                     return Offset(0f, old - next)
                 }
-                override suspend fun onPreFling(available: Velocity): Velocity {
-                    val current = previewCoverPx.floatValue
-                    val target = when {
-                        available.y < -250f -> previewHeightPx
-                        available.y > 250f -> 0f
-                        else -> current
-                    }
-                    if (target != current) {
-                        val animation = Animatable(current)
-                        animation.animateTo(target, animationSpec = tween(durationMillis = 220)) {
-                            previewCoverPx.floatValue = value
-                        }
-                        return Velocity.Zero
-                    }
-                    return Velocity.Zero
-                }
             }
         }
         val imeVisible = WindowInsets.isImeVisible
         var roadView by remember { mutableStateOf<RoadView?>(null) }
-        LaunchedEffect(roadView, selectedTab, previewCoverPx.floatValue) { roadView?.setRenderingEnabled(selectedTab == SimIluTab.SIMULACAO && previewCoverPx.floatValue < previewHeightPx - 1f) }
+        LaunchedEffect(roadView, selectedTab, previewHeightPx) {
+            snapshotFlow { previewCoverPx.floatValue < previewHeightPx - 1f }
+                .collect { previewVisible ->
+                    roadView?.setRenderingEnabled(selectedTab == SimIluTab.SIMULACAO && previewVisible)
+                }
+        }
         var gpsMeters by remember { mutableDoubleStateOf(0.0) }; var gpsRunning by remember { mutableStateOf(false) }; var gpsDone by remember { mutableStateOf(false) }; var gpsError by remember { mutableStateOf<String?>(null) }
         val tracker = remember { GpsDistanceTracker(this@MainActivity, { gpsMeters = it }, { gpsError = it }) }
         val gpsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsError = "Permita o acesso à localização." }
@@ -201,7 +189,7 @@ class MainActivity : ComponentActivity() {
                         Column { Text("SIMILU", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 12.sp); Text("SIMULAÇÃO VIÁRIA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, letterSpacing = 12.sp) }
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     }
-                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds().nestedScroll(previewNestedScroll)) {
                     Box(Modifier.fillMaxWidth().height(previewHeight).align(Alignment.TopCenter).padding(12.dp).clipToBounds()) {
                         AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat); view.setThemeDark(darkTheme) }, onRelease = { view -> view.shutdown(); if (roadView === view) roadView = null })
                         Row(
@@ -243,14 +231,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Column(
-                        Modifier.fillMaxWidth()
+                        Modifier.fillMaxWidth().fillMaxHeight()
                             .offset { androidx.compose.ui.unit.IntOffset(0, (previewHeightPx - previewCoverPx.floatValue).roundToInt()) }
-                            .height(with(density) {
-                                (constraints.maxHeight.toFloat() - previewHeightPx + previewCoverPx.floatValue)
-                                    .coerceAtLeast(0f).toDp()
-                            })
                             .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                            .nestedScroll(previewNestedScroll)
                             .verticalScroll(controlsScrollState)
                             .imePadding()
                             .padding(horizontal = 14.dp)
