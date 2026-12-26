@@ -114,7 +114,7 @@ internal object RoadSectionSketch {
         }
 
         // Dispositivos de iluminação: mesmas coordenadas transversais do motor.
-        val layout = LightingEngine.luminaireLayout(g, firstIndex = 0, lastIndex = 1)
+        val layout = LightingEngine.luminaireLayout(g, firstIndex = 0, lastIndex = 0)
         val armSpan = (g.armLength + g.outreach).coerceAtLeast(0.0)
         val poles = layout.map { lum ->
             (lum.x - lum.toward * armSpan) to lum.toward
