@@ -617,6 +617,7 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
     val show3d = state.show3d
@@ -649,11 +650,9 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         "x=${String.format(Locale("pt","BR"), "%.2f", x)} m • y=${String.format(Locale("pt","BR"), "%.2f", y)} m • A=${luxA.toUi()} lx • B=${luxB.toUi()} lx • Δ=${(luxA-luxB).toUi()} lx"
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             SimIluIconButton(12,"Vista 2D",{ vm.update { it.copy(show3d = false) } },!show3d)
-            SimIluIconButton(13,"Vista 3D",{
-                vm.update { it.copy(show3d = true) }
-            },show3d)
+            SimIluIconButton(13,"Vista 3D",{ vm.update { it.copy(show3d = true) } },show3d)
         }
         if (show3d) {
             val cfg = state.roadConfig

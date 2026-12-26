@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -64,20 +65,30 @@ fun SimIluNavigationLayout(
 
 @Composable
 private fun FloatingNavigationBar(selected: SimIluTab, onSelected: (SimIluTab) -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(start = SimIluSpacing.x3, end = SimIluSpacing.x3, bottom = SimIluSpacing.x1).height(68.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium,
-        shadowElevation = 0.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Row(
-            Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Use equal weights when labels fit; enable horizontal scrolling on compact or enlarged-text layouts.
+        val scrollable = maxWidth < 390.dp || fontScale > 1.05f
+        val scrollState = androidx.compose.foundation.rememberScrollState()
+        Surface(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                .padding(start = SimIluSpacing.x3, end = SimIluSpacing.x3, bottom = SimIluSpacing.x1).height(68.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.medium,
+            shadowElevation = 0.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
-            SimIluTab.entries.forEach { tab ->
-                SimIluTabButton(tab.glyph, tab.label, selected == tab, { onSelected(tab) }, Modifier.width(68.dp))
+            Row(
+                Modifier.fillMaxSize()
+                    .then(if (scrollable) Modifier.horizontalScroll(scrollState) else Modifier)
+                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (scrollable) 2.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SimIluTab.entries.forEach { tab ->
+                    val itemModifier = if (scrollable) Modifier.width(if (fontScale > 1.05f) 96.dp else 76.dp) else Modifier.weight(1f)
+                    SimIluTabButton(tab.glyph, tab.label, selected == tab, { onSelected(tab) }, itemModifier)
+                }
             }
         }
     }

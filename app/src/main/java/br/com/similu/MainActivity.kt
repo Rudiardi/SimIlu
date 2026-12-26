@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
             resultsStale = true
             requestAutomaticCalculation(br.com.similu.settings.normalCalculationDelayMs(persistedSettings))
         }
-        var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
+        var selectedDidactic by remember { mutableStateOf<String?>(null) }; var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
         val controlsScrollState = rememberScrollState()
         val density = LocalDensity.current
         val previewHeight = 280.dp
@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
             if (uri != null) lifecycleScope.launch {
                 try {
                     val raw = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("Não foi possível ler o arquivo.") }
-                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; resultsStale = false; requestAutomaticCalculation(); fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null
+                    ies = withContext(Dispatchers.Default) { IesParser.parse(raw) }; selectedDidactic = null; resultsStale = false; requestAutomaticCalculation(); fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "curva.ies"; errorMessage = null
                 } catch (e: Exception) { errorMessage = e.message ?: "Falha ao interpretar IES." }
             }
         }
@@ -192,33 +192,31 @@ class MainActivity : ComponentActivity() {
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds().nestedScroll(previewNestedScroll)) {
                     Box(Modifier.fillMaxWidth().height(previewHeight).align(Alignment.TopCenter).padding(12.dp).clipToBounds()) {
                         AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat); view.setThemeDark(darkTheme) }, onRelease = { view -> view.shutdown(); if (roadView === view) roadView = null })
-                        Row(
+                        Column(
                             Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Surface(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
-                                Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m pista  ·  ${spacing.toUi()} m vão  ·  ${height.toUi()} m altura",
-                                        modifier = Modifier.weight(1f),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    
-                                }
+                                Text(
+                                    "PRÉVIA 3D • ${road.toUi()} m • ${spacing.toUi()} m • ${height.toUi()} m",
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            SimIluIconButton(if (topView) 12 else 13, "Alternar vista 2D e 3D", { topView = !topView }, topView)
-                            SimIluIconButton(20, "Alternar Cena e Lux", { heat = !heat }, heat)
-                            SimIluIconButton(14, "Ajustar enquadramento", { roadView?.resetCamera() })
+                            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                SimIluIconButton(if (topView) 12 else 13, "Alternar vista 2D e 3D", { topView = !topView }, topView)
+                                SimIluIconButton(20, "Alternar Cena e Lux", { heat = !heat }, heat)
+                                SimIluIconButton(14, "Ajustar enquadramento", { roadView?.resetCamera() })
+                            }
                         }
                         if (heat && metrics != null) {
                             Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
@@ -256,19 +254,25 @@ class MainActivity : ComponentActivity() {
                                 Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 SimIluActionButton(18, "Importar IES / LDT", { picker.launch(arrayOf("*/*")) }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
                                 Text("Exemplos sintéticos • didáticos", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SimIluActionButton(0, "Viária", {
-                                        ies = DidacticPhotometry.roadAsymmetric(); fileName = "Viária assimétrica — DIDÁTICA"
-                                        resultsStale = true; requestAutomaticCalculation(); errorMessage = null
-                                    }, SimIluEmphasis.Secondary, Modifier.widthIn(min = 116.dp))
-                                    SimIluActionButton(0, "Circular", {
-                                        ies = DidacticPhotometry.circularSymmetric(); fileName = "Simétrica circular — DIDÁTICA"
-                                        resultsStale = true; requestAutomaticCalculation(); errorMessage = null
-                                    }, SimIluEmphasis.Secondary, Modifier.widthIn(min = 116.dp))
-                                    SimIluActionButton(0, "Downlight", {
-                                        ies = DidacticPhotometry.downlight(); fileName = "Downlight — DIDÁTICA"
-                                        resultsStale = true; requestAutomaticCalculation(); errorMessage = null
-                                    }, SimIluEmphasis.Secondary, Modifier.widthIn(min = 116.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    FilterChip(selected = selectedDidactic == "Viária", onClick = {
+                                        selectedDidactic = "Viária"; ies = DidacticPhotometry.roadAsymmetric()
+                                        fileName = "Viária assimétrica — DIDÁTICA"; resultsStale = true
+                                        requestAutomaticCalculation(); errorMessage = null
+                                    }, label = { Text("Viária") })
+                                    FilterChip(selected = selectedDidactic == "Circular", onClick = {
+                                        selectedDidactic = "Circular"; ies = DidacticPhotometry.circularSymmetric()
+                                        fileName = "Simétrica circular — DIDÁTICA"; resultsStale = true
+                                        requestAutomaticCalculation(); errorMessage = null
+                                    }, label = { Text("Circular") })
+                                    FilterChip(selected = selectedDidactic == "Downlight", onClick = {
+                                        selectedDidactic = "Downlight"; ies = DidacticPhotometry.downlight()
+                                        fileName = "Downlight — DIDÁTICA"; resultsStale = true
+                                        requestAutomaticCalculation(); errorMessage = null
+                                    }, label = { Text("Downlight") })
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("MF", mf, Modifier.weight(1f), 0.01f..1.5f) { mf = it; markTextEdited() }; NumericField("Escala de fluxo", flux, Modifier.weight(1f), 0.01f..3f) { flux = it; markTextEdited() } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Tilt (°)", tilt, Modifier.weight(1f), -90f..90f) { tilt = it; markTextEdited() }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -344,6 +348,7 @@ class MainActivity : ComponentActivity() {
         mf: Double, flux: Double, tilt: Double, azimuth: Double, simulationStale: Boolean
     ) {
         val colors = MaterialTheme.colorScheme
+        var classificationInfoExpanded by remember { mutableStateOf(false) }
         var roadText by remember(baseConfig.roadWidth) { mutableStateOf(baseConfig.roadWidth.toString()) }
         var spacingText by remember(baseConfig.spacing) { mutableStateOf(baseConfig.spacing.toString()) }
         var heightText by remember(baseConfig.mountingHeight) { mutableStateOf(baseConfig.mountingHeight.toString()) }
@@ -455,11 +460,19 @@ class MainActivity : ComponentActivity() {
             message?.let { Text(it, color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
             Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant), shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("CLASSIFICAÇÃO VIÁRIA • NBR 5101:2024", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
-                    Text("A classificação começa pela função da área: M para vias exclusivas de veículos motorizados; C para áreas de conflito entre veículos, pedestres e ciclistas; P para vias de pedestres. A definição considera hierarquia e função da via, velocidade regulamentada, volume e composição do tráfego, separação de fluxos e presença de usuários vulneráveis.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
-                    Text("Para a classe C, o volume noturno de veículos em pista única é: muito baixo <150 veículos/h; baixo 150–300; moderado 300–600; alto 600–1.200; muito alto >1.200. A classe definitiva também depende dos demais fatores e seus pesos; não deve ser escolhida apenas pelo volume.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
-                    Text("NOTA SOBRE O CÁLCULO", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
-                    Text("A NBR 5101:2024 adota classes M1–M6 para vias exclusivas de veículos, C0–C5 para áreas de conflito e P1–P6 para pedestres. V1–V5 são mantidas somente como referência de edições anteriores. Nesta versão, o cálculo numérico é disponibilizado para a referência V e para os requisitos de iluminância média e uniformidade das classes C; os demais critérios, inclusive TI, não são verificados. Classes M e P ficam identificadas, mas sem cálculo automático até que os respectivos modelos de luminância e malhas de pedestres sejam implementados. Resultado parcial não equivale a declaração de conformidade normativa.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sobre a classificação", Modifier.weight(1f), color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
+                        TextButton(onClick = { classificationInfoExpanded = !classificationInfoExpanded }) {
+                            Text(if (classificationInfoExpanded) "Recolher" else "Ver detalhes")
+                        }
+                    }
+                    if (classificationInfoExpanded) {
+                        Text("CLASSIFICAÇÃO VIÁRIA • NBR 5101:2024", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
+                        Text("A classificação começa pela função da área: M para vias exclusivas de veículos motorizados; C para áreas de conflito entre veículos, pedestres e ciclistas; P para vias de pedestres. A definição considera hierarquia e função da via, velocidade regulamentada, volume e composição do tráfego, separação de fluxos e presença de usuários vulneráveis.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                        Text("Para a classe C, o volume noturno de veículos em pista única é: muito baixo <150 veículos/h; baixo 150–300; moderado 300–600; alto 600–1.200; muito alto >1.200. A classe definitiva também depende dos demais fatores e seus pesos; não deve ser escolhida apenas pelo volume.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                        Text("NOTA SOBRE O CÁLCULO", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
+                        Text("A NBR 5101:2024 adota classes M1–M6 para vias exclusivas de veículos, C0–C5 para áreas de conflito e P1–P6 para pedestres. V1–V5 são mantidas somente como referência de edições anteriores. Nesta versão, o cálculo numérico é disponibilizado para a referência V e para os requisitos de iluminância média e uniformidade das classes C; os demais critérios, inclusive TI, não são verificados. Classes M e P ficam identificadas, mas sem cálculo automático até que os respectivos modelos de luminância e malhas de pedestres sejam implementados. Resultado parcial não equivale a declaração de conformidade normativa.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                    }
                 }
             }
         }
