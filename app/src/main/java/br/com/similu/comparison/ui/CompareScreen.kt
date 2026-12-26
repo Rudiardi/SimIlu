@@ -344,7 +344,7 @@ private fun LuminairePickerCard(
     modifier: Modifier, onPick: () -> Unit, onPower: (String) -> Unit, onMf: (String) -> Unit,
     onFlux: (String) -> Unit, onRotate: () -> Unit
 ) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("LUMINÁRIA $title", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.titleSmall.fontSize)
             Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
@@ -610,10 +610,10 @@ private fun MetricTable(
 private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         Text(row.label, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.width(148.dp))
-        Text(row.valueA?.toUi() ?: "—", color = if (row.winner == "A") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.width(66.dp))
-        Text(row.valueB?.toUi() ?: "—", color = if (row.winner == "B") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.width(66.dp))
-        Text(row.deltaAbsolute?.toUi() ?: "—", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.width(66.dp))
-        Text(row.deltaPercent?.let { String.format(Locale("pt","BR"), "%+.1f%%", it) } ?: "—", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize, modifier = Modifier.width(66.dp))
+        Text(row.valueA?.toUi() ?: "—", color = if (row.winner == "A") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize), modifier = Modifier.width(66.dp))
+        Text(row.valueB?.toUi() ?: "—", color = if (row.winner == "B") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize), modifier = Modifier.width(66.dp))
+        Text(row.deltaAbsolute?.toUi() ?: "—", color = MaterialTheme.colorScheme.onSurface, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize), modifier = Modifier.width(66.dp))
+        Text(row.deltaPercent?.let { String.format(Locale("pt","BR"), "%+.1f%%", it) } ?: "—", color = MaterialTheme.colorScheme.onSurfaceVariant, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize), modifier = Modifier.width(66.dp))
     }
 }
 
@@ -1417,7 +1417,7 @@ private fun HeatmapPanel(
     val bitmap = bitmapResult?.getOrNull()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1)
-        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
+        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.medium)
             .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
                 detectTapGestures { tap ->
                     val drawW = size.width - axisLeft - axisRight
@@ -1476,7 +1476,7 @@ private fun ComparisonMapCanvas(
     val bitmap = bitmapResult?.getOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
+        Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.medium)
             .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
                 detectTapGestures { tap ->
                     val drawW = size.width - axisLeft - axisRight
@@ -1542,7 +1542,7 @@ private fun HeatmapDifferenceCanvas(
     }
     val bitmap = bitmapResult?.getOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
+    Canvas(Modifier.fillMaxWidth().height(220.dp).onSizeChanged { canvasSize.value = it }.background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.medium)
         .pointerInput(nx, ny, config, axisLeft, axisTop, axisRight, axisBottom) {
             detectTapGestures { tap ->
                 val drawW = size.width - axisLeft - axisRight

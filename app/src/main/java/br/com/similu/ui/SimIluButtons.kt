@@ -37,7 +37,7 @@ fun SimIluButtonContainer(modifier: Modifier = Modifier, content: @Composable Ro
 @Composable
 fun SimIluTabButton(
     glyph: Int, label: String, selected: Boolean, onClick: () -> Unit,
-    modifier: Modifier = Modifier, enabled: Boolean = true, labelFontSize: TextUnit = 12.sp
+    modifier: Modifier = Modifier, enabled: Boolean = true, labelFontSize: TextUnit? = null
 ) {
     val c = MaterialTheme.colorScheme
     val tint = if (!enabled) c.onSurfaceVariant.copy(alpha = .38f) else if (selected) c.primary else c.onSurfaceVariant
@@ -51,7 +51,7 @@ fun SimIluTabButton(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
         SimIluGlyph(glyph, tint, selected && enabled, Modifier.size(24.dp))
-        Text(label, color = tint, fontSize = labelFontSize,
+        Text(label, color = tint, fontSize = labelFontSize ?: MaterialTheme.typography.labelSmall.fontSize,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
@@ -103,7 +103,7 @@ fun SimIluActionButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             SimIluGlyph(glyph, foreground.copy(alpha = if (enabled) 1f else .38f), false, Modifier.size(24.dp))
             Text(label, color = foreground.copy(alpha = if (enabled) 1f else .38f),
-                fontWeight = FontWeight.Medium, fontSize = 14.sp, maxLines = 1,
+                fontWeight = FontWeight.Medium, fontSize = MaterialTheme.typography.labelLarge.fontSize, maxLines = 1,
                 softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -134,20 +134,19 @@ fun SimIluChip(
     label: String, selected: Boolean, onClick: () -> Unit,
     modifier: Modifier = Modifier, enabled: Boolean = true
 ) {
-    val c = MaterialTheme.colorScheme
-    val tint = if (selected) c.primary else c.onSurfaceVariant
-    Surface(
-        onClick = onClick, enabled = enabled,
-        modifier = modifier.height(48.dp).semantics { contentDescription = label },
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) c.primary.copy(alpha = .10f) else androidx.compose.ui.graphics.Color.Transparent,
-        border = BorderStroke(1.dp, tint.copy(alpha = if (enabled) .45f else .18f))
-    ) {
-        Box(Modifier.fillMaxHeight().padding(horizontal = 11.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center) {
-            Text(label, color = tint.copy(alpha = if (enabled) 1f else .38f),
-                fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = label },
+        label = {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-    }
+    )
 }

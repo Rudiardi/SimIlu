@@ -2,6 +2,7 @@ package br.com.similu.comparison.ui
 
 import br.com.similu.ui.theme.SimIluSeriesA
 import br.com.similu.ui.theme.SimIluSeriesB
+import br.com.similu.ui.theme.SimIluNumericTextStyle
 
 import android.content.Context
 import org.json.JSONArray
@@ -72,7 +73,7 @@ fun Phase7ClassificationSection(state: CompareTabState) {
             Text(if (sa.upperHemisphereComplete && sb.upperHemisphereComplete) "Hemisfera superior disponível nos dois arquivos."
                 else "Pelo menos um IES não contém dados suficientes acima do horizonte; UL/UH e BUG não podem ser inferidos.",
                 color = if (sa.upperHemisphereComplete && sb.upperHemisphereComplete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-            Text("BUG: não classificado. A classificação só será habilitada quando a tabela oficial de limiares estiver implementada em BugThresholds.kt (R7).", color = Color(0xFFFFC66D), fontSize = MaterialTheme.typography.bodySmall.fontSize)
+            Text("BUG: não classificado. A classificação só será habilitada quando a tabela oficial de limiares estiver implementada em BugThresholds.kt (R7).", color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.bodySmall.fontSize)
         }
         Phase7Card("TIPO IES, ALCANCE, CORTE E CÓDIGO CIE") {
             InfoMetric("Tipo IES I–V", sa.iesType ?: "N/A", sb.iesType ?: "N/A",
@@ -82,18 +83,18 @@ fun Phase7ClassificationSection(state: CompareTabState) {
             Text("Critério medido — A: " + sa.iesTypeMeasured, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
             Text("Critério medido — B: " + sb.iesTypeMeasured, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
             Text("Alcance — A: " + p7Format(sa.longitudinalReachMeasured) + " MH · B: " + p7Format(sb.longitudinalReachMeasured) + " MH", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
-            Divider(color = Color(0xFF29364C))
+            Divider(color = MaterialTheme.colorScheme.outlineVariant)
             InfoMetric("Classe de corte (legada)", sa.cutoffClass, sb.cutoffClass,
                 "Critérios legados IES: Full cutoff = 0 cd acima de 90° e ≤100 cd/klm acima de 80°; Cutoff = ≤25 e ≤100; Semi-cutoff = ≤50 e ≤200; demais = Non-cutoff. Exige fluxo nominal das lâmpadas e hemisfera superior completa. O sistema foi substituído pelo LCS/BUG.")
             Text("A: " + sa.cutoffNote, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize); Text("B: " + sb.cutoffNote, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
-            Divider(color = Color(0xFF29364C))
+            Divider(color = MaterialTheme.colorScheme.outlineVariant)
             InfoMetric("Código de fluxo CIE", sa.cieFluxCode, sb.cieFluxCode,
                 "N1=FC1/FC4 (cone 41,4°); N2=FC2/FC4 (60°); N3=FC3/FC4 (75,5°); N4=FC4/F (fluxo descendente/total); N5=F/fluxo nominal das lâmpadas (LOR). N5 fica indisponível em fotometria absoluta.")
         }
         Phase7Card("INTENSIDADE EM ALTOS ÂNGULOS") {
             Text("Máxima intensidade por plano horizontal, normalizada para cd/klm.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
             listOf(70, 80, 88, 90).forEach { ComparisonLine("I" + it, sa.glareCandelaPerKlm[it], sb.glareCandelaPerKlm[it], "cd/klm") }
-            Divider(color = Color(0xFF29364C)); GlareClassEditor(sa, sb)
+            Divider(color = MaterialTheme.colorScheme.outlineVariant); GlareClassEditor(sa, sb)
         }
     }
 }
@@ -187,7 +188,7 @@ fun Phase7UtilizationSection(state: CompareTabState) {
                     Text(p7Format(ua.streetValues[i], 4) + " / " + p7Format(ub.streetValues[i], 4), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                     Text(p7Format(ua.sidewalkValues[i], 4) + " / " + p7Format(ub.sidewalkValues[i], 4), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                 }
-                if (i != ua.points.lastIndex) Divider(color = Color(0xFF29364C))
+                if (i != ua.points.lastIndex) Divider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
         Phase7Card("FATOR DE UTILIZAÇÃO DA VIA CONFIGURADA") {
@@ -283,31 +284,31 @@ private fun ZoneCumulative(a: PhotometricSummary, b: PhotometricSummary) {
 @Composable
 private fun ZoneTable(a: PhotometricSummary, b: PhotometricSummary) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("γ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize); Text("A · lm", color = SimIluSeriesA, fontSize = MaterialTheme.typography.bodySmall.fontSize); Text("A acum.", color = SimIluSeriesA, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+        Text("γ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("A · lm", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("A acum.", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize)
         Text("B · lm", color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("B acum.", color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize)
     }
     a.zones.forEachIndexed { index, za ->
         val zb = b.zones[index]
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(za.gammaStartDeg.toString() + "–" + za.gammaEndDeg + "°", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-            Text(if (za.available) p7Format(za.fluxLumens, 1) else "—", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-            Text(p7Format(za.cumulativeFluxLumens / a.integratedFluxLumens.coerceAtLeast(1e-12) * 100.0, 1) + "%", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-            Text(if (zb.available) p7Format(zb.fluxLumens, 1) else "—", color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-            Text(p7Format(zb.cumulativeFluxLumens / b.integratedFluxLumens.coerceAtLeast(1e-12) * 100.0, 1) + "%", color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+            Text(za.gammaStartDeg.toString() + "–" + za.gammaEndDeg + "°", color = MaterialTheme.colorScheme.onSurface, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
+            Text(if (za.available) p7Format(za.fluxLumens, 1) else "—", color = SimIluSeriesA, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
+            Text(p7Format(za.cumulativeFluxLumens / a.integratedFluxLumens.coerceAtLeast(1e-12) * 100.0, 1) + "%", color = SimIluSeriesA, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
+            Text(if (zb.available) p7Format(zb.fluxLumens, 1) else "—", color = SimIluSeriesB, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
+            Text(p7Format(zb.cumulativeFluxLumens / b.integratedFluxLumens.coerceAtLeast(1e-12) * 100.0, 1) + "%", color = SimIluSeriesB, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
         }
     }
 }
 @Composable
 private fun LcsTable(a: PhotometricSummary, b: PhotometricSummary) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Zona", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize); Text("A · lm / %", color = SimIluSeriesA, fontSize = MaterialTheme.typography.bodySmall.fontSize); Text("B · lm / %", color = SimIluSeriesB, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+        Text("Zona", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("A · lm / %", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("B · lm / %", color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize)
     }
     a.lcsZones.forEachIndexed { i, za ->
         val zb = b.lcsZones[i]
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(za.code, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-            Text(if (za.fluxLumens != null) p7Format(za.fluxLumens, 1) + " / " + p7Format(za.percentOfLuminaireFlux, 1) + "%" else "—", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-            Text(if (zb.fluxLumens != null) p7Format(zb.fluxLumens, 1) + " / " + p7Format(zb.percentOfLuminaireFlux, 1) + "%" else "—", color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+            Text(if (za.fluxLumens != null) p7Format(za.fluxLumens, 1) + " / " + p7Format(za.percentOfLuminaireFlux, 1) + "%" else "—", color = SimIluSeriesA, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
+            Text(if (zb.fluxLumens != null) p7Format(zb.fluxLumens, 1) + " / " + p7Format(zb.percentOfLuminaireFlux, 1) + "%" else "—", color = SimIluSeriesB, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
         }
     }
 }
@@ -316,7 +317,7 @@ private fun InfoMetric(label: String, a: String, b: String, explanation: String)
     var show by remember(label) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.weight(1f))
-        Text(a, color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("×", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text(b, color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+        Text(a, color = SimIluSeriesA, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize)); Text("×", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text(b, color = SimIluSeriesB, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
         TextButton(onClick = { show = true }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text("ⓘ", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
     }
     if (show) AlertDialog(onDismissRequest = { show = false }, confirmButton = { TextButton(onClick = { show = false }) { Text("Fechar") } },
@@ -326,8 +327,8 @@ private fun InfoMetric(label: String, a: String, b: String, explanation: String)
 private fun ComparisonLine(label: String, a: Double?, b: Double?, unit: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.weight(1f))
-        Text(p7Format(a, 2) + " " + unit, color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize); Spacer(Modifier.width(8.dp))
-        Text(p7Format(b, 2) + " " + unit, color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+        Text(p7Format(a, 2) + " " + unit, color = SimIluSeriesA, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize)); Spacer(Modifier.width(8.dp))
+        Text(p7Format(b, 2) + " " + unit, color = SimIluSeriesB, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
     }
 }
 @Composable
@@ -338,11 +339,11 @@ private fun LegendDot(color: Color, label: String) {
 }
 @Composable
 private fun Phase7Card(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(title, color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize); content()
+            Text(title, color = SimIluSeriesA, fontSize = MaterialTheme.typography.titleSmall.fontSize, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold); content()
         }
     }
 }
 @Composable
-private fun Phase7Empty(title: String, message: String) { Phase7Card(title) { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize) } }
+private fun Phase7Empty(title: String, message: String) { Phase7Card(title) { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize) } }

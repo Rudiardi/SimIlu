@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Text(
@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (heat && metrics != null) {
-                            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                                 Row(Modifier.padding(horizontal = 5.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                                     val stops = listOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
                                     val labels = listOf("0","1,25","2,5","3,75","5","6,25","7,5","8,75","≥10")
@@ -231,7 +231,7 @@ class MainActivity : ComponentActivity() {
                     Column(
                         Modifier.fillMaxWidth().fillMaxHeight()
                             .offset { androidx.compose.ui.unit.IntOffset(0, (previewHeightPx - previewCoverPx.floatValue).roundToInt()) }
-                            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                            .background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.medium)
                             .verticalScroll(controlsScrollState)
                             .imePadding()
                             .padding(horizontal = 14.dp)
@@ -240,7 +240,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 4.dp)
                             .width(32.dp).height(4.dp)
-                            .background(MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)))
+                            .background(MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.titleLarge.fontSize, fontWeight = FontWeight.SemiBold); Text("Configure a via e execute a análise", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize) }
                             AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else if (resultsStale) "Pendente • Simular" else "Resultados atualizados") })
@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity() {
                         metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (resultsStale) Text("Resultados desatualizados – toque em Simular", color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold)
                             Box(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }) { MetricPanel(m) }; SimIluActionButton(5, "Ver matriz detalhada e resultados", { showMatrix = true }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth()) } }
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(0, MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) }
                                 Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
                                 } }
                             }
                         }
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(3, MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Geometria da via", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) }
                                 Text("Arraste o controle ou digite diretamente o valor.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
@@ -313,7 +313,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Parâmetros complementares", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold); Text("Somente digitação • valores padrão editáveis", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Altura do poste (m)", pole, Modifier.weight(1f), 1f..30f) { pole = it; markTextEdited() }; NumericField("Avanço (m)", outreach, Modifier.weight(1f), 0f..6f) { outreach = it; markTextEdited() } }
@@ -492,7 +492,7 @@ class MainActivity : ComponentActivity() {
             MetricPanel(m)
             if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary); Text("Atualizando a malha… a matriz anterior permanece visível.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize) }
             if (ies != null) PolarPhotometryChart(ies)
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("MALHA DETALHADA • POR SENTIDO DE CIRCULAÇÃO", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
                     Text(if (refined) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else m.nx.toString() + " pontos transversais × " + m.ny + " pontos longitudinais (" + (if (m.directionLabels.distinct().size > 1) "10 por sentido" else "um sentido") + ").", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
@@ -506,17 +506,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold) } }
+    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold) } }
 
     @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sliderChange: (Float) -> Unit, textChange: (Float) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> textChange(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), suffix = { Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(12.dp)) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> textChange(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), suffix = { Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = MaterialTheme.shapes.medium) }
             Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = sliderChange, valueRange = range)
         }
     }
 
     @Composable private fun NumericField(label: String, value: Float, modifier: Modifier, range: ClosedFloatingPointRange<Float>, change: (Float) -> Unit) {
-        OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(12.dp))
+        OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), shape = MaterialTheme.shapes.medium)
     }
 
     @Composable private fun PolarPhotometryChart(ies: Photometry) {
@@ -590,7 +590,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun MetricPanel(m: Metrics) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
             Column(Modifier.padding(12.dp)) { Text("RESULTADO DA SIMULAÇÃO", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(7.dp)); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Metric("Em", m.average, true); Metric("Emin", m.minimum, true); Metric("Emax", m.maximum, true); Metric("U₀", m.uniformity, false) } }
         }
     }
