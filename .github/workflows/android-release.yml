@@ -35,6 +35,8 @@ jobs:
         run: gradle :app:compileDebugKotlin --no-daemon
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
+      - name: Build debug APK for validation only
+        run: gradle :app:assembleDebug --no-daemon
       - name: Build release APK with R8 (debug signing for tests)
         run: gradle :app:assembleRelease --no-daemon
       - name: Publish Release APK to GitHub Release

@@ -704,6 +704,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
         if (!show3d) {
+            // A barra gerencia seu próprio scroll horizontal; não adicionar Row.horizontalScroll ao redor.
             SimIluSegmentedBar(
                 listOf(
                     SimIluSegmentOption(5, "Lado a lado", CompareMapMode.LADO_A_LADO.name),
