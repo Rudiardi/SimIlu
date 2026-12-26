@@ -32,9 +32,9 @@ val SimIluTypography = Typography(
     titleSmall = style(16.sp, FontWeight.SemiBold),
     bodyLarge = style(14.sp, FontWeight.Normal),
     bodyMedium = style(14.sp, FontWeight.Normal),
-    bodySmall = style(12.sp, FontWeight.Normal),
+    bodySmall = style(14.sp, FontWeight.Normal),
     labelLarge = style(14.sp, FontWeight.Medium),
-    labelMedium = style(12.sp, FontWeight.Medium),
+    labelMedium = style(14.sp, FontWeight.Medium),
     labelSmall = style(12.sp, FontWeight.Normal)
 )
 

@@ -186,8 +186,8 @@ class MainActivity : ComponentActivity() {
             } else if (selectedTab == SimIluTab.SIMULACAO) {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
                     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column { Text("SIMILU", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 12.sp); Text("SIMULAÇÃO VIÁRIA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, letterSpacing = 12.sp) }
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        Column { Text("SIMILU", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.titleLarge.fontSize, fontWeight = FontWeight.SemiBold); Text("SIMULAÇÃO VIÁRIA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize, letterSpacing = 12.sp) }
+                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold) }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds().nestedScroll(previewNestedScroll)) {
                     Box(Modifier.fillMaxWidth().height(previewHeight).align(Alignment.TopCenter).padding(12.dp).clipToBounds()) {
@@ -208,8 +208,8 @@ class MainActivity : ComponentActivity() {
                                         "PRÉ-VISUALIZAÇÃO 3D  ·  ${road.toUi()} m pista  ·  ${spacing.toUi()} m vão  ·  ${height.toUi()} m altura",
                                         modifier = Modifier.weight(1f),
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -225,7 +225,7 @@ class MainActivity : ComponentActivity() {
                                 Row(Modifier.padding(horizontal = 5.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                                     val stops = listOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
                                     val labels = listOf("0","1,25","2,5","3,75","5","6,25","7,5","8,75","≥10")
-                                    stops.forEachIndexed { i, color -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.width(18.dp).height(6.dp).background(Color(color), RoundedCornerShape(2.dp))); Text(labels[i], color = Color.White, fontSize = 12.sp) } }
+                                    stops.forEachIndexed { i, color -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.width(18.dp).height(6.dp).background(Color(color), RoundedCornerShape(2.dp))); Text(labels[i], color = Color.White, fontSize = MaterialTheme.typography.bodySmall.fontSize) } }
                                 }
                             }
                         }
@@ -244,18 +244,18 @@ class MainActivity : ComponentActivity() {
                             .width(32.dp).height(4.dp)
                             .background(MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("Configure a via e execute a análise", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
+                            Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.titleLarge.fontSize, fontWeight = FontWeight.SemiBold); Text("Configure a via e execute a análise", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize) }
                             AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else if (resultsStale) "Pendente • Simular" else "Resultados atualizados") })
                         }
                         metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (resultsStale) Text("Resultados desatualizados – toque em Simular", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            if (resultsStale) Text("Resultados desatualizados – toque em Simular", color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold)
                             Box(Modifier.fillMaxWidth().graphicsLayer { alpha = if (resultsStale) 0.38f else 1f }) { MetricPanel(m) }; SimIluActionButton(5, "Ver matriz detalhada e resultados", { showMatrix = true }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth()) } }
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(0, MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) }
-                                Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(0, MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Luminária e fotometria", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) }
+                                Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 SimIluActionButton(18, "Importar IES / LDT", { picker.launch(arrayOf("*/*")) }, SimIluEmphasis.Secondary, Modifier.fillMaxWidth())
-                                Text("Exemplos sintéticos • didáticos", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Text("Exemplos sintéticos • didáticos", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SimIluActionButton(0, "Viária", {
                                         ies = DidacticPhotometry.roadAsymmetric(); fileName = "Viária assimétrica — DIDÁTICA"
@@ -279,50 +279,50 @@ class MainActivity : ComponentActivity() {
                         }
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(3, MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Geometria da via", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) }
-                                Text("Arraste o controle ou digite diretamente o valor.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) { SimIluGlyph(3, MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Geometria da via", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) }
+                                Text("Arraste o controle ou digite diretamente o valor.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                                 GeometryControl("Largura da pista", road, 4f..20f, "m", { road = it; requestAutomaticCalculation() }, { road = it; markTextEdited() })
                                 GeometryControl("Vão entre postes", spacing, 2f..200f, "m", { spacing = it; requestAutomaticCalculation() }, { spacing = it; markTextEdited() })
                                 GeometryControl("Altura de montagem", height, 4f..20f, "m", { height = it; requestAutomaticCalculation() }, { height = it; markTextEdited() })
                                 GeometryControl("Comprimento do braço", arm, 0.3f..5f, "m", { arm = it; requestAutomaticCalculation() }, { arm = it; markTextEdited() })
-                                Text("Disposição dos postes", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Text("Disposição dos postes", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(LightingArrangement.UNILATERAL to "Unilateral", LightingArrangement.ALTERNATING to "Alternada", LightingArrangement.OPPOSITE to "Oposta").forEach { (v, label) -> FilterChip(selected = arrangement == v, onClick = { arrangement = v; requestAutomaticCalculation() }, label = { Text(label) }) }
                                 }
-                                Text("Sentidos de circulação", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Text("Sentidos de circulação", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1; polePlacement = PolePlacement.LATERAL; requestAutomaticCalculation() }, label = { Text("Mão única") })
                                     FilterChip(selected = trafficDirections == 2, onClick = { trafficDirections = 2; requestAutomaticCalculation() }, label = { Text("Mão dupla") })
                                 }
-                                Text("Faixas de rolamento por sentido", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Text("Faixas de rolamento por sentido", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     (1..4).forEach { n -> FilterChip(selected = lanesPerDirection == n, onClick = { lanesPerDirection = n; requestAutomaticCalculation() }, label = { Text(n.toString() + if (n == 1) " faixa" else " faixas") }) }
                                 }
-                                Text("Posicionamento do posteamento", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Text("Posicionamento do posteamento", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     FilterChip(selected = polePlacement == PolePlacement.LATERAL, onClick = { polePlacement = PolePlacement.LATERAL; requestAutomaticCalculation() }, label = { Text("Lateral") })
                                     FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Central") })
                                     FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Lateral + central") })
                                 }
                                 if (polePlacement != PolePlacement.LATERAL && (median < 0.8f || trafficDirections != 2)) {
-                                    Text(if (trafficDirections != 2) "O posteamento central exige via de mão dupla e canteiro central." else "Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
+                                    Text(if (trafficDirections != 2) "O posteamento central exige via de mão dupla e canteiro central." else "Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                                 }
                             }
                         }
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Parâmetros complementares", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold); Text("Somente digitação • valores padrão editáveis", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Text("Parâmetros complementares", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold); Text("Somente digitação • valores padrão editáveis", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Altura do poste (m)", pole, Modifier.weight(1f), 1f..30f) { pole = it; markTextEdited() }; NumericField("Avanço (m)", outreach, Modifier.weight(1f), 0f..6f) { outreach = it; markTextEdited() } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumericField("Calçada (m)", sidewalk, Modifier.weight(1f), 0f..10f) { sidewalk = it; markTextEdited() }; NumericField("Recuo (m)", offset, Modifier.weight(1f), 0f..5f) { offset = it; markTextEdited() } }
                                 NumericField("Canteiro central (m)", median, Modifier.fillMaxWidth(), 0f..20f) { median = it; markTextEdited() }
                                 OutlinedButton(onClick = { val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED; if (gpsRunning) { tracker.stop(); gpsRunning = false; gpsDone = true } else if (fine || coarse) { gpsRunning = true; gpsDone = false; tracker.start() } else gpsPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) { Text(if (gpsRunning) "Finalizar caminhada • " + "%.1f".format(gpsMeters) + " m" else "Medir vão entre postes por GPS") }
                                 if (gpsDone && gpsMeters >= 2.0) SimIluActionButton(4, "Aplicar distância medida ao vão", { spacing = gpsMeters.toFloat().coerceIn(2f, 200f); gpsDone = false; requestAutomaticCalculation() })
-                                gpsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                                gpsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
                             }
                         }
-                        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
                         if (ies != null) SimIluActionButton(4, if (busy) "Recalculando…" else "Simular", { manualCalculation = true; calculationRequest++; resultsStale = true }, SimIluEmphasis.Primary, Modifier.fillMaxWidth(), enabled = ies != null)
-                        Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text("Ferramenta de apoio técnico. Resultados dependem da qualidade da curva IES e das premissas adotadas.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                     }
                     }
                 }
@@ -366,26 +366,26 @@ class MainActivity : ComponentActivity() {
                 SimIluGlyph(21, colors.primary)
                 Text("DESEMPENHO", color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             }
-                Text("Análise da curva fotométrica carregada na Simulação", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                Text(if (ies == null) "Nenhuma curva carregada" else fileName, color = colors.primary, fontSize = 12.sp)
+                Text("Análise da curva fotométrica carregada na Simulação", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                Text(if (ies == null) "Nenhuma curva carregada" else fileName, color = colors.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
             }
             Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("GEOMETRIA DA VIA", color = colors.onSurface, fontWeight = FontWeight.Bold)
-                    Text("Preencha três parâmetros e deixe somente um vazio. O campo vazio será calculado para cada classe.", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    Text("GEOMETRIA DA VIA", color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+                    Text("Preencha três parâmetros e deixe somente um vazio. O campo vazio será calculado para cada classe.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                     OutlinedTextField(roadText, { roadText = it; results = emptyList() }, Modifier.fillMaxWidth(), label = { Text("Largura da rua (m)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), suffix = { Text("m") })
                     OutlinedTextField(spacingText, { spacingText = it; results = emptyList() }, Modifier.fillMaxWidth(), label = { Text("Distância entre postes (m)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), suffix = { Text("m") })
                     OutlinedTextField(heightText, { heightText = it; results = emptyList() }, Modifier.fillMaxWidth(), label = { Text("Altura de montagem (m)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), suffix = { Text("m") })
                     OutlinedTextField(armText, { armText = it; results = emptyList() }, Modifier.fillMaxWidth(), label = { Text("Comprimento do braço (m)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), suffix = { Text("m") })
-                    Text("Classificação viária", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text("Classificação viária", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = classification.startsWith("V"), onClick = { classification = "V1–V5 (referência histórica)"; results = emptyList() }, label = { Text("V1–V5") })
                         FilterChip(selected = classification.startsWith("C"), onClick = { classification = "C0–C5 (conflito)"; results = emptyList() }, label = { Text("C0–C5") })
                         FilterChip(selected = classification.startsWith("M"), onClick = { classification = "M1–M6 (veículos)"; results = emptyList() }, label = { Text("M1–M6") })
                         FilterChip(selected = classification.startsWith("P"), onClick = { classification = "P1–P6 (pedestres)"; results = emptyList() }, label = { Text("P1–P6") })
                     }
-                    Text("Curva: ${ies?.let { "fotometria disponível" } ?: "importe uma IES/LDT na Simulação"}. MF ${"%.2f".format(java.util.Locale("pt","BR"), mf)} • fluxo ${"%.2f".format(java.util.Locale("pt","BR"), flux)} • rotação ${azimuth.toInt()}°", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                    if (simulationStale) Text("A Simulação tem alterações pendentes. O Desempenho usa os parâmetros atuais e a curva carregada.", color = colors.tertiary, fontSize = 12.sp)
+                    Text("Curva: ${ies?.let { "fotometria disponível" } ?: "importe uma IES/LDT na Simulação"}. MF ${"%.2f".format(java.util.Locale("pt","BR"), mf)} • fluxo ${"%.2f".format(java.util.Locale("pt","BR"), flux)} • rotação ${azimuth.toInt()}°", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                    if (simulationStale) Text("A Simulação tem alterações pendentes. O Desempenho usa os parâmetros atuais e a curva carregada.", color = colors.tertiary, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                     Button(
                         onClick = {
                             val values = listOf(parse(roadText), parse(spacingText), parse(heightText), parse(armText))
@@ -438,28 +438,28 @@ class MainActivity : ComponentActivity() {
             if (results.isNotEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = MaterialTheme.shapes.medium) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text("RESULTADO POR CLASSIFICAÇÃO", color = colors.onSurface, fontWeight = FontWeight.Bold)
-                        Text("Valor calculado: " + when (fields.indexOfFirst { it.isBlank() }) { 0 -> "largura da rua"; 1 -> "distância entre postes"; 2 -> "altura de montagem"; 3 -> "comprimento do braço"; else -> "parâmetro" }, color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        Text("RESULTADO POR CLASSIFICAÇÃO", color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+                        Text("Valor calculado: " + when (fields.indexOfFirst { it.isBlank() }) { 0 -> "largura da rua"; 1 -> "distância entre postes"; 2 -> "altura de montagem"; 3 -> "comprimento do braço"; else -> "parâmetro" }, color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                         results.forEach { result ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(result.name, Modifier.weight(1f), color = colors.onSurface, fontWeight = FontWeight.Bold)
-                                if (result.value != null) Text("✓ ${"%.1f".format(java.util.Locale("pt","BR"), result.value)} m", color = colors.primary, fontWeight = FontWeight.Bold)
-                                else Text("✕ Não atende", color = colors.error, fontWeight = FontWeight.Bold)
+                                Text(result.name, Modifier.weight(1f), color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+                                if (result.value != null) Text("✓ ${"%.1f".format(java.util.Locale("pt","BR"), result.value)} m", color = colors.primary, fontWeight = FontWeight.SemiBold)
+                                else Text("✕ Não atende", color = colors.error, fontWeight = FontWeight.SemiBold)
                             }
-                            Text("Em mín. ${result.minLux} lux • U₀ mín. ${result.minUniformity}", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                            Text("Em mín. ${result.minLux} lux • U₀ mín. ${result.minUniformity}", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                             Divider(color = colors.outlineVariant)
                         }
                     }
                 }
             }
-            message?.let { Text(it, color = colors.onSurfaceVariant, fontSize = 12.sp) }
+            message?.let { Text(it, color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
             Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant), shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("CLASSIFICAÇÃO VIÁRIA • NBR 5101:2024", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("A classificação começa pela função da área: M para vias exclusivas de veículos motorizados; C para áreas de conflito entre veículos, pedestres e ciclistas; P para vias de pedestres. A definição considera hierarquia e função da via, velocidade regulamentada, volume e composição do tráfego, separação de fluxos e presença de usuários vulneráveis.", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                    Text("Para a classe C, o volume noturno de veículos em pista única é: muito baixo <150 veículos/h; baixo 150–300; moderado 300–600; alto 600–1.200; muito alto >1.200. A classe definitiva também depende dos demais fatores e seus pesos; não deve ser escolhida apenas pelo volume.", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                    Text("NOTA SOBRE O CÁLCULO", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("A NBR 5101:2024 adota classes M1–M6 para vias exclusivas de veículos, C0–C5 para áreas de conflito e P1–P6 para pedestres. V1–V5 são mantidas somente como referência de edições anteriores. Nesta versão, o cálculo numérico é disponibilizado para a referência V e para os requisitos de iluminância média e uniformidade das classes C; os demais critérios, inclusive TI, não são verificados. Classes M e P ficam identificadas, mas sem cálculo automático até que os respectivos modelos de luminância e malhas de pedestres sejam implementados. Resultado parcial não equivale a declaração de conformidade normativa.", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    Text("CLASSIFICAÇÃO VIÁRIA • NBR 5101:2024", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
+                    Text("A classificação começa pela função da área: M para vias exclusivas de veículos motorizados; C para áreas de conflito entre veículos, pedestres e ciclistas; P para vias de pedestres. A definição considera hierarquia e função da via, velocidade regulamentada, volume e composição do tráfego, separação de fluxos e presença de usuários vulneráveis.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                    Text("Para a classe C, o volume noturno de veículos em pista única é: muito baixo <150 veículos/h; baixo 150–300; moderado 300–600; alto 600–1.200; muito alto >1.200. A classe definitiva também depende dos demais fatores e seus pesos; não deve ser escolhida apenas pelo volume.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                    Text("NOTA SOBRE O CÁLCULO", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
+                    Text("A NBR 5101:2024 adota classes M1–M6 para vias exclusivas de veículos, C0–C5 para áreas de conflito e P1–P6 para pedestres. V1–V5 são mantidas somente como referência de edições anteriores. Nesta versão, o cálculo numérico é disponibilizado para a referência V e para os requisitos de iluminância média e uniformidade das classes C; os demais critérios, inclusive TI, não são verificados. Classes M e P ficam identificadas, mas sem cálculo automático até que os respectivos modelos de luminância e malhas de pedestres sejam implementados. Resultado parcial não equivale a declaração de conformidade normativa.", color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                 }
             }
         }
@@ -474,36 +474,36 @@ class MainActivity : ComponentActivity() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("‹ Voltar", color = MaterialTheme.colorScheme.primary) }
                 Spacer(Modifier.width(8.dp))
-                Column { Text("Matriz de iluminância", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.Bold); Text("Distribuição detalhada • lux", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
+                Column { Text("Matriz de iluminância", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.titleLarge.fontSize, fontWeight = FontWeight.SemiBold); Text("Distribuição detalhada • lux", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize) }
             }
             MetricPanel(m)
-            if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary); Text("Atualizando a malha… a matriz anterior permanece visível.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
+            if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary); Text("Atualizando a malha… a matriz anterior permanece visível.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize) }
             if (ies != null) PolarPhotometryChart(ies)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("MALHA DETALHADA • POR SENTIDO DE CIRCULAÇÃO", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(if (refined) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else m.nx.toString() + " pontos transversais × " + m.ny + " pontos longitudinais (" + (if (m.directionLabels.distinct().size > 1) "10 por sentido" else "um sentido") + ").", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text("Malha refinada", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp); Switch(checked = refined, onCheckedChange = onRefined) }
+                    Text("MALHA DETALHADA • POR SENTIDO DE CIRCULAÇÃO", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = MaterialTheme.typography.titleSmall.fontSize)
+                    Text(if (refined) "Malha refinada de visualização (" + m.nx + " × " + m.ny + "); não substitui a malha normativa." else m.nx.toString() + " pontos transversais × " + m.ny + " pontos longitudinais (" + (if (m.directionLabels.distinct().size > 1) "10 por sentido" else "um sentido") + ").", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text("Malha refinada", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodySmall.fontSize); Switch(checked = refined, onCheckedChange = onRefined) }
                     Text("Matriz de iluminância (lux)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     MatrixTable(m)
-                    Text("Linhas: posições longitudinais • Colunas: posições transversais • cores relativas ao mínimo e máximo da matriz.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text("Linhas: posições longitudinais • Colunas: posições transversais • cores relativas ao mínimo e máximo da matriz.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                 }
             }
-            Text("Em = iluminância média • Emin = menor valor • Emax = maior valor • U₀ = Emin/Em.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text("Em = iluminância média • Emin = menor valor • Emax = maior valor • U₀ = Emin/Em.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
         }
     }
 
-    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold) } }
+    @Composable private fun ModeChip(label: String, selected: Boolean, click: () -> Unit) { Surface(onClick = click, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold) } }
 
     @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sliderChange: (Float) -> Unit, textChange: (Float) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> textChange(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), suffix = { Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(12.dp)) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> textChange(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), suffix = { Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(12.dp)) }
             Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = sliderChange, valueRange = range)
         }
     }
 
     @Composable private fun NumericField(label: String, value: Float, modifier: Modifier, range: ClosedFloatingPointRange<Float>, change: (Float) -> Unit) {
-        OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = 12.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(12.dp))
+        OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(12.dp))
     }
 
     @Composable private fun PolarPhotometryChart(ies: Photometry) {
@@ -557,7 +557,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        Text("X: coordenada transversal local de cada pista • Y: posição longitudinal do trecho. Valores em lux.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text("X: coordenada transversal local de cada pista • Y: posição longitudinal do trecho. Valores em lux.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
     }
 
     @Composable private fun MatrixLabelCell(label: String, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, accent: Boolean) {
@@ -578,9 +578,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun MetricPanel(m: Metrics) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-            Column(Modifier.padding(12.dp)) { Text("RESULTADO DA SIMULAÇÃO", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(7.dp)); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Metric("Em", m.average, true); Metric("Emin", m.minimum, true); Metric("Emax", m.maximum, true); Metric("U₀", m.uniformity, false) } }
+            Column(Modifier.padding(12.dp)) { Text("RESULTADO DA SIMULAÇÃO", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(7.dp)); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Metric("Em", m.average, true); Metric("Emin", m.minimum, true); Metric("Emax", m.maximum, true); Metric("U₀", m.uniformity, false) } }
         }
     }
-    @Composable private fun Metric(label: String, value: Double, lux: Boolean) { Column { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp); Text(if (lux) "%.1f".format(value) else "%.3f".format(value), color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold); if (lux) Text("lux", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) } }
+    @Composable private fun Metric(label: String, value: Double, lux: Boolean) { Column { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize); Text(if (lux) "%.1f".format(value) else "%.3f".format(value), color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold); if (lux) Text("lux", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize) } }
     private fun Float.toUi() = String.format(java.util.Locale("pt","BR"), "%.1f", this)
 }
