@@ -705,7 +705,8 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 )
             }
         }
-        if (!show3d) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!show3d) {
+            // A barra já rola na horizontal; não envolver em outro horizontalScroll.
             SimIluSegmentedBar(listOf(SimIluSegmentOption(5,"Lado a lado",CompareMapMode.LADO_A_LADO.name),SimIluSegmentOption(14,"Cortina",CompareMapMode.CORTINA.name),SimIluSegmentOption(6,"Diferença",CompareMapMode.DIFERENCA.name),SimIluSegmentOption(11,"Razão A/B",CompareMapMode.RAZAO.name)),state.mapMode.name,{v->CompareMapMode.values().firstOrNull{it.name==v}?.let{m->vm.update{it.copy(mapMode=m)}}},true,Modifier.fillMaxWidth())
         }
         if (!show3d) {
