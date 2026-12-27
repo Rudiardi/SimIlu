@@ -53,7 +53,7 @@ fun SettingsScreen() {
         Text("Ajustes", color = txt, style = MaterialTheme.typography.headlineSmall)
         Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Tema do aplicativo", color = accent, fontSize = 12.sp)
+                Text("Tema do aplicativo", color = accent, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                 FlowRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -65,8 +65,8 @@ fun SettingsScreen() {
                         })
                     }
                 }
-                Text("Unidades e apresentação", color = accent, fontSize = 12.sp)
-                Text("Unidade de comprimento: metros (m)", color = txt, fontSize = 13.sp)
+                Text("Unidades e apresentação", color = accent, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                Text("Unidade de comprimento: metros (m)", color = txt, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Separador decimal", color = txt)
                     SimIluActionButton(
@@ -78,7 +78,7 @@ fun SettingsScreen() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text("Escala DIALux fixa", color = txt)
-                        Text("Paleta fixa de 0 a 10 lx", color = muted, fontSize = 12.sp)
+                        Text("Paleta fixa de 0 a 10 lx", color = muted, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                     }
                     Switch(settings.fixedDialuxScale, { v -> scope.launch { repository.update { it.copy(fixedDialuxScale = v) } } })
                 }
@@ -95,7 +95,7 @@ fun SettingsScreen() {
         }
         Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Valores padrão", color = accent, fontSize = 12.sp)
+                Text("Valores padrão", color = accent, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                 OutlinedTextField(
                     settings.defaultMf.toPtBr(),
                     { v -> v.replace(",", ".").toFloatOrNull()?.let { n -> scope.launch { repository.update { it.copy(defaultMf = n.coerceIn(0.01f, 1.5f)) } } } },
@@ -114,7 +114,7 @@ fun SettingsScreen() {
         }
         Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Tempos de recálculo", color = accent, fontSize = 12.sp)
+                Text("Tempos de recálculo", color = accent, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                 DelaySetting(
                     label = "Alterações comuns",
                     value = settings.normalDelayMs,
@@ -127,10 +127,10 @@ fun SettingsScreen() {
                     range = 100..2000,
                     onChange = { v -> scope.launch { repository.update { it.copy(rotationDelayMs = v) } } }
                 )
-                Text("Os tempos são aplicados automaticamente aos recálculos da Simulação e do Comparar.", color = muted, fontSize = 12.sp)
+                Text("Os tempos são aplicados automaticamente aos recálculos da Simulação e do Comparar.", color = muted, fontSize = MaterialTheme.typography.labelSmall.fontSize)
             }
         }
-        Text("SimIlu • versão ${BuildConfig.VERSION_NAME}", color = muted, fontSize = 12.sp)
+        Text("SimIlu • versão ${BuildConfig.VERSION_NAME}", color = muted, fontSize = MaterialTheme.typography.labelSmall.fontSize)
     }
 }
 
@@ -142,7 +142,7 @@ private fun DelaySetting(label: String, value: Int, range: IntRange, onChange: (
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // O rótulo ocupa sua própria linha: não disputa largura com o campo em telas estreitas.
-        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
         OutlinedTextField(
             value = text,
             onValueChange = { next ->
