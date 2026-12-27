@@ -61,7 +61,11 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -295,8 +299,8 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Text("Sentidos de circulação", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1; polePlacement = PolePlacement.LATERAL; requestAutomaticCalculation() }, label = { Text("Mão única") })
-                                    FilterChip(selected = trafficDirections == 2, onClick = { trafficDirections = 2; requestAutomaticCalculation() }, label = { Text("Mão dupla") })
+                                    FilterChip(selected = trafficDirections == 1, onClick = { trafficDirections = 1; polePlacement = PolePlacement.LATERAL; requestAutomaticCalculation() }, label = { Text("Mão única", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                                    FilterChip(selected = trafficDirections == 2, onClick = { trafficDirections = 2; requestAutomaticCalculation() }, label = { Text("Mão dupla", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                                 }
                                 Text("Faixas de rolamento por sentido", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -304,9 +308,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Text("Posicionamento do posteamento", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(selected = polePlacement == PolePlacement.LATERAL, onClick = { polePlacement = PolePlacement.LATERAL; requestAutomaticCalculation() }, label = { Text("Lateral") })
-                                    FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Central") })
-                                    FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Lateral + central") })
+                                    FilterChip(selected = polePlacement == PolePlacement.LATERAL, onClick = { polePlacement = PolePlacement.LATERAL; requestAutomaticCalculation() }, label = { Text("Lateral", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                                    FilterChip(selected = polePlacement == PolePlacement.CENTRAL, onClick = { polePlacement = PolePlacement.CENTRAL; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Central", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                                    FilterChip(selected = polePlacement == PolePlacement.BOTH, onClick = { polePlacement = PolePlacement.BOTH; trafficDirections = 2; if (median < 0.8f) median = 2f; requestAutomaticCalculation() }, label = { Text("Lateral + central", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                                 }
                                 if (polePlacement != PolePlacement.LATERAL && (median < 0.8f || trafficDirections != 2)) {
                                     Text(if (trafficDirections != 2) "O posteamento central exige via de mão dupla e canteiro central." else "Para posteamento central, configure um canteiro com largura suficiente (recomendado a partir de 0,8 m).", color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.bodySmall.fontSize)
@@ -510,13 +514,64 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun GeometryControl(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sliderChange: (Float) -> Unit, textChange: (Float) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize); OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> textChange(v.coerceIn(range.start, range.endInclusive)) } }, modifier = Modifier.width(100.dp), singleLine = true, textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), suffix = { Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = MaterialTheme.shapes.medium) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                NumericEditor(value, range, Modifier.width(100.dp), suffix = unit, onCommit = textChange)
+            }
             Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = sliderChange, valueRange = range)
         }
     }
 
     @Composable private fun NumericField(label: String, value: Float, modifier: Modifier, range: ClosedFloatingPointRange<Float>, change: (Float) -> Unit) {
-        OutlinedTextField(value = value.toUi(), onValueChange = { it.replace(",", ".").toFloatOrNull()?.let { v -> change(v.coerceIn(range.start, range.endInclusive)) } }, modifier = modifier, label = { Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary), shape = MaterialTheme.shapes.medium)
+        NumericEditor(value, range, modifier, label = label, onCommit = change)
+    }
+
+    /**
+     * Keeps an independent text draft while the user edits. The numeric model (and its
+     * slider) is only updated after Done or focus loss, so empty and partial strings
+     * are never replaced by a clamped value in the middle of typing.
+     */
+    @Composable private fun NumericEditor(
+        value: Float,
+        range: ClosedFloatingPointRange<Float>,
+        modifier: Modifier,
+        label: String? = null,
+        suffix: String? = null,
+        onCommit: (Float) -> Unit
+    ) {
+        var draft by remember { mutableStateOf(value.toUi()) }
+        var editing by remember { mutableStateOf(false) }
+        val focusManager = LocalFocusManager.current
+
+        LaunchedEffect(value, editing) {
+            if (!editing) draft = value.toUi()
+        }
+
+        fun commitDraft() {
+            val parsed = draft.trim().replace(",", ".").toFloatOrNull()
+            val normalized = (parsed ?: value).coerceIn(range.start, range.endInclusive)
+            draft = normalized.toUi()
+            onCommit(normalized)
+        }
+
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            modifier = modifier.onFocusChanged { state ->
+                if (editing && !state.isFocused) commitDraft()
+                editing = state.isFocused
+            },
+            label = label?.let { title -> ({ Text(title, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }) },
+            suffix = suffix?.let { unit -> ({ Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1) }) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = {
+                commitDraft()
+                focusManager.clearFocus()
+            }),
+            textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary),
+            shape = MaterialTheme.shapes.medium
+        )
     }
 
     @Composable private fun PolarPhotometryChart(ies: Photometry) {
