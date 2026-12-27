@@ -561,8 +561,12 @@ class MainActivity : ComponentActivity() {
                 if (editing && !state.isFocused) commitDraft()
                 editing = state.isFocused
             },
-            label = label?.let { title -> ({ Text(title, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }) },
-            suffix = suffix?.let { unit -> ({ Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1) }) },
+            label = if (label == null) null else {
+                Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            },
+            suffix = if (suffix == null) null else {
+                Text(suffix, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1)
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
