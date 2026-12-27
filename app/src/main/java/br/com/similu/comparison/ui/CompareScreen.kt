@@ -389,20 +389,20 @@ private fun GeometryPanel(config: RoadConfig, onChange: (RoadConfig) -> Unit, on
                 Text("Disposição", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.weight(1f))
                 PoleArrangement.values().forEach { item ->
                     FilterChip(selected = config.arrangement == item, onClick = { onChange(config.copy(arrangement = item)) },
-                        label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = MaterialTheme.typography.labelSmall.fontSize) })
+                        label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Posição dos postes", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.weight(1f))
                 PolePlacement.values().forEach { item ->
                     FilterChip(selected = config.polePlacement == item, onClick = { onChange(config.copy(polePlacement = item)) },
-                        label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = MaterialTheme.typography.labelSmall.fontSize) })
+                        label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Sentidos de tráfego", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.weight(1f))
-                FilterChip(selected = config.trafficDirections == 1, onClick = { onChange(config.copy(trafficDirections = 1)) }, label = { Text("Mão única", fontSize = MaterialTheme.typography.labelSmall.fontSize) })
-                FilterChip(selected = config.trafficDirections == 2, onClick = { onChange(config.copy(trafficDirections = 2)) }, label = { Text("Dupla", fontSize = MaterialTheme.typography.labelSmall.fontSize) })
+                FilterChip(selected = config.trafficDirections == 1, onClick = { onChange(config.copy(trafficDirections = 1)) }, label = { Text("Mão única", fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                FilterChip(selected = config.trafficDirections == 2, onClick = { onChange(config.copy(trafficDirections = 2)) }, label = { Text("Dupla", fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
             }
             Text(config.summary(), color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
         }
@@ -1031,8 +1031,8 @@ private fun HistogramChart(a: List<Int>, b: List<Int>, thresholds: List<Double>)
 private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart: () -> Unit, onCancel: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            FilterChip(selected = !state.spanSweepByHeight, onClick = { vm.update { it.copy(spanSweepByHeight = false, spanSweep = emptyList()) } }, label = { Text("Variar vão", fontSize = MaterialTheme.typography.bodySmall.fontSize) })
-            FilterChip(selected = state.spanSweepByHeight, onClick = { vm.update { it.copy(spanSweepByHeight = true, spanSweep = emptyList()) } }, label = { Text("Variar altura", fontSize = MaterialTheme.typography.bodySmall.fontSize) })
+            FilterChip(selected = !state.spanSweepByHeight, onClick = { vm.update { it.copy(spanSweepByHeight = false, spanSweep = emptyList()) } }, label = { Text("Variar vão", fontSize = MaterialTheme.typography.bodySmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+            FilterChip(selected = state.spanSweepByHeight, onClick = { vm.update { it.copy(spanSweepByHeight = true, spanSweep = emptyList()) } }, label = { Text("Variar altura", fontSize = MaterialTheme.typography.bodySmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = onStart, enabled = !state.spanSweepRunning && !state.calculationRunning && state.iesA != null && state.iesB != null) {
