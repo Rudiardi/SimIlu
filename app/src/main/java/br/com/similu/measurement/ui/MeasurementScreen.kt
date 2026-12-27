@@ -33,7 +33,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("Medição real", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall)
-        Text("Informe a malha e registre a iluminância em lux.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text("Informe a malha e registre a iluminância em lux.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberSetting("Linhas", state.rows.toString(), Modifier.weight(1f)) { v -> v.toIntOrNull()?.let { n -> vm.update { old -> old.copy(rows = n.coerceIn(1,50), cells = emptyMap(), generated = false, result = null) } } }
             NumberSetting("Colunas", state.columns.toString(), Modifier.weight(1f)) { v -> v.toIntOrNull()?.let { n -> vm.update { old -> old.copy(columns = n.coerceIn(1,50), cells = emptyMap(), generated = false, result = null) } } }
@@ -69,11 +69,11 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
                 } catch (e: Exception) { error = e.message }
             },SimIluEmphasis.Primary)
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(state.rows, key = { it }) { row ->
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("L${row+1}", Modifier.width(30.dp).align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                    Text("L${row+1}", Modifier.width(30.dp).align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                     repeat(state.columns) { col ->
                         val index = row * state.columns + col
                         OutlinedTextField(
@@ -81,7 +81,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
                             onValueChange = { value -> vm.update { old -> old.copy(cells = old.cells + (index to value), generated = false, result = null) } },
                             modifier = Modifier.width(76.dp),
                             singleLine = true,
-                            label = { Text("C${col+1}", fontSize = 12.sp) },
+                            label = { Text("C${col+1}", fontSize = MaterialTheme.typography.labelSmall.fontSize) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             textStyle = SimIluNumericTextStyle,
                             shape = RoundedCornerShape(12.dp)
@@ -93,8 +93,8 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
         state.result?.let { result ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("RESULTADO DA MEDIÇÃO", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                    Text("Em ${"%.2f".format(result.average)} lx • Emin ${"%.2f".format(result.minimum)} lx • Emax ${"%.2f".format(result.maximum)} lx • U₀ ${"%.3f".format(result.uniformity)}", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+                    Text("RESULTADO DA MEDIÇÃO", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                    Text("Em ${"%.2f".format(result.average)} lx • Emin ${"%.2f".format(result.minimum)} lx • Emax ${"%.2f".format(result.maximum)} lx • U₀ ${"%.3f".format(result.uniformity)}", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                     MeasurementHeatmap(result.values, result.rows, result.columns)
                 }
             }
@@ -104,7 +104,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
 
 @Composable
 private fun NumberSetting(label: String, value: String, modifier: Modifier, change: (String) -> Unit) {
-    OutlinedTextField(value, change, modifier, label = { Text(label, fontSize = 12.sp) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle, shape = RoundedCornerShape(12.dp))
+    OutlinedTextField(value, change, modifier, label = { Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = SimIluNumericTextStyle, shape = RoundedCornerShape(12.dp))
 }
 
 @Composable
