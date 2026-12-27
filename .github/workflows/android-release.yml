@@ -35,10 +35,14 @@ jobs:
         run: gradle :app:compileDebugKotlin --no-daemon
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
-      - name: Build debug APK for validation only
-        run: gradle :app:assembleDebug --no-daemon
       - name: Build release APK with R8 (debug signing for tests)
         run: gradle :app:assembleRelease --no-daemon
+      - name: Upload release APK for this workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimIlu-release-${{ github.sha }}
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
       - name: Publish Release APK to GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
