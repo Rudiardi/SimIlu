@@ -561,11 +561,15 @@ class MainActivity : ComponentActivity() {
                 if (editing && !state.isFocused) commitDraft()
                 editing = state.isFocused
             },
-            label = if (label == null) null else {
-                Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            label = {
+                if (label != null) {
+                    Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                }
             },
-            suffix = if (suffix == null) null else {
-                Text(suffix, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1)
+            suffix = {
+                if (suffix != null) {
+                    Text(suffix, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1)
+                }
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
