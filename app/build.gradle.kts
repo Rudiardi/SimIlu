@@ -10,8 +10,8 @@ android {
         applicationId = "br.com.similu"
         minSdk = 26
         targetSdk = 35
-        versionCode = 206
-        versionName = "2.5.1"
+        versionCode = 207
+        versionName = "2.5.3"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
