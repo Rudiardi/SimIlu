@@ -598,20 +598,21 @@ private fun MetricTable(
         br.com.similu.photometry.MetricComparisonRow("Potência (kW/km)", a.kwPerKm, b.kwPerKm, false),
         br.com.similu.photometry.MetricComparisonRow("Fluxo (lm/km)", a.lumensPerKm, b.lumensPerKm, null)
     )
+    val sharedXScroll = rememberScrollState()
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.horizontalScroll(sharedXScroll), verticalAlignment = Alignment.CenterVertically) {
                 Text("Métrica", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.width(148.dp))
                 listOf("A", "B", "Δ abs", "Δ %").forEach { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.width(66.dp)) }
             }
-            rows.forEach { MetricRow(it) }
+            rows.forEach { MetricRow(it, sharedXScroll) }
         }
     }
 }
 
 @Composable
-private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow, sharedXScroll: androidx.compose.foundation.ScrollState) {
+    Row(Modifier.horizontalScroll(sharedXScroll), verticalAlignment = Alignment.CenterVertically) {
         Text(row.label, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, modifier = Modifier.width(148.dp))
         Text(row.valueA?.toUi() ?: "—", color = if (row.winner == "A") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize), modifier = Modifier.width(66.dp))
         Text(row.valueB?.toUi() ?: "—", color = if (row.winner == "B") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, style = SimIluNumericTextStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize), modifier = Modifier.width(66.dp))
@@ -653,9 +654,16 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         "x=${String.format(Locale("pt","BR"), "%.2f", x)} m • y=${String.format(Locale("pt","BR"), "%.2f", y)} m • A=${luxA.toUi()} lx • B=${luxB.toUi()} lx • Δ=${(luxA-luxB).toUi()} lx"
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SimIluIconButton(12,"Vista 2D",{ vm.update { it.copy(show3d = false) } },!show3d)
             SimIluIconButton(13,"Vista 3D",{ vm.update { it.copy(show3d = true) } },show3d)
+            OutlinedTextField(
+                value = state.heatScaleMaxLux,
+                onValueChange = { value -> vm.update { it.copy(heatScaleMaxLux = value.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }.take(8)) } },
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                label = { Text("Escala máx. (lx)", maxLines = 1, softWrap = false) },
+                singleLine = true
+            )
         }
         if (show3d) {
             val cfg = state.roadConfig
@@ -666,7 +674,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                     cfg.armLength.toFloat(), cfg.poleHeight.toFloat(), cfg.outreach.toFloat(),
                     cfg.sidewalkWidth.toFloat(), cfg.curbOffset.toFloat(), cfg.medianWidth.toFloat(),
                     cfg.arrangement.ordinal, cfg.lanesPerDirection, cfg.trafficDirections, cfg.polePlacement.ordinal)
-                view.setDisplayMode(false, true)
+                view.setDisplayMode(false, true, state.heatScaleMaxLux.replace(",", ".").toFloatOrNull() ?: 50f)
             }
             @Composable
             fun PairViews(modifier: Modifier) {
