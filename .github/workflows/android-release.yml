@@ -49,8 +49,8 @@ jobs:
       - name: Upload release APK for this workflow run
         uses: actions/upload-artifact@v4
         with:
-          name: SimIlu-release-${{ github.sha }}
-          path: app/build/outputs/apk/release/app-release.apk
+          name: similu-release
+          path: app/build/outputs/apk/release/similu-release.apk
           if-no-files-found: error
       - name: Publish Release APK to GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -59,7 +59,7 @@ jobs:
           name: SimIlu ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/similu-release.apk
 
       - name: Publish latest Release APK from main
         if: github.ref == 'refs/heads/main'
@@ -71,6 +71,6 @@ jobs:
           make_latest: true
           overwrite_files: true
           files: |
-            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/similu-release.apk
 
 # Four-tab navigation, comparison, measurement and DataStore validation.
