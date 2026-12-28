@@ -67,13 +67,20 @@ fun SettingsScreen() {
                 }
                 Text("Unidades e apresentação", color = accent, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                 Text("Unidade de comprimento: metros (m)", color = txt, fontSize = MaterialTheme.typography.bodySmall.fontSize)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Separador decimal", color = txt)
-                    SimIluActionButton(
-                        11, settings.decimalSeparator,
-                        { scope.launch { repository.update { it.copy(decimalSeparator = if (it.decimalSeparator == "Vírgula") "Ponto" else "Vírgula") } } },
-                        SimIluEmphasis.Secondary
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = settings.decimalSeparator == "Vírgula",
+                            onClick = { scope.launch { repository.update { it.copy(decimalSeparator = "Vírgula") } } },
+                            label = { Text("Vírgula") }
+                        )
+                        FilterChip(
+                            selected = settings.decimalSeparator == "Ponto",
+                            onClick = { scope.launch { repository.update { it.copy(decimalSeparator = "Ponto") } } },
+                            label = { Text("Ponto") }
+                        )
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
