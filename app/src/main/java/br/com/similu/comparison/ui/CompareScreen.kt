@@ -833,11 +833,13 @@ private fun RoadMap3DHost(
         factory = {
             RoadView(context).apply {
                 setCameraState(RoadCameraState(yaw, pitch, distance, panX, panZ))
+                setCaptureParentGestures(true)
                 setCameraChangedListener(onCameraChanged)
             }
         },
         modifier = modifier,
         update = { view ->
+            view.setCaptureParentGestures(true)
             view.setCameraChangedListener(onCameraChanged)
             val current = view.getCameraState()
             if (kotlin.math.abs(current.yaw - yaw) > 0.15f ||
