@@ -481,6 +481,29 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
                 color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
         }
     }
+    generatedSummaryPdf?.let { file ->
+        AlertDialog(
+            onDismissRequest = { generatedSummaryPdf = null },
+            title = { Text("PDF gerado") },
+            text = { Text("Escolha abrir no leitor de PDF ou compartilhar o arquivo.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching { CompareExporter.open(context, file) }
+                        .onFailure { android.widget.Toast.makeText(context, it.message ?: "Não foi possível abrir o PDF.", android.widget.Toast.LENGTH_LONG).show() }
+                    generatedSummaryPdf = null
+                }) { Text("Abrir") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        runCatching { CompareExporter.share(context, file, "application/pdf") }
+                        generatedSummaryPdf = null
+                    }) { Text("Compartilhar") }
+                    TextButton(onClick = { generatedSummaryPdf = null }) { Text("Fechar") }
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -557,29 +580,6 @@ private fun PhotometricFileInfoPanel(a: br.com.similu.ies.Photometry, b: br.com.
                 p.warnings.forEach { Text("⚠ $it",color=MaterialTheme.colorScheme.tertiary,fontSize = MaterialTheme.typography.labelSmall.fontSize) }
             }
         }
-    }
-    generatedSummaryPdf?.let { file ->
-        AlertDialog(
-            onDismissRequest = { generatedSummaryPdf = null },
-            title = { Text("PDF gerado") },
-            text = { Text("Escolha abrir no leitor de PDF ou compartilhar o arquivo.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    runCatching { CompareExporter.open(context, file) }
-                        .onFailure { android.widget.Toast.makeText(context, it.message ?: "Não foi possível abrir o PDF.", android.widget.Toast.LENGTH_LONG).show() }
-                    generatedSummaryPdf = null
-                }) { Text("Abrir") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        runCatching { CompareExporter.share(context, file, "application/pdf") }
-                        generatedSummaryPdf = null
-                    }) { Text("Compartilhar") }
-                    TextButton(onClick = { generatedSummaryPdf = null }) { Text("Fechar") }
-                }
-            }
-        )
     }
 }
 
