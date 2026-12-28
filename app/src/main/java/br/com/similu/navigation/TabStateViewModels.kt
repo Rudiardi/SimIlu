@@ -50,6 +50,8 @@ data class CompareTabState(
     val cameraYaw: Float = 35f,
     val cameraPitch: Float = 48f,
     val cameraDistance: Float = 7.5f,
+    val cameraPanX: Float = 0f,
+    val cameraPanZ: Float = 0f,
     val spanSweepByHeight: Boolean = false,
     val indicatorsA: br.com.similu.photometry.ComparisonIndicators? = null,
     val indicatorsB: br.com.similu.photometry.ComparisonIndicators? = null,

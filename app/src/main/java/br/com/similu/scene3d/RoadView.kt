@@ -15,6 +15,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicReference
 
+data class RoadCameraState(val yaw: Float, val pitch: Float, val distance: Float, val panX: Float = 0f, val panZ: Float = 0f)
+
 class RoadView(context: Context) : GLSurfaceView(context) {
     private val renderer3d = RoadRenderer()
     private var attached = false
@@ -24,9 +26,11 @@ class RoadView(context: Context) : GLSurfaceView(context) {
     private var lastX = 0f
     private var lastY = 0f
     private var lastSpan = 0f
+    private var lastCentroidX = 0f
+    private var lastCentroidY = 0f
     private var dragging = false
-    @Volatile private var cameraChangedListener: ((Triple<Float, Float, Float>) -> Unit)? = null
-    fun setCameraChangedListener(listener: ((Triple<Float, Float, Float>) -> Unit)?) {
+    @Volatile private var cameraChangedListener: ((RoadCameraState) -> Unit)? = null
+    fun setCameraChangedListener(listener: ((RoadCameraState) -> Unit)?) {
         cameraChangedListener = listener
     }
     private fun notifyCameraChanged() {
@@ -105,13 +109,14 @@ class RoadView(context: Context) : GLSurfaceView(context) {
             requestRender()
         }
     }
-    fun getCameraState(): Triple<Float, Float, Float> =
-        Triple(renderer3d.yaw, renderer3d.pitch, renderer3d.distance)
+    fun getCameraState(): RoadCameraState = RoadCameraState(renderer3d.yaw, renderer3d.pitch, renderer3d.distance, renderer3d.panX, renderer3d.panZ)
 
-    fun setCameraState(yaw: Float, pitch: Float, distance: Float) {
-        renderer3d.yaw = ((yaw % 360f) + 360f) % 360f
-        renderer3d.pitch = pitch.coerceIn(8f, 88f)
-        renderer3d.distance = distance.coerceIn(3f, 22f)
+    fun setCameraState(camera: RoadCameraState) {
+        renderer3d.yaw = ((camera.yaw % 360f) + 360f) % 360f
+        renderer3d.pitch = camera.pitch.coerceIn(8f, 88f)
+        renderer3d.distance = camera.distance.coerceIn(3f, 22f)
+        renderer3d.panX = camera.panX.coerceIn(-40f, 40f)
+        renderer3d.panZ = camera.panZ.coerceIn(-80f, 80f)
         requestRender()
     }
 
@@ -120,6 +125,8 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         renderer3d.yaw = 35f
         renderer3d.pitch = 48f
         renderer3d.distance = 7.5f
+        renderer3d.panX = 0f
+        renderer3d.panZ = 0f
         requestRender()
     }
 
@@ -134,12 +141,22 @@ class RoadView(context: Context) : GLSurfaceView(context) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { lastX=e.x; lastY=e.y; dragging=true; return true }
-            MotionEvent.ACTION_POINTER_DOWN -> { lastSpan=span(e); return true }
+            MotionEvent.ACTION_POINTER_DOWN -> { lastSpan=span(e); lastCentroidX=(e.getX(0)+e.getX(1))/2f; lastCentroidY=(e.getY(0)+e.getY(1))/2f; return true }
             MotionEvent.ACTION_MOVE -> {
                 if (e.pointerCount >= 2) {
                     val now=span(e)
                     if(lastSpan>0f && now>0f) renderer3d.distance=(renderer3d.distance*lastSpan/now).coerceIn(3f,22f)
-                    lastSpan=now
+                    val centroidX=(e.getX(0)+e.getX(1))/2f
+                    val centroidY=(e.getY(0)+e.getY(1))/2f
+                    val dx=centroidX-lastCentroidX
+                    val dy=centroidY-lastCentroidY
+                    val scale=renderer3d.distance / width.coerceAtLeast(1) * 2.2f
+                    val az=Math.toRadians(renderer3d.yaw.toDouble())
+                    val rightX=-sin(az).toFloat(); val rightZ=cos(az).toFloat()
+                    val forwardX=cos(az).toFloat(); val forwardZ=sin(az).toFloat()
+                    renderer3d.panX += (-dx*scale*rightX) + (dy*scale*0.45f*forwardX)
+                    renderer3d.panZ += (-dx*scale*rightZ) + (dy*scale*0.45f*forwardZ)
+                    lastCentroidX=centroidX; lastCentroidY=centroidY; lastSpan=now
                 } else if(dragging) {
                     val dx=e.x-lastX; val dy=e.y-lastY
                     if(e.eventTime-e.downTime>0) {
@@ -152,8 +169,8 @@ class RoadView(context: Context) : GLSurfaceView(context) {
                 notifyCameraChanged()
                 return true
             }
-            MotionEvent.ACTION_POINTER_UP -> { lastSpan=0f; return true }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dragging=false; lastSpan=0f; return true }
+            MotionEvent.ACTION_POINTER_UP -> { lastSpan=0f; val remaining=if (e.actionIndex==0) 1 else 0; if (remaining<e.pointerCount) { lastX=e.getX(remaining); lastY=e.getY(remaining) }; return true }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dragging=false; lastSpan=0f; lastCentroidX=0f; lastCentroidY=0f; return true }
         }
         return true
     }
@@ -168,6 +185,8 @@ private class RoadRenderer : GLSurfaceView.Renderer {
     @Volatile var yaw=35f
     @Volatile var pitch=48f
     @Volatile var distance=7.5f
+    @Volatile var panX=0f
+    @Volatile var panZ=0f
     @Volatile var roadWidth=7f
     @Volatile var spacing=30f
     @Volatile var mountingHeight=9f
@@ -261,7 +280,8 @@ private class RoadRenderer : GLSurfaceView.Renderer {
         val ex=(cameraDistance*cos(el)*cos(az)).toFloat()
         val ey=(cameraDistance*sin(el)).toFloat()
         val ez=(cameraDistance*cos(el)*sin(az)).toFloat()
-        lookAt(view, ex,targetY+ey,ez, 0f,targetY,0f, 0f,1f,0f)
+        val targetX=panX; val targetZ=panZ
+        lookAt(view, targetX+ex,targetY+ey,targetZ+ez, targetX,targetY,targetZ, 0f,1f,0f)
         val m=FloatArray(16); multiply(m,projection,view)
         GLES20.glUniformMatrix4fv(matrixLocation,1,false,m,0)
 

@@ -58,6 +58,7 @@ import br.com.similu.photometry.LightingEngine
 import br.com.similu.photometry.PolePlacement
 import br.com.similu.photometry.RoadConfig
 import br.com.similu.scene3d.RoadView
+import br.com.similu.scene3d.RoadCameraState
 import br.com.similu.photometry.ui.PolarCurve
 import br.com.similu.photometry.ui.PolarPhotometryChart
 import kotlinx.coroutines.CancellationException
@@ -656,7 +657,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         }
         if (show3d) {
             val cfg = state.roadConfig
-            val camera = Triple(state.cameraYaw, state.cameraPitch, state.cameraDistance)
+            val camera = RoadCameraState(state.cameraYaw, state.cameraPitch, state.cameraDistance, state.cameraPanX, state.cameraPanZ)
             val updateGeometry: (RoadView, br.com.similu.photometry.Metrics) -> Unit = { view, metrics ->
                 view.setMetrics(metrics)
                 view.setGeometry(cfg.roadWidth.toFloat(), cfg.spacing.toFloat(), cfg.mountingHeight.toFloat(),
@@ -673,8 +674,8 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                         Text("Em ${a.average.toUi()} lx", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                         RoadMap3DHost(
                             modifier = Modifier.fillMaxWidth().weight(1f),
-                            yaw = camera.first, pitch = camera.second, distance = camera.third,
-                            onCameraChanged = { v -> vm.update { it.copy(cameraYaw = v.first, cameraPitch = v.second, cameraDistance = v.third) } },
+                            yaw = camera.yaw, pitch = camera.pitch, distance = camera.distance, panX = camera.panX, panZ = camera.panZ,
+                            onCameraChanged = { v -> vm.update { it.copy(cameraYaw = v.yaw, cameraPitch = v.pitch, cameraDistance = v.distance, cameraPanX = v.panX, cameraPanZ = v.panZ) } },
                             update = { view -> updateGeometry(view, a) }
                         )
                     }
@@ -683,8 +684,8 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                         Text("Em ${b.average.toUi()} lx", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                         RoadMap3DHost(
                             modifier = Modifier.fillMaxWidth().weight(1f),
-                            yaw = camera.first, pitch = camera.second, distance = camera.third,
-                            onCameraChanged = { v -> vm.update { it.copy(cameraYaw = v.first, cameraPitch = v.second, cameraDistance = v.third) } },
+                            yaw = camera.yaw, pitch = camera.pitch, distance = camera.distance, panX = camera.panX, panZ = camera.panZ,
+                            onCameraChanged = { v -> vm.update { it.copy(cameraYaw = v.yaw, cameraPitch = v.pitch, cameraDistance = v.distance, cameraPanX = v.panX, cameraPanZ = v.panZ) } },
                             update = { view -> updateGeometry(view, b) }
                         )
                     }
@@ -699,7 +700,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
             } else {
                 PairViews(Modifier.fillMaxWidth().height(if (state.map3dCompact) 250.dp else map3dExpandedHeight))
             }
-            Text("Arraste qualquer lado para girar as duas vistas. Use dois dedos para aproximar ou afastar ambas.",
+            Text("Arraste com um dedo para girar. Use dois dedos para zoom e deslocamento; as duas câmeras acompanham o mesmo movimento.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
         }
         if (!show3d) {
@@ -773,14 +774,16 @@ private fun RoadMap3DHost(
     yaw: Float,
     pitch: Float,
     distance: Float,
-    onCameraChanged: (Triple<Float, Float, Float>) -> Unit,
+    panX: Float,
+    panZ: Float,
+    onCameraChanged: (RoadCameraState) -> Unit,
     update: (RoadView) -> Unit
 ) {
     val context = LocalContext.current
     AndroidView(
         factory = {
             RoadView(context).apply {
-                setCameraState(yaw, pitch, distance)
+                setCameraState(RoadCameraState(yaw, pitch, distance, panX, panZ))
                 setCameraChangedListener(onCameraChanged)
             }
         },
@@ -788,10 +791,12 @@ private fun RoadMap3DHost(
         update = { view ->
             view.setCameraChangedListener(onCameraChanged)
             val current = view.getCameraState()
-            if (kotlin.math.abs(current.first - yaw) > 0.15f ||
-                kotlin.math.abs(current.second - pitch) > 0.15f ||
-                kotlin.math.abs(current.third - distance) > 0.015f) {
-                view.setCameraState(yaw, pitch, distance)
+            if (kotlin.math.abs(current.yaw - yaw) > 0.15f ||
+                kotlin.math.abs(current.pitch - pitch) > 0.15f ||
+                kotlin.math.abs(current.distance - distance) > 0.015f ||
+                kotlin.math.abs(current.panX - panX) > 0.015f ||
+                kotlin.math.abs(current.panZ - panZ) > 0.015f) {
+                view.setCameraState(RoadCameraState(yaw, pitch, distance, panX, panZ))
             }
             update(view)
         },
