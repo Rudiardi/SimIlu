@@ -199,19 +199,21 @@ fun CompareScreen(
             try {
                 val points = withContext(Dispatchers.Default) {
                     val output = mutableListOf<br.com.similu.photometry.SpanSweepPoint>()
-                    val sweepValues = if (snapshot.spanSweepByHeight) (4..20).toList() else (1..80).toList()
+                    val sweepValues: List<Double> = if (snapshot.spanSweepByHeight) (4..20).map { it.toDouble() } else (0..790).map { 1.0 + it * 0.1 }
                     sweepValues.forEachIndexed { index, axisValue ->
                         currentCoroutineContext().ensureActive()
-                        val cfg = if (snapshot.spanSweepByHeight) snapshot.roadConfig.copy(mountingHeight = axisValue.toDouble())
-                            else snapshot.roadConfig.copy(spacing = axisValue.toDouble())
+                        val cfg = if (snapshot.spanSweepByHeight) snapshot.roadConfig.copy(mountingHeight = axisValue)
+                            else snapshot.roadConfig.copy(spacing = axisValue)
                         val ma = LightingEngine.evaluate(a, cfg, mfA, fluxA, tilt, rotA, refined)
                         val mb = LightingEngine.evaluate(b, cfg, mfB, fluxB, tilt, rotB, refined)
-                        output += br.com.similu.photometry.SpanSweepPoint(axisValue.toDouble(),
+                        output += br.com.similu.photometry.SpanSweepPoint(axisValue,
                             ma.average, ma.minimum, ma.uniformity, mb.average, mb.minimum, mb.uniformity,
                             if (ma.maximum > 0.0) ma.minimum / ma.maximum else 0.0,
                             if (mb.maximum > 0.0) mb.minimum / mb.maximum else 0.0)
-                        withContext(Dispatchers.Main) {
-                            vm.update { it.copy(spanSweep = output.toList(), spanSweepProgress = (index + 1) * 100 / sweepValues.size) }
+                        if ((index + 1) % 10 == 0 || index == sweepValues.lastIndex) {
+                            withContext(Dispatchers.Main) {
+                                vm.update { it.copy(spanSweep = output.toList(), spanSweepProgress = (index + 1) * 100 / sweepValues.size) }
+                            }
                         }
                     }
                     output
@@ -1053,7 +1055,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
             Text(if (state.spanSweepByHeight) "Calculando alturas: ${state.spanSweepProgress}%" else "Calculando vãos: ${state.spanSweepProgress}%", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
         }
         if (state.spanSweep.isEmpty()) {
-            EmptySection("Varredura paramétrica", if (state.spanSweepByHeight) "Varredura de 4 a 20 m de altura, em passos de 1 m." else "Varredura de 1 a 80 m de vão, em passos de 1 m. É executada somente quando solicitada.")
+            EmptySection("Varredura paramétrica", if (state.spanSweepByHeight) "Varredura de 4 a 20 m de altura, em passos de 1 m." else "Varredura de 1 a 80 m de vão, em passos de 0,1 m. É executada somente quando solicitada.")
         } else {
             val emTarget = state.targetEm.toDecimalOrNull()
             val eminTarget = state.targetEmin.toDecimalOrNull()
@@ -1081,7 +1083,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                         val vehicleClasses = listOf(Triple("V5", 5.0, 0.20), Triple("V4", 10.0, 0.20), Triple("V3", 15.0, 0.20), Triple("V2", 20.0, 0.30), Triple("V1", 30.0, 0.40))
                         Divider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text("VÃO MÁXIMO POR CLASSE V (ILUMINÂNCIA)", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-                        Text("Aprovação com Em ≥ requisito e U₀ = Emin/Em ≥ requisito. Varredura de 1 a 80 m, em passos de 1 m.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                        Text("Aprovação com Em ≥ requisito e U₀ = Emin/Em ≥ requisito. Varredura de 1 a 80 m, em passos de 0,1 m.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Classe", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("A", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("B", color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
                         vehicleClasses.forEach { (className, requiredEm, requiredU0) ->
                             val spanA = state.spanSweep.filter { it.emA >= requiredEm && it.u0A >= requiredU0 }.maxOfOrNull { it.spacing }
