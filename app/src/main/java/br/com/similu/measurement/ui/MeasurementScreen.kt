@@ -4,11 +4,9 @@ import br.com.similu.ui.SimIluEmphasis
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -72,19 +70,19 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(state.rows, key = { it }) { row ->
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("L${row+1}", Modifier.width(30.dp).align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("L${row+1}", Modifier.width(27.dp).align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                     repeat(state.columns) { col ->
                         val index = row * state.columns + col
                         OutlinedTextField(
                             value = state.cells[index].orEmpty(),
                             onValueChange = { value -> vm.update { old -> old.copy(cells = old.cells + (index to value), generated = false, result = null) } },
-                            modifier = Modifier.width(76.dp),
+                            modifier = Modifier.weight(1f).widthIn(min = 0.dp).height(56.dp),
                             singleLine = true,
-                            label = { Text("C${col+1}", fontSize = MaterialTheme.typography.labelSmall.fontSize) },
+                            label = { Text("C${col+1}", fontSize = 9.sp, maxLines = 1, softWrap = false) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            textStyle = SimIluNumericTextStyle,
-                            shape = RoundedCornerShape(12.dp)
+                            textStyle = SimIluNumericTextStyle.copy(fontSize = 12.sp),
+                            shape = RoundedCornerShape(10.dp)
                         )
                     }
                 }
