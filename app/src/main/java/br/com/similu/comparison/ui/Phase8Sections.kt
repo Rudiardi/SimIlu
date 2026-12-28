@@ -51,6 +51,7 @@ fun Phase8EquivalenceSection(state: CompareTabState, vm: CompareViewModel) {
     val powerB = p8Number(state.powerB)?.takeIf { it > 0.0 }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("A equivalência estima quanto o fluxo luminoso de uma luminária precisa ser ajustado para que ela produza a mesma iluminância média da outra, mantendo a mesma geometria e os fatores informados. O cálculo compara Em(A) e Em(B) e aplica uma relação proporcional de fluxo; não representa equivalência completa de luminância, uniformidade ou ofuscamento.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
         P8CardSection("SUBSTITUIÇÃO B NO LUGAR DE A") {
             Text("Fator de fluxo necessário para B = Em(A) ÷ Em(B).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             EquivalenceDirection(

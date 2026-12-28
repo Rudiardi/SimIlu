@@ -61,6 +61,8 @@ class RoadView(context: Context) : GLSurfaceView(context) {
 
     fun shutdown() {
         if (shutDown) return
+        cameraChangedListener = null
+        renderingRequested = false
         shutDown = true
         syncRenderingLifecycle()
         renderer3d.shutdown()

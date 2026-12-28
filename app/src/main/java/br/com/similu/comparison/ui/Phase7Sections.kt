@@ -233,12 +233,12 @@ private fun UtilizationChart(a: LuminaireUtilization, b: LuminaireUtilization) {
 @Composable
 private fun ZoneBars(a: PhotometricSummary, b: PhotometricSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(164.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(220.dp)) {
             val maxValue = (a.zones + b.zones).maxOfOrNull { it.fluxLumens }?.coerceAtLeast(1.0) ?: 1.0
             val left = 42.dp.toPx(); val top = 12.dp.toPx()
             val width = size.width - left - 6.dp.toPx(); val height = size.height - top - 48.dp.toPx()
             val group = width / 18f; val bar = group * .32f
-            drawAxisTicks(left, top, width, height, listOf("0°", "40°", "80°", "120°", "160°", "180°"),
+            drawAxisTicks(left, top, width, height, listOf("0°", "45°", "90°", "135°", "180°"),
                 (0..4).map { ChartAnnotations.formatPtBr(maxValue * it / 4.0) }, "ângulo γ (°)", "fluxo por zona (lm)")
             for (i in 0 until minOf(18, a.zones.size, b.zones.size)) {
                 val av = a.zones[i].fluxLumens; val bv = b.zones[i].fluxLumens; val x = left + i * group
@@ -246,20 +246,17 @@ private fun ZoneBars(a: PhotometricSummary, b: PhotometricSummary) {
                 val xa = x + group * .12f; val xb = x + group * .54f
                 drawRect(SimIluSeriesA, Offset(xa, top + height - ah), androidx.compose.ui.geometry.Size(bar, ah))
                 drawRect(SimIluSeriesB, Offset(xb, top + height - bh), androidx.compose.ui.geometry.Size(bar, bh))
-                if (av > 0.0) drawValueLabel(ChartAnnotations.formatPtBr(av), xa + bar / 2f, top + height - ah - 2.dp.toPx(), SimIluSeriesA.toArgb(), 6f)
-                if (bv > 0.0) drawValueLabel(ChartAnnotations.formatPtBr(bv), xb + bar / 2f, top + height - bh - 2.dp.toPx(), SimIluSeriesB.toArgb(), 6f)
             }
             drawColorLegend(left + width - 95.dp.toPx(), top + 2.dp.toPx(), 88.dp.toPx(),
                 listOf(SimIluSeriesA, SimIluSeriesB), listOf("A", "B"), "lm")
         }
-        Text((0 until 18).joinToString("  •  ") { "${it * 10}–${(it + 1) * 10}°" },
-            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+        Text("Cada grupo representa uma zona de 10°. Os valores exatos de A e B permanecem disponíveis na tabela abaixo.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
     }
 }
 
 @Composable
 private fun ZoneCumulative(a: PhotometricSummary, b: PhotometricSummary) {
-    Canvas(Modifier.fillMaxWidth().height(125.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(160.dp)) {
         val left=38.dp.toPx();val top=8.dp.toPx();val width=size.width-left-6.dp.toPx();val height=size.height-top-32.dp.toPx()
         drawAxisTicks(left,top,width,height,listOf("0°","45°","90°","135°","180°"),listOf("0","25","50","75","100"),
             "ângulo γ (°)","fluxo acumulado (%)")

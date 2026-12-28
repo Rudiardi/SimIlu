@@ -198,7 +198,7 @@ fun CompareScreen(
             try {
                 val points = withContext(Dispatchers.Default) {
                     val output = mutableListOf<br.com.similu.photometry.SpanSweepPoint>()
-                    val sweepValues = if (snapshot.spanSweepByHeight) (4..20).toList() else (10..80).toList()
+                    val sweepValues = if (snapshot.spanSweepByHeight) (4..20).toList() else (1..80).toList()
                     sweepValues.forEachIndexed { index, axisValue ->
                         currentCoroutineContext().ensureActive()
                         val cfg = if (snapshot.spanSweepByHeight) snapshot.roadConfig.copy(mountingHeight = axisValue.toDouble())
@@ -786,6 +786,7 @@ private fun RoadMap3DHost(
         },
         modifier = modifier,
         update = { view ->
+            view.setCameraChangedListener(onCameraChanged)
             val current = view.getCameraState()
             if (kotlin.math.abs(current.first - yaw) > 0.15f ||
                 kotlin.math.abs(current.second - pitch) > 0.15f ||
@@ -795,8 +796,9 @@ private fun RoadMap3DHost(
             update(view)
         },
         onRelease = { view ->
-            onCameraChanged(view.getCameraState())
+            // Evita publicar estado de câmera enquanto a seção Via está sendo desmontada.
             view.setCameraChangedListener(null)
+            view.setRenderingEnabled(false)
             view.shutdown()
         }
     )
@@ -1036,7 +1038,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = onStart, enabled = !state.spanSweepRunning && !state.calculationRunning && state.iesA != null && state.iesB != null) {
-                Text("Executar varredura")
+                Text(if (state.spanSweepByHeight) "Executar varredura" else "Calcular vão máximo V1–V5")
             }
             Spacer(Modifier.width(8.dp))
             if (state.spanSweepRunning) OutlinedButton(onClick = onCancel) { Text("Cancelar") }
@@ -1070,6 +1072,26 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                     Text(if (state.spanSweepByHeight) "Altura de montagem (m): 4–20" else "Vão entre postes (m): 10–80", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                     Text((if (!sweepComplete) "Varredura incompleta — máximo ainda não validado. " else (if (state.spanSweepByHeight) "Maior altura" else "Maior vão") + " conforme metas: A " + (maxA?.toInt()?.toString() ?: "—") + " m • B " + (maxB?.toInt()?.toString() ?: "—") + " m"),
                         color = if (sweepComplete) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                    if (!state.spanSweepByHeight && sweepComplete) {
+                        val vehicleClasses = listOf(Triple("V5", 5.0, 0.20), Triple("V4", 10.0, 0.20), Triple("V3", 15.0, 0.20), Triple("V2", 20.0, 0.30), Triple("V1", 30.0, 0.40))
+                        Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text("VÃO MÁXIMO POR CLASSE V (ILUMINÂNCIA)", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                        Text("Aprovação com Em ≥ requisito e U₀ = Emin/Em ≥ requisito. Varredura de 1 a 80 m, em passos de 1 m.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Classe", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("A", color = SimIluSeriesA, fontSize = MaterialTheme.typography.labelSmall.fontSize); Text("B", color = SimIluSeriesB, fontSize = MaterialTheme.typography.labelSmall.fontSize) }
+                        vehicleClasses.forEach { (className, requiredEm, requiredU0) ->
+                            val spanA = state.spanSweep.filter { it.emA >= requiredEm && it.u0A >= requiredU0 }.maxOfOrNull { it.spacing }
+                            val spanB = state.spanSweep.filter { it.emB >= requiredEm && it.u0B >= requiredU0 }.maxOfOrNull { it.spacing }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(0.8f)) {
+                                    Text(className, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                                    Text("${requiredEm.toUi()} lx · U₀ ≥ ${String.format(Locale("pt", "BR"), "%.2f", requiredU0)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                                }
+                                Text(spanA?.let { "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanA != null) SimIluSeriesA else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
+                                Text(spanB?.let { "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanB != null) SimIluSeriesB else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
+                            }
+                        }
+                        Text("Premissa: esta verificação usa somente iluminância horizontal média e uniformidade U₀. Não avalia luminância, uniformidade longitudinal Uₗ, TI ou SR; portanto, não substitui a verificação normativa completa.", color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                    }
                     if (!state.spanSweepByHeight && maxA != null && maxB != null) {
                         val polesA = br.com.similu.photometry.ComparisonAnalytics.poleCountPerKm(state.roadConfig, maxA)
                         val polesB = br.com.similu.photometry.ComparisonAnalytics.poleCountPerKm(state.roadConfig, maxB)

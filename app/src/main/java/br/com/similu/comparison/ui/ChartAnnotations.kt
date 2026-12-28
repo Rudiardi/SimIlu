@@ -39,7 +39,12 @@ internal object ChartAnnotations {
         paint.style = Paint.Style.FILL; paint.color = 0xFFB9C4D5.toInt(); paint.textSize = textSize; paint.textAlign = Paint.Align.RIGHT
         yLabels.forEachIndexed { i, label -> canvas.drawText(label, left - 5f, top + height - height * i / (yLabels.size - 1).coerceAtLeast(1) + textSize * .35f, paint) }
         paint.textAlign = Paint.Align.CENTER
-        xLabels.forEachIndexed { i, label -> canvas.drawText(label, left + width * i / (xLabels.size - 1).coerceAtLeast(1), top + height + textSize + 3f, paint) }
+        val sameOriginLabel = xLabels.firstOrNull()?.trim() == yLabels.firstOrNull()?.trim()
+        xLabels.forEachIndexed { i, label ->
+            if (!(i == 0 && sameOriginLabel)) {
+                canvas.drawText(label, left + width * i / (xLabels.size - 1).coerceAtLeast(1), top + height + textSize + 3f, paint)
+            }
+        }
         canvas.drawText(xUnit, left + width / 2f, top + height + textSize * 2.2f, paint)
         paint.textAlign = Paint.Align.LEFT; canvas.drawText(yUnit, left, top - 3f, paint)
         paint.color = color; paint.style = style; paint.textSize = size; paint.textAlign = align
