@@ -837,5 +837,14 @@ object Phase9ReportExporter {
         )
     }
 
+    fun open(context:Context,file:File,mime:String="application/pdf"){
+        val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file)
+        val intent=Intent(Intent.ACTION_VIEW).apply{
+            setDataAndType(uri,mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent,"Abrir com leitor de PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun share(context:Context,file:File,mime:String,title:String="Compartilhar arquivo SimIlu"){val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",file);val i=Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(i,title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
 }
