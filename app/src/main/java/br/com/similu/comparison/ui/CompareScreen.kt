@@ -1048,7 +1048,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
             Text(if (state.spanSweepByHeight) "Calculando alturas: ${state.spanSweepProgress}%" else "Calculando vãos: ${state.spanSweepProgress}%", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
         }
         if (state.spanSweep.isEmpty()) {
-            EmptySection("Varredura paramétrica", if (state.spanSweepByHeight) "Varredura de 4 a 20 m de altura, em passos de 1 m." else "Varredura de 10 a 80 m de vão, em passos de 1 m. É executada somente quando solicitada.")
+            EmptySection("Varredura paramétrica", if (state.spanSweepByHeight) "Varredura de 4 a 20 m de altura, em passos de 1 m." else "Varredura de 1 a 80 m de vão, em passos de 1 m. É executada somente quando solicitada.")
         } else {
             val emTarget = state.targetEm.toDecimalOrNull()
             val eminTarget = state.targetEmin.toDecimalOrNull()
@@ -1069,8 +1069,8 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                     SpanSweepChart(state.spanSweep, true, state.targetEm.toDecimalOrNull(), maxA, maxB)
                     Text(if (state.spanSweepByHeight) "U₀ × ALTURA" else "U₀ × VÃO", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                     SpanSweepChart(state.spanSweep, false, state.targetU0.toDecimalOrNull(), maxA, maxB)
-                    Text(if (state.spanSweepByHeight) "Altura de montagem (m): 4–20" else "Vão entre postes (m): 10–80", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-                    Text((if (!sweepComplete) "Varredura incompleta — máximo ainda não validado. " else (if (state.spanSweepByHeight) "Maior altura" else "Maior vão") + " conforme metas: A " + (maxA?.toInt()?.toString() ?: "—") + " m • B " + (maxB?.toInt()?.toString() ?: "—") + " m"),
+                    Text(if (state.spanSweepByHeight) "Altura de montagem (m): 4–20" else "Vão entre postes (m): 1–80", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                    if (hasTargets || state.spanSweepByHeight) Text((if (!sweepComplete) "Varredura incompleta — máximo ainda não validado. " else (if (state.spanSweepByHeight) "Maior altura" else "Maior vão") + " conforme metas: A " + (maxA?.toInt()?.toString() ?: "—") + " m • B " + (maxB?.toInt()?.toString() ?: "—") + " m"),
                         color = if (sweepComplete) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                     if (!state.spanSweepByHeight && sweepComplete) {
                         val vehicleClasses = listOf(Triple("V5", 5.0, 0.20), Triple("V4", 10.0, 0.20), Triple("V3", 15.0, 0.20), Triple("V2", 20.0, 0.30), Triple("V1", 30.0, 0.40))
@@ -1086,8 +1086,8 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                                     Text(className, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                                     Text("${requiredEm.toUi()} lx · U₀ ≥ ${String.format(Locale("pt", "BR"), "%.2f", requiredU0)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 }
-                                Text(spanA?.let { "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanA != null) SimIluSeriesA else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
-                                Text(spanB?.let { "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanB != null) SimIluSeriesB else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
+                                Text(spanA?.let { "Passa em ≥ 80 m*" else "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanA != null) SimIluSeriesA else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
+                                Text(spanB?.let { "Passa em ≥ 80 m*" else "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanB != null) SimIluSeriesB else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
                             }
                         }
                         Text("Premissa: esta verificação usa somente iluminância horizontal média e uniformidade U₀. Não avalia luminância, uniformidade longitudinal Uₗ, TI ou SR; portanto, não substitui a verificação normativa completa.", color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
@@ -1099,7 +1099,7 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                         val percent = if (polesB > 0.0) saving / polesB * 100.0 else 0.0
                         Text("Postes/km nos vãos máximos: A ${String.format(Locale("pt","BR"), "%.1f", polesA)} • B ${String.format(Locale("pt","BR"), "%.1f", polesB)}. Diferença A−B: ${String.format(Locale("pt","BR"), "%+.1f", polesA - polesB)} postes/km (${String.format(Locale("pt","BR"), "%+.1f%%", -percent)} de A em relação a B).",
                             color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-                    } else if (!hasTargets) Text("Preencha pelo menos uma meta em Metas para identificar o maior vão/altura admissível.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                    } else if (!hasTargets && state.spanSweepByHeight) Text("Preencha pelo menos uma meta em Metas para identificar a maior altura admissível.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                     else if (maxA == null && maxB == null) Text("Nenhuma das duas luminárias atende às metas informadas dentro da faixa varrida.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                     else Text("Somente uma das luminárias atende às metas na faixa varrida; consulte o maior vão/altura acima.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                 }
