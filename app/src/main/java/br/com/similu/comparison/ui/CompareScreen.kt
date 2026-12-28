@@ -695,8 +695,8 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.width(22.dp).height(6.dp).background(color, RoundedCornerShape(2.dp)))
                     Text(
-                        if (i == 8) "≥" + (state.heatScaleMaxLux.replace(",", ".").toFloatOrNull() ?: 50f).toUi()
-                        else ((state.heatScaleMaxLux.replace(",", ".").toFloatOrNull() ?: 50f) * i / 8f).toUi(),
+                        if (i == 8) "≥" + (state.heatScaleMaxLux.replace(",", ".").toFloatOrNull() ?: 50f).toDouble().toUi()
+                        else (((state.heatScaleMaxLux.replace(",", ".").toFloatOrNull() ?: 50f) * i / 8f).toDouble()).toUi(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 9.sp,
                         maxLines = 1
