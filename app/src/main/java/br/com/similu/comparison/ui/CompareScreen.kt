@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.*
@@ -89,6 +90,8 @@ fun CompareScreen(
     vm: CompareViewModel = viewModel()
 ) {
     val state by vm.state.collectAsState()
+    var heatScaleExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(state.heatScaleMaxLux, heatScaleExpanded) { if (heatScaleExpanded) { delay(1500); heatScaleExpanded = false } }
     val context = LocalContext.current
     val settingsRepository = remember(context) { br.com.similu.settings.SettingsRepository(context) }
     val persistedSettings by settingsRepository.settings.collectAsState(initial = br.com.similu.settings.PersistedSettings())
@@ -255,6 +258,7 @@ fun CompareScreen(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
+        item { Text("COMPARAR", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                 LuminairePickerCard("A", state.nameA, state.powerA, state.mfA, state.fluxA, state.rotationA,
@@ -273,7 +277,6 @@ fun CompareScreen(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("COMPARAR", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
                 Text(state.nameA + "  ×  " + state.nameB, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1)
                 Text(state.roadConfig.summary(), color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
             }
@@ -678,17 +681,25 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
         "x=${String.format(Locale("pt","BR"), "%.2f", x)} m • y=${String.format(Locale("pt","BR"), "%.2f", y)} m • A=${luxA.toUi()} lx • B=${luxB.toUi()} lx • Δ=${(luxA-luxB).toUi()} lx"
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().animateContentSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SimIluIconButton(12,"Vista 2D",{ vm.update { it.copy(show3d = false) } },!show3d)
             SimIluIconButton(13,"Vista 3D",{ vm.update { it.copy(show3d = true) } },show3d)
-            OutlinedTextField(
-                value = state.heatScaleMaxLux,
-                onValueChange = { value -> vm.update { it.copy(heatScaleMaxLux = value.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }.take(8)) } },
-                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                label = { Text("Escala máx. (lx)", maxLines = 1, softWrap = false) },
-                singleLine = true
-            )
+            Surface(
+                modifier = Modifier.weight(1f).clickable { heatScaleExpanded = !heatScaleExpanded },
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(50)
+            ) {
+                Text("Escala ${state.heatScaleMaxLux} lx  ${if (heatScaleExpanded) "▴" else "▾"}", Modifier.padding(horizontal = 12.dp, vertical = 9.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 1)
+            }
         }
+        if (heatScaleExpanded) {
+        OutlinedTextField(
+            value = state.heatScaleMaxLux,
+            onValueChange = { value -> vm.update { it.copy(heatScaleMaxLux = value.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }.take(8)) } },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            label = { Text("Escala máx. (lx)", maxLines = 1, softWrap = false) },
+            singleLine = true
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             val palette = listOf(Color.Black, Color(0xFF7A00B8), Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color(0xFFFF6B00), Color.Red, Color.White)
             palette.forEachIndexed { i, color ->
@@ -703,6 +714,7 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                     )
                 }
             }
+        }
         }
         if (show3d) {
             val cfg = state.roadConfig
