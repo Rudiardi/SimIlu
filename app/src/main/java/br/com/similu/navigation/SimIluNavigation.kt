@@ -125,7 +125,7 @@ fun SimIluGlyph(glyph: Int, tint: Color, filled: Boolean = false, modifier: Modi
         16 -> { outlined = Icons.Outlined.RotateRight; selected = Icons.Filled.RotateRight }
         17, 18 -> { outlined = Icons.Outlined.FileOpen; selected = Icons.Filled.FileOpen }
         19 -> { outlined = Icons.Outlined.CompareArrows; selected = Icons.Filled.CompareArrows }
-        20 -> { outlined = Icons.Outlined.Warning; selected = Icons.Filled.Warning }
+        20 -> { outlined = Icons.Outlined.PlayArrow; selected = Icons.Filled.PlayArrow }
         else -> { outlined = Icons.Outlined.Info; selected = Icons.Filled.Info }
     }
     Icon(
