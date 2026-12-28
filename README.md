@@ -25,15 +25,31 @@ Simulador de iluminação viária para Android. Calcula iluminância a partir de
 - Fluxo zonal, zonas LCS, código de fluxo CIE, tipo IES e fator de utilização.
 - Equivalência de fluxo, estimativa de energia e custo, varredura de vão ou altura e metas de projeto.
 - Exportação em PDF, HTML, CSV e PNG; salvamento da comparação em JSON.
+- Relatório PDF com corte transversal vetorial da via, conforme a disposição e o posteamento configurados.
 
 **Medição em campo**
 - Registro de uma malha de iluminâncias medidas, com colagem a partir de planilhas e cálculo de Em, Emin, Emax e U₀.
 
+## Em desenvolvimento (2.5.3)
+
+Os itens abaixo estão na branch `feature/ui-refresh-v2.5` ([PR #3](https://github.com/Rudiardi/SimIlu/pull/3)) e **ainda não fazem parte do APK publicado**:
+
+- Nova interface, com tema claro e escuro e fonte Inter.
+- Aba **Desempenho**: resolve a variável deixada em branco para as classes V1–V5 (referência histórica) e C0–C5, considerando somente iluminância média e uniformidade.
+- Vistas 3D sincronizadas (pan, zoom e rotação) na comparação da via.
+- Escala de cores falsas editável.
+- Cálculo do vão máximo para as classes V1–V5.
+- Opção de abrir ou compartilhar o PDF logo após a exportação.
+
 ## Limitações conhecidas
+
+- **Na versão publicada, abrir Comparar → Via em 2D fecha o aplicativo.** A correção ainda não foi incorporada à `main`.
 
 - O cálculo é de **iluminância**. Luminância e ofuscamento por limiar (TI) não são calculados.
 - A convenção de rotação padrão (90°) e o modelo de inclinação (tilt) estão pendentes de validação contra um software de referência.
-- A aba Simulação ainda não importa LDT.
+- A aba Simulação ainda não importa LDT, apesar do rótulo do botão.
+- As preferências de MF, fluxo, escala de cores e separador decimal são salvas, mas ainda não são aplicadas nas demais telas.
+- Na aba Simulação, o recuo do poste é medido a partir da borda externa da calçada, e não do meio-fio.
 - A classificação BUG não está implementada.
 
 ## Instalação
@@ -72,7 +88,7 @@ Aplicativo de módulo único em Kotlin, com Jetpack Compose e Material 3. Códig
 |---|---|
 | `ies` | Leitura de arquivos IES e LDT |
 | `photometry` | Motor de iluminância, análises e gráficos fotométricos |
-| `comparison` | Tela de comparação, mapas e exportadores |
+| `comparison` | Tela de comparação, mapas, exportadores e croqui do relatório |
 | `measurement` | Medição em campo |
 | `scene3d` | Renderização 3D da via |
 | `gps` | Medição de distância |
@@ -93,3 +109,5 @@ O fluxo [`android-release.yml`](.github/workflows/android-release.yml) compila, 
 ## Licença
 
 Ainda não definida.
+
+A fonte Inter, incluída no aplicativo, é distribuída sob a [SIL Open Font License](app/src/main/assets/licenses/inter_ofl.txt).
