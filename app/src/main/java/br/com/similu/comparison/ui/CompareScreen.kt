@@ -12,6 +12,7 @@ import br.com.similu.ui.SimIluSegmentOption
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -90,8 +91,6 @@ fun CompareScreen(
     vm: CompareViewModel = viewModel()
 ) {
     val state by vm.state.collectAsState()
-    var heatScaleExpanded by remember { mutableStateOf(false) }
-    LaunchedEffect(state.heatScaleMaxLux, heatScaleExpanded) { if (heatScaleExpanded) { delay(1500); heatScaleExpanded = false } }
     val context = LocalContext.current
     val settingsRepository = remember(context) { br.com.similu.settings.SettingsRepository(context) }
     val persistedSettings by settingsRepository.settings.collectAsState(initial = br.com.similu.settings.PersistedSettings())
@@ -651,6 +650,8 @@ private fun MetricRow(row: br.com.similu.photometry.MetricComparisonRow, sharedX
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
+    var heatScaleExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(state.heatScaleMaxLux, heatScaleExpanded) { if (heatScaleExpanded) { delay(1500); heatScaleExpanded = false } }
     val show3d = state.show3d
     val context = LocalContext.current
     val map3dExpandedHeight = LocalConfiguration.current.screenHeightDp.dp * 0.60f
