@@ -29,6 +29,7 @@ class RoadView(context: Context) : GLSurfaceView(context) {
     private var lastCentroidX = 0f
     private var lastCentroidY = 0f
     private var dragging = false
+    @Volatile private var captureParentGestures = false
     @Volatile private var cameraChangedListener: ((RoadCameraState) -> Unit)? = null
     fun setCameraChangedListener(listener: ((RoadCameraState) -> Unit)?) {
         cameraChangedListener = listener
@@ -130,6 +131,7 @@ class RoadView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setCaptureParentGestures(capture: Boolean) { captureParentGestures = capture }
     fun setThemeDark(dark: Boolean) { if (renderer3d.darkTheme != dark) { renderer3d.darkTheme = dark; requestRender() } }
     fun setDisplayMode(top: Boolean, heat: Boolean, maxLux: Float = 10f) {
         val safeMax = maxLux.coerceIn(0.1f, 10000f)
@@ -146,7 +148,7 @@ class RoadView(context: Context) : GLSurfaceView(context) {
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { parent?.requestDisallowInterceptTouchEvent(true); lastX=e.x; lastY=e.y; dragging=true; return true }
+            MotionEvent.ACTION_DOWN -> { if (captureParentGestures) parent?.requestDisallowInterceptTouchEvent(true); lastX=e.x; lastY=e.y; dragging=true; return true }
             MotionEvent.ACTION_POINTER_DOWN -> { lastSpan=span(e); lastCentroidX=(e.getX(0)+e.getX(1))/2f; lastCentroidY=(e.getY(0)+e.getY(1))/2f; return true }
             MotionEvent.ACTION_MOVE -> {
                 if (e.pointerCount >= 2) {
@@ -176,7 +178,7 @@ class RoadView(context: Context) : GLSurfaceView(context) {
                 return true
             }
             MotionEvent.ACTION_POINTER_UP -> { lastSpan=0f; val remaining=if (e.actionIndex==0) 1 else 0; if (remaining<e.pointerCount) { lastX=e.getX(remaining); lastY=e.getY(remaining) }; return true }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dragging=false; lastSpan=0f; lastCentroidX=0f; lastCentroidY=0f; parent?.requestDisallowInterceptTouchEvent(false); return true }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dragging=false; lastSpan=0f; lastCentroidX=0f; lastCentroidY=0f; if (captureParentGestures) parent?.requestDisallowInterceptTouchEvent(false); return true }
         }
         return true
     }
