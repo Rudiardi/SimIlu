@@ -444,6 +444,7 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
     }
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
+    var generatedSummaryPdf by remember { mutableStateOf<java.io.File?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             OutlinedButton(onClick = {
@@ -455,7 +456,7 @@ private fun SummarySection(state: CompareTabState, vm: CompareViewModel) {
             OutlinedButton(onClick = {
                 exportScope.launch {
                     val file = withContext(Dispatchers.IO) { CompareExporter.createPdf(context, state) }
-                    CompareExporter.share(context, file, "application/pdf")
+                    generatedSummaryPdf = file
                 }
             }, modifier = Modifier.weight(1f)) { Text("Exportar PDF", fontSize = MaterialTheme.typography.labelLarge.fontSize) }
         }
@@ -556,6 +557,29 @@ private fun PhotometricFileInfoPanel(a: br.com.similu.ies.Photometry, b: br.com.
                 p.warnings.forEach { Text("⚠ $it",color=MaterialTheme.colorScheme.tertiary,fontSize = MaterialTheme.typography.labelSmall.fontSize) }
             }
         }
+    }
+    generatedSummaryPdf?.let { file ->
+        AlertDialog(
+            onDismissRequest = { generatedSummaryPdf = null },
+            title = { Text("PDF gerado") },
+            text = { Text("Escolha abrir no leitor de PDF ou compartilhar o arquivo.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching { CompareExporter.open(context, file) }
+                        .onFailure { android.widget.Toast.makeText(context, it.message ?: "Não foi possível abrir o PDF.", android.widget.Toast.LENGTH_LONG).show() }
+                    generatedSummaryPdf = null
+                }) { Text("Abrir") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        runCatching { CompareExporter.share(context, file, "application/pdf") }
+                        generatedSummaryPdf = null
+                    }) { Text("Compartilhar") }
+                    TextButton(onClick = { generatedSummaryPdf = null }) { Text("Fechar") }
+                }
+            }
+        )
     }
 }
 
@@ -664,6 +688,21 @@ private fun MapsSection(state: CompareTabState, vm: CompareViewModel) {
                 label = { Text("Escala máx. (lx)", maxLines = 1, softWrap = false) },
                 singleLine = true
             )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            val palette = listOf(Color.Black, Color(0xFF7A00B8), Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color(0xFFFF6B00), Color.Red, Color.White)
+            palette.forEachIndexed { i, color ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.width(22.dp).height(6.dp).background(color, RoundedCornerShape(2.dp)))
+                    Text(
+                        if (i == 8) "≥" + (state.heatScaleMaxLux.replace(",", ".").toFloatOrNull() ?: 50f).toUi()
+                        else ((state.heatScaleMaxLux.replace(",", ".").toFloatOrNull() ?: 50f) * i / 8f).toUi(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                }
+            }
         }
         if (show3d) {
             val cfg = state.roadConfig
