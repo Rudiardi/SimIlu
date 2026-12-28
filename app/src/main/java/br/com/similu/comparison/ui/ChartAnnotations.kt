@@ -39,7 +39,8 @@ internal object ChartAnnotations {
         paint.style = Paint.Style.FILL; paint.color = 0xFFB9C4D5.toInt(); paint.textSize = textSize; paint.textAlign = Paint.Align.RIGHT
         yLabels.forEachIndexed { i, label -> canvas.drawText(label, left - 5f, top + height - height * i / (yLabels.size - 1).coerceAtLeast(1) + textSize * .35f, paint) }
         paint.textAlign = Paint.Align.CENTER
-        val sameOriginLabel = xLabels.firstOrNull()?.trim() == yLabels.firstOrNull()?.trim()
+        fun originKey(label: String?): String? = label?.trim()?.removeSuffix("°")?.trim()
+        val sameOriginLabel = originKey(xLabels.firstOrNull()) == originKey(yLabels.firstOrNull())
         xLabels.forEachIndexed { i, label ->
             if (!(i == 0 && sameOriginLabel)) {
                 canvas.drawText(label, left + width * i / (xLabels.size - 1).coerceAtLeast(1), top + height + textSize + 3f, paint)
