@@ -50,7 +50,7 @@ fun SettingsScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Ajustes", color = txt, style = MaterialTheme.typography.headlineSmall)
+        Text("AJUSTES", color = txt, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Tema do aplicativo", color = accent, fontSize = MaterialTheme.typography.labelSmall.fontSize)
@@ -137,7 +137,13 @@ fun SettingsScreen() {
                 Text("Os tempos são aplicados automaticamente aos recálculos da Simulação e do Comparar.", color = muted, fontSize = MaterialTheme.typography.labelSmall.fontSize)
             }
         }
-        Text("SimIlu • versão ${BuildConfig.VERSION_NAME}", color = muted, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+        Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Sobre", color = accent, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                Text("SimIlu", color = txt, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
+                Text("Versão ${BuildConfig.VERSION_NAME}", color = muted, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+            }
+        }
     }
 }
 
