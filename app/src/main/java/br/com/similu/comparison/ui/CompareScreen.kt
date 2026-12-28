@@ -1234,6 +1234,7 @@ private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
     val scope = rememberCoroutineScope()
     var prefs by remember(context) { mutableStateOf(ReportPreferencesStore.load(context)) }
     var pngMenu by remember { mutableStateOf(false) }
+    var generatedPdf by remember { mutableStateOf<java.io.File?>(null) }
     fun changePrefs(next: ReportPreferences) {
         prefs = next
         ReportPreferencesStore.save(context, next)
@@ -1323,7 +1324,7 @@ private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
                 android.widget.Toast.makeText(context, "Atualize a comparação antes de exportar.", android.widget.Toast.LENGTH_SHORT).show()
             } else exportFile {
                 val file = withContext(Dispatchers.IO) { Phase9ReportExporter.createPdf(context, reportState, options) }
-                Phase9ReportExporter.share(context, file, "application/pdf")
+                generatedPdf = file
             }
         }, SimIluEmphasis.Primary, Modifier.fillMaxWidth())
         SimIluActionButton(18, "Exportar relatório HTML", {
@@ -1384,6 +1385,30 @@ private fun ReportSection(state: CompareTabState, vm: CompareViewModel) {
         } else {
             Text("relatório pronto para " + state.nameA + " × " + state.nameB + ".", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
         }
+    }
+    generatedPdf?.let { file ->
+        AlertDialog(
+            onDismissRequest = { generatedPdf = null },
+            title = { Text("Relatório PDF gerado") },
+            text = { Text("O arquivo está pronto. Você pode abri-lo no leitor instalado ou compartilhar uma cópia.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching { Phase9ReportExporter.open(context, file) }
+                        .onFailure { android.widget.Toast.makeText(context, it.message ?: "Não foi possível abrir o PDF.", android.widget.Toast.LENGTH_LONG).show() }
+                    generatedPdf = null
+                }) { Text("Abrir") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        runCatching { Phase9ReportExporter.share(context, file, "application/pdf") }
+                            .onFailure { android.widget.Toast.makeText(context, it.message ?: "Não foi possível compartilhar o PDF.", android.widget.Toast.LENGTH_LONG).show() }
+                        generatedPdf = null
+                    }) { Text("Compartilhar") }
+                    TextButton(onClick = { generatedPdf = null }) { Text("Fechar") }
+                }
+            }
+        )
     }
 }
 
