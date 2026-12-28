@@ -771,10 +771,11 @@ object Phase9ReportExporter {
             "map_a" -> heat(canvas,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,12f,30f,336f,190f,o,s.roadConfig,10f)
             "map_b" -> heat(canvas,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,12f,30f,336f,190f,o,s.roadConfig,10f)
             "map_difference" -> {
+                txt(canvas,p,"Diferença absoluta: 0 lx = iguais; valores maiores = maior divergência.",12f,34f,8f,true)
                 if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){
                     val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])}
-                    heat(canvas,p,d,r.a.visualNx,r.a.visualNy,12f,30f,336f,190f,o,s.roadConfig,10f)
-                } else txt(canvas,p,"Grades A e B incompatíveis",12f,48f,11f,true)
+                    heat(canvas,p,d,r.a.visualNx,r.a.visualNy,12f,44f,336f,176f,o,s.roadConfig,10f)
+                } else txt(canvas,p,"Grades A e B incompatíveis",12f,52f,11f,true)
             }
             "profiles" -> {
                 val pa=payload?.profilesA ?: ComparisonAnalytics.profiles(r.a)
