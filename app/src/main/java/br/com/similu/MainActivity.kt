@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
             resultsStale = true
             requestAutomaticCalculation(br.com.similu.settings.normalCalculationDelayMs(persistedSettings))
         }
-        var selectedDidactic by remember { mutableStateOf<String?>(null) }; var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
+        var selectedDidactic by remember { mutableStateOf<String?>(null) }; var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var heatScaleMaxLux by remember { mutableFloatStateOf(10f) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
         val controlsScrollState = rememberScrollState()
         val density = LocalDensity.current
         val previewHeight = 280.dp
@@ -191,11 +191,11 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
                     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column { Text("SIMILU", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.titleLarge.fontSize, fontWeight = FontWeight.SemiBold); Text("SIMULAÇÃO VIÁRIA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize, letterSpacing = 12.sp) }
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold) }
+                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) { Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds().nestedScroll(previewNestedScroll)) {
                     Box(Modifier.fillMaxWidth().height(previewHeight).align(Alignment.TopCenter).padding(12.dp).clipToBounds()) {
-                        AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat); view.setThemeDark(darkTheme) }, onRelease = { view -> view.shutdown(); if (roadView === view) roadView = null })
+                        AndroidView(factory = { context -> RoadView(context).also { roadView = it } }, modifier = Modifier.fillMaxSize(), update = { view -> view.setMetrics(metrics); view.setGeometry(road, spacing, height, arm, pole, outreach, sidewalk, offset, median, arrangement.ordinal, lanesPerDirection, trafficDirections, polePlacement.ordinal); view.setDisplayMode(topView, heat, heatScaleMaxLux); view.setThemeDark(darkTheme) }, onRelease = { view -> view.shutdown(); if (roadView === view) roadView = null })
                         Column(
                             Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -224,10 +224,16 @@ class MainActivity : ComponentActivity() {
                         }
                         if (heat && metrics != null) {
                             Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                                Row(Modifier.padding(horizontal = 5.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                                    val stops = listOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
-                                    val labels = listOf("0","1,25","2,5","3,75","5","6,25","7,5","8,75","≥10")
-                                    stops.forEachIndexed { i, color -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.width(18.dp).height(6.dp).background(Color(color), RoundedCornerShape(2.dp))); Text(labels[i], color = Color.White, fontSize = MaterialTheme.typography.bodySmall.fontSize) } }
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Escala máx. (lx)", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
+                                        NumericField("Teto", heatScaleMaxLux, Modifier.width(112.dp), 0.1f..10000f) { heatScaleMaxLux = it; roadView?.setDisplayMode(topView, heat, it) }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                        val stops = listOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
+                                        val labels = (0..8).map { i -> if (i == 8) "≥" + (heatScaleMaxLux).toUi() else (heatScaleMaxLux * i / 8f).toUi() }
+                                        stops.forEachIndexed { i, color -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.width(18.dp).height(6.dp).background(Color(color), RoundedCornerShape(2.dp))); Text(labels[i], color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, maxLines = 1) } }
+                                    }
                                 }
                             }
                         }
