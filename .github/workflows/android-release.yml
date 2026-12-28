@@ -1,4 +1,5 @@
 name: Android APK Release and validation
+# The APK is renamed after assembly for a stable artifact and release filename.
 
 concurrency:
   group: android-${{ github.workflow }}-${{ github.ref }}
