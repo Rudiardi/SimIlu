@@ -322,7 +322,37 @@ object Phase9ReportExporter {
             doc.finishPage(pg)
         }
         val date=java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()).format(java.util.Date())
-        page(if(o.language=="English")"ROAD LIGHTING COMPARISON REPORT" else "RELATÓRIO DE ILUMINAÇÃO VIÁRIA"){c,p->
+        page(if(o.language=="English")"PROJECT REPORT" else "RELATÓRIO TÉCNICO"){c,p->
+            val g=s.roadConfig
+            val meta=payload.metadata
+            p.color=0xFF182B4D.toInt()
+            c.drawRect(32f,86f,563f,94f,p)
+            p.color=0xFF6B4DE6.toInt()
+            c.drawRect(32f,94f,190f,99f,p)
+            p.color=Color.BLACK
+            if(o.logoUri.isNotBlank())runCatching{context.contentResolver.openInputStream(android.net.Uri.parse(o.logoUri))?.use{BitmapFactory.decodeStream(it)}}.getOrNull()?.let{bm->
+                c.drawBitmap(bm,null,android.graphics.Rect(430,112,555,185),p);bm.recycle()
+            }
+            txt(c,p,o.company.ifBlank{"EMPRESA NÃO INFORMADA"},32f,145f,13f,true)
+            txt(c,p,o.project.ifBlank{"Projeto não informado"},32f,225f,23f,true)
+            txt(c,p,"ESTUDO COMPARATIVO DE ILUMINAÇÃO VIÁRIA",32f,253f,9f,true)
+            p.color=0xFFE7EAF0.toInt();c.drawLine(32f,292f,563f,292f,p);p.color=Color.BLACK
+            txt(c,p,"RESPONSABILIDADE TÉCNICA",32f,325f,9f,true)
+            txt(c,p,"Responsável: "+o.responsible.ifBlank{"NÃO INFORMADO"},32f,350f,10f)
+            txt(c,p,"CREA/CAU: "+o.responsibleCrea.ifBlank{"NÃO INFORMADO"},32f,372f,9f)
+            txt(c,p,"ART/RRT: "+o.artNumber.ifBlank{"NÃO INFORMADO"},32f,392f,9f)
+            txt(c,p,"Data de emissão: "+date,32f,414f,9f)
+            p.color=0xFFF1F3F8.toInt();c.drawRoundRect(32f,462f,563f,610f,8f,8f,p);p.color=Color.BLACK
+            txt(c,p,"ALTERNATIVAS ANALISADAS",48f,488f,9f,true)
+            txt(c,p,"A — "+s.nameA,48f,520f,9f,true)
+            txt(c,p,"B — "+s.nameB,48f,545f,9f,true)
+            txt(c,p,"REFERÊNCIA E GEOMETRIA",32f,655f,9f,true)
+            txt(c,p,"Norma/classe: "+meta.normLabel,32f,680f,8f)
+            txt(c,p,"Pista: "+n(g.roadWidth)+" m  •  Vão: "+n(g.spacing)+" m  •  Altura de montagem: "+n(g.mountingHeight)+" m",32f,702f,8f)
+            txt(c,p,"Arranjo: "+g.arrangement+"  •  Implantação: "+g.polePlacement,32f,724f,8f)
+            txt(c,p,"Documento gerado a partir dos parâmetros e resultados da simulação no SimIlu.",32f,775f,7.5f)
+        }
+        page(if(o.language=="English")"COMPARATIVE SUMMARY" else "RESUMO COMPARATIVO"){c,p->
             txt(c,p,o.company.ifBlank{"Empresa nao informada"},32f,100f,15f,true)
             txt(c,p,"Projeto: "+o.project.ifBlank{"Nao informado"},32f,140f,12f)
             txt(c,p,"Responsável: "+o.responsible.ifBlank{"NÃO INFORMADO"},32f,165f,10f)
@@ -334,7 +364,7 @@ object Phase9ReportExporter {
             txt(c,p,"GEOMETRIA E PREMISSAS",32f,292f,11f,true)
             listOf("Pista "+n(g.roadWidth)+" m | vão "+n(g.spacing)+" m | altura montagem "+n(g.mountingHeight)+" m | poste "+n(g.poleHeight)+" m","Braço "+n(g.armLength)+" m | avanço "+n(g.outreach)+" m | inclinação "+n(g.armRise)+" m","Calçada "+n(g.sidewalkWidth)+" m | recuo "+n(g.curbOffset)+" m | mediana "+n(g.medianWidth)+" m","Arranjo "+g.arrangement+" | implantação "+g.polePlacement+" | sentidos "+g.trafficDirections+" | faixas/sentido "+g.lanesPerDirection,"MF A: "+(if(meta.maintenanceAStatus==ReportCompleteness.PRESENT)meta.mfA else "NÃO INFORMADO")+" | MF B: "+(if(meta.maintenanceBStatus==ReportCompleteness.PRESENT)meta.mfB else "NÃO INFORMADO")+" | horas: "+(meta.annualHours?.let{n(it)+" h/ano"}?:"NÃO INFORMADO"),"Tarifa: "+(meta.tariffPerKwh?.let{"R$ "+n(it)+"/kWh"}?:"NÃO INFORMADO")+" | pavimento: "+meta.pavement.ifBlank{"NÃO INFORMADO"}+" | norma/classe: "+meta.normLabel).forEachIndexed{i,v->txt(c,p,v,32f,316f+i*15f,7.1f)}
             txt(c,p,"RESUMO COMPARATIVO • "+deltaLabel(o.deltaConvention).uppercase(Locale("pt","BR"))+"",32f,414f,10f,true)
-            table(c,p,payload.rows.take(8),32f,435f,530f,14f,o.deltaConvention)
+            table(c,p,payload.rows.take(8),32f,448f,530f,14f,o.deltaConvention)
             p.color=0xFFFFF3D6.toInt();c.drawRect(32f,575f,563f,790f,p);p.color=0xFF8A5A00.toInt();c.drawRect(32f,575f,36f,790f,p);p.color=Color.BLACK
             txt(c,p,"COMO LER ESTE RELATÓRIO",45f,594f,9f,true)
             val notes=listOf("Em: iluminância média; Emin/Emax: menor/maior iluminância da malha.","U0 = Emin/Em (uniformidade geral); Ud = Emin/Emax (uniformidade extrema).","Emax/Em: relação pico/média; valores altos indicam maior concentração de luz.","ULOR: fluxo no hemisfério superior; menor tende a reduzir luz acima da horizontal.","LCS: zonas de distribuição luminosa; Cutoff: controle de intensidade em altos ângulos.","CIE N1–N3: fluxo descendente em cones 41,4°/60°/75,5°; N4: descendente/total; N5: fluxo total/fluxo das lâmpadas.","U0/Ud baixos merecem revisão frente à classe adotada; triagem visual, não limite normativo.")
@@ -348,8 +378,8 @@ object Phase9ReportExporter {
             txt(c, p, "Escala horizontal e vertical uniforme; posições dos conjuntos conforme o motor de iluminação.", 42f, 775f, 7f)
         }
         page("INDICADORES COMPLEMENTARES"){c,p->
-            txt(c,p,"MÉTRICAS COMPLEMENTARES • "+deltaLabel(o.deltaConvention).uppercase(Locale("pt","BR"))+"",38f,82f,9f,true)
-            table(c,p,payload.rows.drop(8),32f,105f,530f,20f,o.deltaConvention)
+            txt(c,p,"MÉTRICAS COMPLEMENTARES • "+deltaLabel(o.deltaConvention).uppercase(Locale("pt","BR"))+"",38f,78f,9f,true)
+            table(c,p,payload.rows.drop(8),32f,122f,530f,20f,o.deltaConvention)
             val ia=payload.indicatorsA; val ib=payload.indicatorsB
             val u0Low=ia.roadSurface.u0<0.4 || ib.roadSurface.u0<0.4
             val udLow=ia.roadSurface.ud<0.5 || ib.roadSurface.ud<0.5
@@ -361,18 +391,23 @@ object Phase9ReportExporter {
             txt(c,p,"Os valores 0,40 / 0,50 e a diferença 0,15 são alertas internos de triagem, não limites normativos.",38f,790f,7f)
         }
         page("CURVAS FOTOMÉTRICAS E ISOCANDELA"){c,p->
-            txt(c,p,"Diagrama polar — A/B • linha contínua C0–C180 • tracejada C90–C270",32f,72f,7.2f,true)
-            polar(c,p,s,32f,80f,248f,285f,o.polarSmoothing,7.2f)
-            txt(c,p,"Diagrama I×γ — intensidade média dos planos C",300f,72f,7.2f,true)
-            cartesian(c,p,s,300f,80f,263f,285f,7.2f)
+            txt(c,p,"Diagrama polar — A/B • contínua C0–C180; tracejada C90–C270",32f,72f,7.2f,true)
+            polar(c,p,s,32f,80f,248f,270f,o.polarSmoothing,7.2f)
+            txt(c,p,"Curvas normalizadas por fluxo; observe simetria e direção dos maiores valores.",32f,363f,6.7f)
+            txt(c,p,"Diagrama I×γ — média dos planos C",300f,72f,7.2f,true)
+            cartesian(c,p,s,300f,80f,263f,270f,7.2f)
+            txt(c,p,"Compare formato e picos; evite concentração excessiva fora das direções úteis.",300f,363f,6.7f)
             txt(c,p,"Isocandela A — cd/klm",32f,405f,7.2f,true)
-            iso(c,p,s.iesA!!,32f,414f,248f,350f,7.0f)
+            txt(c,p,"Mapa angular: áreas mais intensas indicam maior intensidade luminosa.",32f,416f,6.4f)
+            iso(c,p,s.iesA!!,32f,425f,248f,330f,7.0f)
             txt(c,p,"Isocandela B — cd/klm",300f,405f,7.2f,true)
-            iso(c,p,s.iesB!!,300f,414f,263f,350f,7.0f)
+            txt(c,p,"Observe a direção do facho e o controle da emissão em altos ângulos.",300f,416f,6.4f)
+            iso(c,p,s.iesB!!,300f,425f,263f,330f,7.0f)
         }
         page("DIAGRAMA CARTESIANO I×C"){c,p->
-            txt(c,p,"Intensidade por ângulo C, no ângulo gama disponível mais próximo de 90°.",32f,75f,8f)
-            cartesianC(c,p,s,32f,92f,530f,620f,8f)
+            txt(c,p,"Intensidade por ângulo C no plano γ mais próximo de 90°; observe picos e simetria.",32f,75f,7.6f)
+            txt(c,p,"Em vias, priorize emissão nas direções úteis e controle de luz em ângulos elevados.",32f,88f,7.2f)
+            cartesianC(c,p,s,32f,102f,530f,610f,8f)
         }
         page("MAPAS DE ILUMINÂNCIA"){c,p->
             txt(c,p,"Mapa A — iluminância (lx)",32f,72f,8f,true)
@@ -380,10 +415,11 @@ object Phase9ReportExporter {
             txt(c,p,"Mapa B — iluminância (lx)",300f,72f,8f,true)
             heat(c,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,300f,82f,263f,310f,o,s.roadConfig,7f)
             txt(c,p,"Diferença absoluta |A−B| (lx)",32f,424f,8f,true)
+            txt(c,p,"0 lx indica igualdade; valores maiores mostram maior divergência entre as alternativas.",32f,437f,7f)
             if(areMapGridsCompatible(r.a.visualGrid.size,r.a.visualNx,r.a.visualNy,r.b.visualGrid.size,r.b.visualNx,r.b.visualNy)){
                 val d=r.a.visualGrid.indices.map{abs(r.a.visualGrid[it]-r.b.visualGrid[it])}
-                heat(c,p,d,r.a.visualNx,r.a.visualNy,32f,434f,530f,340f,o,s.roadConfig,7f)
-            } else txt(c,p,"Grades A e B incompatíveis para diferença ponto a ponto.",32f,450f,8f)
+                heat(c,p,d,r.a.visualNx,r.a.visualNy,32f,447f,530f,327f,o,s.roadConfig,7f)
+            } else txt(c,p,"Grades A e B incompatíveis para diferença ponto a ponto.",32f,455f,8f)
         }
         page("PERFIS E CLASSIFICAÇÃO"){c,p->
             val pa=payload.profilesA;val pb=payload.profilesB
@@ -710,7 +746,7 @@ object Phase9ReportExporter {
         "isocandela_b" -> "Mapa de isocandela — ${s.nameB}"
         "map_a" -> "Mapa de iluminância — A • ${s.nameA}"
         "map_b" -> "Mapa de iluminância — B • ${s.nameB}"
-        "map_difference" -> "Diferença absoluta de iluminância — lx"
+        "map_difference" -> "Diferença absoluta |A−B| — lux"
         "profiles" -> "Perfis de iluminância — lx"
         else -> "Gráfico fotométrico"
     }
@@ -729,9 +765,9 @@ object Phase9ReportExporter {
                 polar(canvas,p,s,12f,40f,336f,180f,o.polarSmoothing,10f)
             }
             "cartesian" -> cartesian(canvas,p,s,12f,30f,336f,190f,10f)
-            "cartesian_c" -> cartesianC(canvas,p,s,12f,30f,336f,190f,10f)
-            "isocandela_a" -> iso(canvas,p,s.iesA!!,12f,30f,336f,190f,10f)
-            "isocandela_b" -> iso(canvas,p,s.iesB!!,12f,30f,336f,190f,10f)
+            "cartesian_c" -> { txt(canvas,p,"Curva por ângulo C no plano γ próximo de 90°; observe picos e simetria.",12f,28f,8f); cartesianC(canvas,p,s,12f,38f,336f,180f,10f) }
+            "isocandela_a" -> { txt(canvas,p,"Mapa angular de intensidade: observe direção do facho e regiões de maior emissão.",12f,28f,8f); iso(canvas,p,s.iesA!!,12f,38f,336f,180f,10f) }
+            "isocandela_b" -> { txt(canvas,p,"Mapa angular de intensidade: observe direção do facho e regiões de maior emissão.",12f,28f,8f); iso(canvas,p,s.iesB!!,12f,38f,336f,180f,10f) }
             "map_a" -> heat(canvas,p,r.a.visualGrid,r.a.visualNx,r.a.visualNy,12f,30f,336f,190f,o,s.roadConfig,10f)
             "map_b" -> heat(canvas,p,r.b.visualGrid,r.b.visualNx,r.b.visualNy,12f,30f,336f,190f,o,s.roadConfig,10f)
             "map_difference" -> {
