@@ -1086,8 +1086,8 @@ private fun MaxSpanSection(state: CompareTabState, vm: CompareViewModel, onStart
                                     Text(className, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                                     Text("${requiredEm.toUi()} lx · U₀ ≥ ${String.format(Locale("pt", "BR"), "%.2f", requiredU0)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
                                 }
-                                Text(spanA?.let { "Passa em ≥ 80 m*" else "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanA != null) SimIluSeriesA else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
-                                Text(spanB?.let { "Passa em ≥ 80 m*" else "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanB != null) SimIluSeriesB else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
+                                Text(spanA?.let { if (it >= 80.0) "Passa em ≥ 80 m*" else "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanA != null) SimIluSeriesA else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
+                                Text(spanB?.let { if (it >= 80.0) "Passa em ≥ 80 m*" else "Passa até ${it.toUi()} m" } ?: "Não atende", modifier = Modifier.weight(1.1f), color = if (spanB != null) SimIluSeriesB else MaterialTheme.colorScheme.error, fontSize = MaterialTheme.typography.labelSmall.fontSize, maxLines = 2)
                             }
                         }
                         Text("Premissa: esta verificação usa somente iluminância horizontal média e uniformidade U₀. Não avalia luminância, uniformidade longitudinal Uₗ, TI ou SR; portanto, não substitui a verificação normativa completa.", color = MaterialTheme.colorScheme.tertiary, fontSize = MaterialTheme.typography.labelSmall.fontSize)
