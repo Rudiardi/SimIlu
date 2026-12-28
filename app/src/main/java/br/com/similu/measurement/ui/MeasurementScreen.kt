@@ -30,7 +30,7 @@ fun MeasurementScreen(vm: MeasurementViewModel = viewModel()) {
     val clipboard = LocalClipboardManager.current
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("Medição real", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall)
+        Text("MEDIÇÃO", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         Text("Informe a malha e registre a iluminância em lux.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberSetting("Linhas", state.rows.toString(), Modifier.weight(1f)) { v -> v.toIntOrNull()?.let { n -> vm.update { old -> old.copy(rows = n.coerceIn(1,50), cells = emptyMap(), generated = false, result = null) } } }
