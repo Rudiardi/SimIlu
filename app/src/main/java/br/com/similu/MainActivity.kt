@@ -125,18 +125,7 @@ class MainActivity : ComponentActivity() {
             requestAutomaticCalculation(br.com.similu.settings.normalCalculationDelayMs(persistedSettings))
         }
         var selectedDidactic by remember { mutableStateOf<String?>(null) }; var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var heatScaleMaxLux by remember { mutableFloatStateOf(10f) }; var heatScaleExpanded by remember { mutableStateOf(false) }; var heatScaleDraft by remember { mutableStateOf("10,0") }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
-        val heatScaleFocusManager = LocalFocusManager.current
-        val commitHeatScale = {
-            val parsed = heatScaleDraft.trim().replace(",", ".").toFloatOrNull()
-            if (parsed != null) {
-                val normalized = parsed.coerceIn(0.1f, 10000f)
-                heatScaleMaxLux = normalized
-                roadView?.setDisplayMode(topView, heat, normalized)
-            }
-            heatScaleDraft = heatScaleMaxLux.toUi()
-            heatScaleExpanded = false
-            heatScaleFocusManager.clearFocus()
-        }
+        LaunchedEffect(heatScaleMaxLux, heatScaleExpanded) { if (heatScaleExpanded) { delay(1500); heatScaleExpanded = false } }
         val controlsScrollState = rememberScrollState()
         val density = LocalDensity.current
         val previewHeight = 280.dp
@@ -154,6 +143,18 @@ class MainActivity : ComponentActivity() {
         }
         val imeVisible = WindowInsets.isImeVisible
         var roadView by remember { mutableStateOf<RoadView?>(null) }
+        val heatScaleFocusManager = LocalFocusManager.current
+        val commitHeatScale = {
+            val parsed = heatScaleDraft.trim().replace(",", ".").toFloatOrNull()
+            if (parsed != null) {
+                val normalized = parsed.coerceIn(0.1f, 10000f)
+                heatScaleMaxLux = normalized
+                roadView?.setDisplayMode(topView, heat, normalized)
+            }
+            heatScaleDraft = heatScaleMaxLux.toUi()
+            heatScaleExpanded = false
+            heatScaleFocusManager.clearFocus()
+        }
         LaunchedEffect(roadView, selectedTab, previewHeightPx) {
             snapshotFlow { previewCoverPx.floatValue < previewHeightPx - 1f }
                 .collect { previewVisible ->
@@ -227,7 +228,13 @@ class MainActivity : ComponentActivity() {
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Row(Modif                        if (heat && metrics != null) {
+                            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                SimIluIconButton(if (topView) 12 else 13, "Alternar vista 2D e 3D", { topView = !topView }, topView)
+                                SimIluIconButton(20, "Alternar Cena e Lux", { heat = !heat }, heat)
+                                SimIluIconButton(14, "Ajustar enquadramento", { roadView?.resetCamera() })
+                            }
+                        }
+                        if (heat && metrics != null) {
                             Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                                 Column(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     if (heatScaleExpanded) {
@@ -275,8 +282,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                        }
-                    }
+                        }                    }
                     Column(
                         Modifier.fillMaxWidth().fillMaxHeight()
                             .offset { androidx.compose.ui.unit.IntOffset(0, (previewHeightPx - previewCoverPx.floatValue).roundToInt()) }
