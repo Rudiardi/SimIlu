@@ -234,8 +234,8 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (heat && metrics != null) {
-                            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                                Column(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                                Column(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 9.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     if (heatScaleExpanded) {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             OutlinedTextField(
@@ -272,9 +272,22 @@ class MainActivity : ComponentActivity() {
                                         val stops = listOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
                                         val labels = (0..8).map { i -> if (i == 8) "≥" + heatScaleMaxLux.toUi() else (heatScaleMaxLux * i / 8f).toUi() }
                                         stops.forEachIndexed { i, color ->
-                                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Box(Modifier.fillMaxWidth().height(7.dp).background(Color(color), RoundedCornerShape(2.dp)))
-                                                Text(labels[i], color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                            Column(
+                                                Modifier.weight(1f).heightIn(min = 34.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Box(
+                                                    Modifier.size(15.dp)
+                                                        .background(Color(color), RoundedCornerShape(2.dp))
+                                                )
+                                                Text(
+                                                    labels[i],
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    fontSize = 10.sp,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
                                             }
                                         }
                                         Text("↑", Modifier.padding(start = 2.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -297,7 +310,7 @@ class MainActivity : ComponentActivity() {
                             .width(32.dp).height(4.dp)
                             .background(MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.titleLarge.fontSize, fontWeight = FontWeight.SemiBold); Text("Configure a via e execute a análise", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize) }
+                            Column(Modifier.weight(1f)) { Text("Projeto luminotécnico", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.titleLarge.fontSize, fontWeight = FontWeight.SemiBold) }
                             AssistChip(onClick = {}, enabled = false, label = { Text(if (ies == null) "Aguardando IES" else if (busy) "Calculando…" else if (resultsStale) "Pendente • Simular" else "Resultados atualizados") })
                         }
                         metrics?.let { m -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
