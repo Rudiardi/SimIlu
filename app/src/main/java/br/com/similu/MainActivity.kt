@@ -124,8 +124,19 @@ class MainActivity : ComponentActivity() {
             resultsStale = true
             requestAutomaticCalculation(br.com.similu.settings.normalCalculationDelayMs(persistedSettings))
         }
-        var selectedDidactic by remember { mutableStateOf<String?>(null) }; var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var heatScaleMaxLux by remember { mutableFloatStateOf(10f) }; var heatScaleExpanded by remember { mutableStateOf(false) }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
-        LaunchedEffect(heatScaleMaxLux, heatScaleExpanded) { if (heatScaleExpanded) { delay(1500); heatScaleExpanded = false } }
+        var selectedDidactic by remember { mutableStateOf<String?>(null) }; var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var heatScaleMaxLux by remember { mutableFloatStateOf(10f) }; var heatScaleExpanded by remember { mutableStateOf(false) }; var heatScaleDraft by remember { mutableStateOf("10,0") }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
+        val heatScaleFocusManager = LocalFocusManager.current
+        val commitHeatScale = {
+            val parsed = heatScaleDraft.trim().replace(",", ".").toFloatOrNull()
+            if (parsed != null) {
+                val normalized = parsed.coerceIn(0.1f, 10000f)
+                heatScaleMaxLux = normalized
+                roadView?.setDisplayMode(topView, heat, normalized)
+            }
+            heatScaleDraft = heatScaleMaxLux.toUi()
+            heatScaleExpanded = false
+            heatScaleFocusManager.clearFocus()
+        }
         val controlsScrollState = rememberScrollState()
         val density = LocalDensity.current
         val previewHeight = 280.dp
@@ -216,32 +227,51 @@ class MainActivity : ComponentActivity() {
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                SimIluIconButton(if (topView) 12 else 13, "Alternar vista 2D e 3D", { topView = !topView }, topView)
-                                SimIluIconButton(20, "Alternar Cena e Lux", { heat = !heat }, heat)
-                                SimIluIconButton(14, "Ajustar enquadramento", { roadView?.resetCamera() })
-                            }
-                        }
-                        if (heat && metrics != null) {
+                            Row(Modif                        if (heat && metrics != null) {
                             Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                                Column(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Surface(
-                                        modifier = Modifier.align(Alignment.End).clickable { heatScaleExpanded = !heatScaleExpanded },
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = RoundedCornerShape(50)
-                                    ) {
-                                        Text("Escala ${heatScaleMaxLux.toUi()} lx  ${if (heatScaleExpanded) "▴" else "▾"}", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize, fontWeight = FontWeight.SemiBold)
-                                    }
+                                Column(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     if (heatScaleExpanded) {
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Escala máx. (lx)", color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.labelSmall.fontSize)
-                                        NumericField("Teto", heatScaleMaxLux, Modifier.width(112.dp), 0.1f..10000f) { heatScaleMaxLux = it; roadView?.setDisplayMode(topView, heat, it) }
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedTextField(
+                                                value = heatScaleDraft,
+                                                onValueChange = { heatScaleDraft = it },
+                                                modifier = Modifier.weight(1f),
+                                                label = { Text("Máximo") },
+                                                suffix = { Text("lx") },
+                                                singleLine = true,
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                                                keyboardActions = KeyboardActions(onDone = { commitHeatScale() }),
+                                                textStyle = SimIluNumericTextStyle.copy(color = MaterialTheme.colorScheme.primary),
+                                                shape = MaterialTheme.shapes.medium
+                                            )
+                                            TextButton(onClick = { commitHeatScale() }) {
+                                                Text("✓", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
                                     }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            if (heatScaleExpanded) {
+                                                heatScaleDraft = heatScaleMaxLux.toUi()
+                                                heatScaleExpanded = false
+                                                heatScaleFocusManager.clearFocus()
+                                            } else {
+                                                heatScaleDraft = heatScaleMaxLux.toUi()
+                                                heatScaleExpanded = true
+                                            }
+                                        },
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         val stops = listOf(0xFF000000.toInt(),0xFF7A00B8.toInt(),0xFF001AFF.toInt(),0xFF00D9FF.toInt(),0xFF00C71F.toInt(),0xFFFFF200.toInt(),0xFFFF6B00.toInt(),0xFFE60000.toInt(),0xFFFFFFFF.toInt())
-                                        val labels = (0..8).map { i -> if (i == 8) "≥" + (heatScaleMaxLux).toUi() else (heatScaleMaxLux * i / 8f).toUi() }
-                                        stops.forEachIndexed { i, color -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.width(18.dp).height(6.dp).background(Color(color), RoundedCornerShape(2.dp))); Text(labels[i], color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, maxLines = 1) } }
-                                    }
+                                        val labels = (0..8).map { i -> if (i == 8) "≥" + heatScaleMaxLux.toUi() else (heatScaleMaxLux * i / 8f).toUi() }
+                                        stops.forEachIndexed { i, color ->
+                                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Box(Modifier.fillMaxWidth().height(7.dp).background(Color(color), RoundedCornerShape(2.dp)))
+                                                Text(labels[i], color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                            }
+                                        }
+                                        Text("↑", Modifier.padding(start = 2.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
