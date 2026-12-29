@@ -125,7 +125,6 @@ class MainActivity : ComponentActivity() {
             requestAutomaticCalculation(br.com.similu.settings.normalCalculationDelayMs(persistedSettings))
         }
         var selectedDidactic by remember { mutableStateOf<String?>(null) }; var topView by remember { mutableStateOf(false) }; var heat by remember { mutableStateOf(false) }; var heatScaleMaxLux by remember { mutableFloatStateOf(10f) }; var heatScaleExpanded by remember { mutableStateOf(false) }; var heatScaleDraft by remember { mutableStateOf("10,0") }; var refinedGrid by remember { mutableStateOf(false) }; var showMatrix by remember { mutableStateOf(false) }; var selectedTab by remember { mutableStateOf(SimIluTab.SIMULACAO) }
-        LaunchedEffect(heatScaleMaxLux, heatScaleExpanded) { if (heatScaleExpanded) { delay(1500); heatScaleExpanded = false } }
         val controlsScrollState = rememberScrollState()
         val density = LocalDensity.current
         val previewHeight = 280.dp
@@ -282,7 +281,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                        }                    }
+                        }
+                    }
                     Column(
                         Modifier.fillMaxWidth().fillMaxHeight()
                             .offset { androidx.compose.ui.unit.IntOffset(0, (previewHeightPx - previewCoverPx.floatValue).roundToInt()) }
